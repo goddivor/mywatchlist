@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:line_icons/line_icons.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/screens/explore/explore_images.dart';
-import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/screens/settings/storage_settings.dart';
 import 'package:mywatchlist/services/updater/release_service.dart';
 import 'package:mywatchlist/services/updater/update_controller.dart';
@@ -18,7 +18,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 export 'package:mywatchlist/services/updater/release_service.dart'
     show ReleaseInfo, ReleaseService, ReleaseAsset, isNewerVersion;
 
-const String _repo = updaterRepo;
 const String _repoUrl = updaterRepoUrl;
 const String _malTermsUrl = 'https://myanimelist.net/static/apiagreement.html';
 const String _websiteUrl = 'https://mywatchlist.goddivor.dev';
@@ -125,95 +124,84 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
         _Hero(
           version: info == null ? null : S.current.Abt_Version_Value(info.version, info.buildNumber),
         ),
-        PrefGroup(
-          title: S.current.Abt_Section_Release,
-          children: [
-            SettingsActionTile(
-              icon: Icons.new_releases_outlined,
-              title: S.current.ChangeLog,
-              subtitle: S.current.Abt_Changelog_Desc,
-              onTap: info == null ? null : _showChangelog,
-            ),
-            SettingsActionTile(
-              icon: Icons.system_update_alt_rounded,
-              title: S.current.Check_for_updates,
-              subtitle: S.current.Abt_Check_Updates_Desc,
-              onTap: info == null ? null : _checkUpdates,
-            ),
-          ],
+        // One plain list, then the links as logo buttons (DailyAL's About).
+        SettingsActionTile(
+          icon: Icons.new_releases_outlined,
+          title: S.current.ChangeLog,
+          subtitle: S.current.Abt_Changelog_Desc,
+          onTap: info == null ? null : _showChangelog,
         ),
-        PrefGroup(
-          title: S.current.Abt_Section_Feedback,
-          children: [
-            SettingsActionTile(
-              icon: Icons.bug_report_outlined,
-              title: S.current.Abt_Report_Bug,
-              subtitle: S.current.Abt_Report_Bug_Desc,
-              onTap: () => _issue(label: 'bug', title: S.current.Abt_Report_Bug),
-            ),
-            SettingsActionTile(
-              icon: Icons.lightbulb_outline_rounded,
-              title: S.current.Abt_Suggest_Feature,
-              subtitle: S.current.Abt_Suggest_Feature_Desc,
-              onTap: () => _issue(label: 'enhancement', title: S.current.Abt_Suggest_Feature),
-            ),
-            SettingsActionTile(
-              icon: Icons.forum_outlined,
-              title: S.current.Abt_Browse_Issues,
-              subtitle: S.current.Abt_Browse_Issues_Desc,
-              onTap: () => _open('$_repoUrl/issues'),
-            ),
-          ],
+        SettingsActionTile(
+          icon: Icons.system_update_alt_rounded,
+          title: S.current.Check_for_updates,
+          subtitle: S.current.Abt_Check_Updates_Desc,
+          onTap: info == null ? null : _checkUpdates,
         ),
-        PrefGroup(
-          title: S.current.Abt_Section_Project,
+        SettingsActionTile(
+          icon: Icons.bug_report_outlined,
+          title: S.current.Abt_Report_Bug,
+          subtitle: S.current.Abt_Report_Bug_Desc,
+          onTap: () => _issue(label: 'bug', title: S.current.Abt_Report_Bug),
+        ),
+        SettingsActionTile(
+          icon: Icons.lightbulb_outline_rounded,
+          title: S.current.Abt_Suggest_Feature,
+          subtitle: S.current.Abt_Suggest_Feature_Desc,
+          onTap: () => _issue(label: 'enhancement', title: S.current.Abt_Suggest_Feature),
+        ),
+        SettingsActionTile(
+          icon: Icons.forum_outlined,
+          title: S.current.Abt_Browse_Issues,
+          subtitle: S.current.Abt_Browse_Issues_Desc,
+          onTap: () => _open('$_repoUrl/issues'),
+        ),
+        SettingsActionTile(
+          icon: Icons.inventory_2_outlined,
+          title: S.current.Abt_Releases,
+          subtitle: S.current.Abt_Releases_Desc,
+          onTap: () => _open('$_repoUrl/releases'),
+        ),
+        SettingsActionTile(
+          icon: Icons.description_outlined,
+          title: S.current.Licenses,
+          subtitle: S.current.Abt_Licenses_Desc,
+          onTap: () {
+            // DailyAL's licence is listed even when Explore was never opened
+            // (main.dart is outside this unit; registering twice is a no-op).
+            ExploreImages.registerLicense();
+            _registerCredits();
+            showLicensePage(
+              context: context,
+              applicationName: 'MyWatchList',
+              applicationVersion: info == null ? null : '${info.version}+${info.buildNumber}',
+            );
+          },
+        ),
+        SettingsActionTile(
+          icon: Icons.gavel_rounded,
+          title: S.current.Abt_Mal_Terms,
+          subtitle: S.current.Abt_Mal_Terms_Desc,
+          onTap: () => _open(_malTermsUrl),
+        ),
+        const SizedBox(height: 24),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SettingsActionTile(
-              icon: Icons.language_rounded,
-              title: S.current.Abt_Website,
-              subtitle: Uri.parse(_websiteUrl).host,
-              onTap: () => launchWebView(_websiteUrl, context: context, external: true),
+            _LinkButton(
+              icon: LineIcons.github,
+              tooltip: S.current.Abt_Source_Code,
+              onPressed: () => _open(_repoUrl),
             ),
-            SettingsActionTile(
-              icon: Icons.discord,
-              title: S.current.Abt_Discord,
-              subtitle: _discordUrl.replaceFirst('https://', ''),
+            _LinkButton(
+              icon: LineIcons.discord,
+              tooltip: S.current.Abt_Discord,
               // The Discord app opens the invite when it is installed.
-              onTap: () => launchWebView(_discordUrl, context: context, external: true),
+              onPressed: () => launchWebView(_discordUrl, context: context, external: true),
             ),
-            SettingsActionTile(
-              icon: Icons.code_rounded,
-              title: S.current.Abt_Source_Code,
-              subtitle: _repo,
-              onTap: () => _open(_repoUrl),
-            ),
-            SettingsActionTile(
-              icon: Icons.inventory_2_outlined,
-              title: S.current.Abt_Releases,
-              subtitle: S.current.Abt_Releases_Desc,
-              onTap: () => _open('$_repoUrl/releases'),
-            ),
-            SettingsActionTile(
-              icon: Icons.description_outlined,
-              title: S.current.Licenses,
-              subtitle: S.current.Abt_Licenses_Desc,
-              onTap: () {
-                // DailyAL's licence is listed even when Explore was never opened
-                // (main.dart is outside this unit; registering twice is a no-op).
-                ExploreImages.registerLicense();
-                _registerCredits();
-                showLicensePage(
-                  context: context,
-                  applicationName: 'MyWatchList',
-                  applicationVersion: info == null ? null : '${info.version}+${info.buildNumber}',
-                );
-              },
-            ),
-            SettingsActionTile(
-              icon: Icons.gavel_rounded,
-              title: S.current.Abt_Mal_Terms,
-              subtitle: S.current.Abt_Mal_Terms_Desc,
-              onTap: () => _open(_malTermsUrl),
+            _LinkButton(
+              icon: LineIcons.globe,
+              tooltip: S.current.Abt_Website,
+              onPressed: () => launchWebView(_websiteUrl, context: context, external: true),
             ),
           ],
         ),
@@ -230,6 +218,31 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
       ],
     );
   }
+}
+
+/// A raised round button with a logo (DailyAL's `ShadowButton` social links).
+class _LinkButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  const _LinkButton({required this.icon, required this.tooltip, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(8),
+        child: Tooltip(
+          message: tooltip,
+          child: ElevatedButton(
+            onPressed: onPressed,
+            style: ElevatedButton.styleFrom(
+              shape: const CircleBorder(),
+              padding: const EdgeInsets.all(14),
+            ),
+            child: Icon(icon, size: 26),
+          ),
+        ),
+      );
 }
 
 class _Hero extends StatelessWidget {

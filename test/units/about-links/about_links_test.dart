@@ -48,17 +48,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the website and the Discord server open in the browser or the app',
+  testWidgets('the website and Discord buttons open outside the app',
       (tester) async {
     await pump(tester);
-    await tester.tap(find.text(S.current.Abt_Website));
-    await tester.tap(find.text(S.current.Abt_Discord));
+    // Logo buttons under the list, found by their tooltip (DailyAL's About).
+    await tester.tap(find.byTooltip(S.current.Abt_Website));
+    await tester.tap(find.byTooltip(S.current.Abt_Discord));
     await tester.pump();
     expect(opened, [
       (Uri.parse('https://mywatchlist.goddivor.dev'), true),
       (Uri.parse('https://discord.gg/5fzwYWYdS5'), true),
     ]);
-    expect(find.text('mywatchlist.goddivor.dev'), findsOneWidget);
   });
 
   testWidgets('Licenses credits TheTVDB and Cinemeta', (tester) async {
