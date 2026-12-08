@@ -21,6 +21,21 @@ export 'package:mywatchlist/services/updater/release_service.dart'
 const String _repo = updaterRepo;
 const String _repoUrl = updaterRepoUrl;
 const String _malTermsUrl = 'https://myanimelist.net/static/apiagreement.html';
+const String _websiteUrl = 'https://mywatchlist.goddivor.dev';
+const String _discordUrl = 'https://discord.gg/5fzwYWYdS5';
+
+/// Data sources of the MyWatchList metadata service, credited only on the licences page.
+bool _creditsRegistered = false;
+void _registerCredits() {
+  if (_creditsRegistered) return;
+  _creditsRegistered = true;
+  LicenseRegistry.addLicense(() async* {
+    yield const LicenseEntryWithLineBreaks(['TheTVDB'],
+        'Logos and artwork provided by TheTVDB.\nhttps://thetvdb.com\n\nPlease consider adding missing information or subscribing.');
+    yield const LicenseEntryWithLineBreaks(['Cinemeta'],
+        'Movie and series metadata provided by Cinemeta (Stremio).\nhttps://www.stremio.com');
+  });
+}
 
 /// Settings > About: version, changelog, update check, feedback entries, project links and
 /// licences.
@@ -154,6 +169,19 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
           title: S.current.Abt_Section_Project,
           children: [
             SettingsActionTile(
+              icon: Icons.language_rounded,
+              title: S.current.Abt_Website,
+              subtitle: Uri.parse(_websiteUrl).host,
+              onTap: () => launchWebView(_websiteUrl, context: context, external: true),
+            ),
+            SettingsActionTile(
+              icon: Icons.discord,
+              title: S.current.Abt_Discord,
+              subtitle: _discordUrl.replaceFirst('https://', ''),
+              // The Discord app opens the invite when it is installed.
+              onTap: () => launchWebView(_discordUrl, context: context, external: true),
+            ),
+            SettingsActionTile(
               icon: Icons.code_rounded,
               title: S.current.Abt_Source_Code,
               subtitle: _repo,
@@ -173,6 +201,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                 // DailyAL's licence is listed even when Explore was never opened
                 // (main.dart is outside this unit; registering twice is a no-op).
                 ExploreImages.registerLicense();
+                _registerCredits();
                 showLicensePage(
                   context: context,
                   applicationName: 'MyWatchList',
