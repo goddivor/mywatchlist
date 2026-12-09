@@ -117,11 +117,14 @@ class HandlerCore {
     final fromCache = queryParams<bool>(uri, 'fromCache', true)!;
     final ttlHours = queryParams<int>(uri, 'ttlHours', 1)!;
 
+    // A page-only anime / manga answer has no `api` field: it is kept on its `html`.
+    final htmlOnly = queryParams<bool>(uri, 'htmlOnly', false)!;
     return CacheManager.instance.getCachedResult(
       uri,
       matcher,
       fromCache: fromCache,
       ttlHours: ttlHours,
+      mandatoryFields: htmlOnly ? const ['html'] : null,
       orElse: () => matcher.handler(matcher, uri, uri.queryParameters),
     );
   }
