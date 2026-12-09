@@ -1,0 +1,19 @@
+{
+  "@@locale": "en",
+  "Hsw_Upcoming": "Upcoming episodes",
+  "Hsw_Empty": "No upcoming episode in your list",
+  "Hsw_Episode": "Ep {episode}",
+  "@Hsw_Episode": {
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "Hsw_Pick_Anime": "Add it from an anime's page",
+  "Hsw_Add_Anime": "Add to home screen",
+  "Hsw_Calendar_Widget": "Calendar widget",
+  "Hsw_Calendar_Widget_Desc": "The next episodes of your list on the home screen",
+  "Hsw_Unsupported": "Your home screen cannot add it from the app: long-press the home screen, then Widgets.",
+  "Hsw_Section": "Home screen"
+}

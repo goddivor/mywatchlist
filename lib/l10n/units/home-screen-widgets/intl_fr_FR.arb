@@ -1,0 +1,12 @@
+{
+  "@@locale": "fr_FR",
+  "Hsw_Upcoming": "Prochains épisodes",
+  "Hsw_Empty": "Aucun épisode à venir dans votre liste",
+  "Hsw_Episode": "Ép. {episode}",
+  "Hsw_Pick_Anime": "Ajoutez-le depuis la fiche d'un anime",
+  "Hsw_Add_Anime": "Ajouter à l'écran d'accueil",
+  "Hsw_Calendar_Widget": "Widget calendrier",
+  "Hsw_Calendar_Widget_Desc": "Les prochains épisodes de votre liste sur l'écran d'accueil",
+  "Hsw_Unsupported": "Votre écran d'accueil ne permet pas de l'ajouter depuis l'application : appuyez longuement sur l'écran d'accueil, puis Widgets.",
+  "Hsw_Section": "Écran d'accueil"
+}
