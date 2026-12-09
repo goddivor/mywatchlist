@@ -139,4 +139,17 @@ void main() {
     again.dispose();
     cache.resetForTest();
   });
+
+  test('binding the same owner again keeps the kept list fresh', () async {
+    final adapter = FakeListAdapter(_many(3), pageLimit: 10);
+    cache.bindOwner(adapter.tracker, 'tester');
+    final first = tab(adapter, settings: _byTitle)..activate();
+    await _settle();
+    first.dispose();
+    cache.bindOwner(adapter.tracker, 'tester');
+    final again = tab(adapter, settings: _byTitle)..activate();
+    await _settle();
+    expect(adapter.calls, hasLength(1));
+    again.dispose();
+  });
 }
