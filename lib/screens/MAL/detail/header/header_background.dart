@@ -20,7 +20,11 @@ T contentPref<T>(BuildContext context, T Function(ContentPreferences) read) {
 class DetailHeaderBackground extends StatelessWidget {
   final String? url;
 
-  const DetailHeaderBackground({super.key, this.url});
+  /// A wide banner (metadata API) is a real picture, not a repeat of the cover: it gets a
+  /// lighter veil (55 % at the top, 75 % in the middle) and still fades fully at the bottom.
+  final bool banner;
+
+  const DetailHeaderBackground({super.key, this.url, this.banner = false});
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +44,9 @@ class DetailHeaderBackground extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [color.withValues(alpha: .78), color],
+                      colors: banner
+                          ? [color.withValues(alpha: .55), color.withValues(alpha: .75), color]
+                          : [color.withValues(alpha: .78), color],
                     ),
                   ),
                 ),
