@@ -16,6 +16,7 @@ import 'package:mywatchlist/screens/MAL/detail/actions/more_info_modal.dart';
 import 'package:mywatchlist/screens/MAL/detail/detail_data.dart';
 import 'package:mywatchlist/screens/MAL/detail/tabs_customizer.dart';
 import 'package:mywatchlist/screens/search/general_search_screen.dart';
+import 'package:mywatchlist/widgets/home_widgets/anime_widget_sheet.dart';
 import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/url_formatter.dart';
@@ -98,12 +99,13 @@ Widget? overflowMenuAction(BuildContext context, DetailData data) {
           icon: Icons.manage_search,
           onTap: () => searchByGenre(context, data),
         ),
-      // Home screen (#501): an anime widget (cover, name, new episode badge), else a shortcut.
+      // Home screen (#501): an anime widget in the style picked (card, cover, round; a badge
+      // for new episodes), else a shortcut.
       if (data.isAnime && data.title.isNotEmpty && HomeWidgets.instance.platform.isSupported)
         AppBarMenuItem(
           label: s.Hsw_Add_Anime,
           icon: Icons.add_to_home_screen_rounded,
-          onTap: () => HomeWidgets.instance.pinAnime(
+          onTap: () => addAnimeToHomeScreen(
             context,
             malId: data.id,
             title: data.title,

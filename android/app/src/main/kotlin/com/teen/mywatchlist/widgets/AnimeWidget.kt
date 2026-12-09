@@ -10,7 +10,9 @@ import com.teen.mywatchlist.R
 /**
  * Anime widget (#501): the cover and the name of one anime, opening its page. When the anime is
  * in the user's list and an episode aired since the user last opened it from here, a badge shows
- * the episode ("Ep 9"). Pinned from the anime page's menu ([WidgetPinReceiver]).
+ * the episode ("Ep 9"). Pinned from the anime page's menu ([WidgetPinReceiver]), in one of three
+ * styles: `card` (the cover and the name), `cover` (the cover alone) or `round` (a round icon and
+ * the name, like an app).
  */
 class AnimeWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -36,9 +38,9 @@ class AnimeWidget : AppWidgetProvider() {
         }
 
         fun draw(context: Context, manager: AppWidgetManager, widgetId: Int) {
-            val views = RemoteViews(context.packageName, R.layout.widget_anime)
             val anime = WidgetStore.anime(context, widgetId)
             if (anime == null) {
+                val views = RemoteViews(context.packageName, R.layout.widget_anime)
                 // Added from the widget list: it does not know which anime yet.
                 val hint = WidgetStore.snapshot(context)?.texts?.pickAnime?.ifEmpty { null }
                     ?: context.getString(R.string.widget_anime_description)
@@ -49,11 +51,7 @@ class AnimeWidget : AppWidgetProvider() {
                 manager.updateAppWidget(widgetId, views)
                 return
             }
-            val density = context.resources.displayMetrics.density
-            val cover = HomeWidgets.cover(anime.cover, (84 * density).toInt(), 1.42f, 12 * density)
-            if (cover != null) views.setImageViewBitmap(R.id.widget_anime_cover, cover)
-            else views.setImageViewResource(R.id.widget_anime_cover, R.drawable.widget_cover_placeholder)
-            views.setTextViewText(R.id.widget_anime_title, anime.title)
+            val views = styled(context, anime.style, anime.title, anime.cover)
             val episode = badge(context, widgetId, anime.malId)
             if (episode != null) {
                 val format = WidgetStore.snapshot(context)?.texts?.episode ?: "Ep %d"
@@ -69,19 +67,27 @@ class AnimeWidget : AppWidgetProvider() {
             manager.updateAppWidget(widgetId, views)
         }
 
-        /** The widget as it will look, for the launcher's dialog. */
-        fun preview(context: Context, title: String, cover: String?): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_anime)
+        /** The views of [style] with the anime's cover and name, no badge. */
+        private fun styled(context: Context, style: String, title: String, cover: String?): RemoteViews {
             val density = context.resources.displayMetrics.density
-            val bitmap = HomeWidgets.cover(cover, (84 * density).toInt(), 1.42f, 12 * density)
+            val (layout, bitmap) = when (style) {
+                "cover" -> R.layout.widget_anime_cover to HomeWidgets.cover(cover, (104 * density).toInt(), 1.42f, 14 * density)
+                "round" -> R.layout.widget_anime_round to HomeWidgets.cover(cover, (60 * density).toInt(), 1f, 30 * density)
+                else -> R.layout.widget_anime to HomeWidgets.cover(cover, (84 * density).toInt(), 1.42f, 12 * density)
+            }
+            val views = RemoteViews(context.packageName, layout)
             if (bitmap != null) views.setImageViewBitmap(R.id.widget_anime_cover, bitmap)
             else views.setImageViewResource(R.id.widget_anime_cover, R.drawable.widget_cover_placeholder)
             views.setTextViewText(R.id.widget_anime_title, title)
+            views.setContentDescription(R.id.widget_anime_root, title)
             views.setViewVisibility(R.id.widget_anime_badge, View.GONE)
             return views
         }
 
-                /** The user opened the anime from the widget: its new episode is seen. */
+        /** The widget as it will look, for the launcher's dialog. */
+        fun preview(context: Context, title: String, cover: String?, style: String) = styled(context, style, title, cover)
+
+        /** The user opened the anime from the widget: its new episode is seen. */
         fun markSeen(context: Context, widgetId: Int) {
             val anime = WidgetStore.anime(context, widgetId) ?: return
             val aired = WidgetStore.snapshot(context)?.lastAired(anime.malId, System.currentTimeMillis()) ?: return

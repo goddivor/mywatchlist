@@ -11,14 +11,20 @@ data class WidgetEpisode(
     val cover: String?,
     val episode: Int,
     val at: Long,
+    /** Passes the calendar's filter (the others are the list's, for the badges). */
+    val show: Boolean = true,
 )
 
 /** The texts of the widgets, translated by the app. */
 data class WidgetTexts(
     val upcoming: String,
     val empty: String,
+    val emptyDay: String,
     val today: String,
     val tomorrow: String,
+    val dayAfter: String,
+    val previousDay: String,
+    val nextDay: String,
     val episode: String,
     val pickAnime: String,
     val locale: String,
@@ -30,9 +36,17 @@ class WidgetSnapshot(
     val episodes: List<WidgetEpisode>,
     val inList: Set<Int>,
     val texts: WidgetTexts,
+    /** `list` (the next episodes) or `day` (one day at a time). */
+    val view: String = "list",
 ) {
-    /** Episodes still to air, the earliest first. */
-    fun upcoming(now: Long) = episodes.filter { it.at > now }.sortedBy { it.at }
+    val byDay get() = view == "day"
+
+    /** The calendar's episodes still to air, the earliest first. */
+    fun upcoming(now: Long) = episodes.filter { it.show && it.at > now }.sortedBy { it.at }
+
+    /** The calendar's episodes airing in [[from], [until]), aired or not. */
+    fun between(from: Long, until: Long) =
+        episodes.filter { it.show && it.at >= from && it.at < until }.sortedBy { it.at }
 
     /** The last aired episode of [malId], or null. */
     fun lastAired(malId: Int, now: Long) =
@@ -58,6 +72,7 @@ class WidgetSnapshot(
                                 cover = e.optString("cover").ifEmpty { null },
                                 episode = e.optInt("episode"),
                                 at = e.optLong("at"),
+                                show = e.optBoolean("show", true),
                             )
                         )
                     }
@@ -72,12 +87,17 @@ class WidgetSnapshot(
                     WidgetTexts(
                         upcoming = t.optString("upcoming", "Upcoming episodes"),
                         empty = t.optString("empty", "No upcoming episode"),
+                        emptyDay = t.optString("emptyDay", "No episode that day"),
                         today = t.optString("today", "Today"),
                         tomorrow = t.optString("tomorrow", "Tomorrow"),
+                        dayAfter = t.optString("dayAfter", "Day after tomorrow"),
+                        previousDay = t.optString("previousDay", "Previous day"),
+                        nextDay = t.optString("nextDay", "Next day"),
                         episode = t.optString("episode", "Ep %d"),
                         pickAnime = t.optString("pickAnime", ""),
                         locale = t.optString("locale", ""),
                     ),
+                    root.optString("view", "list"),
                 )
             } catch (e: Exception) {
                 null
@@ -86,8 +106,9 @@ class WidgetSnapshot(
     }
 }
 
-/** A pinned anime widget: which anime, and the last episode the user saw from it. */
-data class PinnedAnime(val malId: Int, val title: String, val cover: String?)
+/** A pinned anime widget: which anime, and how it looks (`card`: cover and name; `cover`: the
+ * cover alone). */
+data class PinnedAnime(val malId: Int, val title: String, val cover: String?, val style: String = "card")
 
 object WidgetStore {
     /** The app's shared preferences (shared_preferences' legacy file, keys prefixed "flutter."). */
@@ -111,6 +132,7 @@ object WidgetStore {
             .putInt("anime_$widgetId", anime.malId)
             .putString("title_$widgetId", anime.title)
             .putString("cover_$widgetId", anime.cover)
+            .putString("style_$widgetId", anime.style)
             .putInt("seen_$widgetId", seen ?: 0)
             .apply()
     }
@@ -119,7 +141,10 @@ object WidgetStore {
         val p = own(context)
         val id = p.getInt("anime_$widgetId", 0)
         if (id <= 0) return null
-        return PinnedAnime(id, p.getString("title_$widgetId", "") ?: "", p.getString("cover_$widgetId", null))
+        return PinnedAnime(
+            id, p.getString("title_$widgetId", "") ?: "", p.getString("cover_$widgetId", null),
+            p.getString("style_$widgetId", "card") ?: "card",
+        )
     }
 
     fun seen(context: Context, widgetId: Int) = own(context).getInt("seen_$widgetId", 0)
@@ -128,10 +153,18 @@ object WidgetStore {
         own(context).edit().putInt("seen_$widgetId", episode).apply()
     }
 
+    /** The day a calendar widget shows, in days after today (day by day). */
+    fun day(context: Context, widgetId: Int) = own(context).getInt("day_$widgetId", 0)
+
+    fun setDay(context: Context, widgetId: Int, day: Int) {
+        own(context).edit().putInt("day_$widgetId", day).apply()
+    }
+
     fun forget(context: Context, widgetId: Int) {
         own(context).edit()
             .remove("anime_$widgetId").remove("title_$widgetId")
-            .remove("cover_$widgetId").remove("seen_$widgetId")
+            .remove("cover_$widgetId").remove("style_$widgetId")
+            .remove("seen_$widgetId").remove("day_$widgetId")
             .apply()
     }
 }

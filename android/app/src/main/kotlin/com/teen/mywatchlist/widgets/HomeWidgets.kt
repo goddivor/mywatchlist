@@ -85,9 +85,12 @@ object HomeWidgets {
         )
         alarms.cancel(tick)
         if (count(context) == 0) return
-        val next = WidgetStore.snapshot(context)?.nextChange(System.currentTimeMillis()) ?: return
+        val airing = WidgetStore.snapshot(context)?.nextChange(System.currentTimeMillis())?.plus(60_000)
+        // The calendar moves to the next day at midnight.
+        val midnight = if (ids(context, CalendarWidget::class.java).isNotEmpty()) CalendarWidget.startOfDay(1) + 5_000 else null
+        val next = listOfNotNull(airing, midnight).minOrNull() ?: return
         // Inexact (no exact-alarm permission): Android may deliver it a few minutes late.
-        alarms.set(AlarmManager.RTC, next + 60_000, tick)
+        alarms.set(AlarmManager.RTC, next, tick)
     }
 
     /** The cover at [path], cut to [width] px wide with rounded corners; null when missing. */

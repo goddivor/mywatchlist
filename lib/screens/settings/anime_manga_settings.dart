@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/constants/constants.dart' show TitleLang;
+import 'package:mywatchlist/screens/settings/home_widgets_settings.dart';
 import 'package:mywatchlist/screens/settings/prefs/detail_tabs_editor.dart';
 import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
@@ -60,21 +61,9 @@ class AnimeMangaSettingsPage extends StatelessWidget {
       onReset: _reset,
       trailingSlivers: const [DetailTabsEditor()],
       children: [
-        // Home screen widgets (#501): the release calendar (the anime widgets come from an
-        // anime page's menu).
-        if (HomeWidgets.instance.platform.isSupported)
-          PrefGroup(
-            title: s.Hsw_Section,
-            children: [
-              ListTile(
-                contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
-                leading: const PrefIcon(Icons.calendar_month_outlined),
-                title: Text(s.Hsw_Calendar_Widget),
-                subtitle: Text(s.Hsw_Calendar_Widget_Desc),
-                onTap: () => HomeWidgets.instance.pinCalendar(context),
-              ),
-            ],
-          ),
+        // Home screen widgets (#501): the calendar widget's setup, the anime widgets' style
+        // (they are added from an anime page's menu).
+        if (HomeWidgets.instance.platform.isSupported) const HomeWidgetsSettingsGroup(),
         PrefGroup(
           title: s.Prefs_Sec_Detail_Page,
           children: [

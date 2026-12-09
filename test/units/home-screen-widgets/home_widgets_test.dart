@@ -13,6 +13,7 @@ import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/services/notifications/notification_models.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/calendar/airing_schedule.dart';
+import 'package:mywatchlist/widgets/calendar/calendar_logic.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FakePlatform implements HomeWidgetsPlatform {
@@ -32,8 +33,12 @@ class FakePlatform implements HomeWidgetsPlatform {
   @override
   Future<void> refresh() async => refreshed++;
   @override
-  Future<String> pinAnime({required int malId, required String title, String? cover}) async {
-    pins.add('$malId $title $cover');
+  Future<String> pinAnime(
+      {required int malId,
+      required String title,
+      String? cover,
+      AnimeWidgetStyle style = AnimeWidgetStyle.card}) async {
+    pins.add('$malId $title $cover ${style.name}');
     return pinResult;
   }
 
@@ -58,8 +63,8 @@ class FakePlatform implements HomeWidgetsPlatform {
 
 final now = DateTime.utc(2026, 12, 9, 9);
 
-AiringCandidate candidate(int id, {String? image = 'https://cdn/x.jpg'}) =>
-    AiringCandidate(malId: id, title: 'Anime $id', status: 'watching', imageUrl: image);
+AiringCandidate candidate(int id, {String? image = 'https://cdn/x.jpg', String status = 'watching'}) =>
+    AiringCandidate(malId: id, title: 'Anime $id', status: status, imageUrl: image);
 
 AiringEpisode episode(int id, int ep, Duration fromNow) =>
     AiringEpisode(malId: id, episode: ep, airingAt: now.add(fromNow));
@@ -106,6 +111,49 @@ void main() {
       expect(eps.last['cover'], '');
       expect(eps.first['at'], now.subtract(const Duration(days: 2)).millisecondsSinceEpoch);
       expect(snap['inList'], [1, 2]);
+      expect(snap['view'], 'list');
+      expect(eps.every((e) => e['show'] == true), isTrue);
+    });
+
+    test('the filter: a status keeps the others for the badges only, all adds the season', () {
+      final schedule = [
+        episode(1, 11, const Duration(hours: 2)),
+        episode(2, 5, const Duration(hours: 3)),
+        episode(9, 3, const Duration(hours: 4)),
+        episode(9, 2, const Duration(days: -3)),
+        episode(8, 7, const Duration(days: 9)),
+      ];
+      final candidates = [candidate(1), candidate(2, status: 'plan_to_watch')];
+      Map<String, Object?> snap(String filter) => buildSnapshot(
+            candidates: candidates,
+            schedule: schedule,
+            covers: const {},
+            texts: const {},
+            now: now,
+            settings: HomeWidgetSettings(filter: filter, view: CalendarWidgetView.day),
+            titles: {9: 'Season title'},
+          );
+      String shown(Map<String, Object?> s) => [
+            for (final e in s['episodes']! as List)
+              '${e['id']}${e['show'] == true ? '+' : '-'}',
+          ].join(' ');
+      expect(shown(snap(CalendarFilter.watching)), '1+ 2-');
+      expect(shown(snap(CalendarFilter.planToWatch)), '1- 2+');
+      expect(shown(snap(CalendarFilter.watchingOrPlanned)), '1+ 2+');
+      expect(shown(snap(CalendarFilter.all)), '1+ 2+ 9+',
+          reason: 'out of the list: only from yesterday, and not past eight days');
+      expect((snap(CalendarFilter.all)['episodes'] as List).last['title'], 'Season title');
+      expect(snap(CalendarFilter.all)['view'], 'day');
+    });
+
+    test('settings are read back, unknown values fall back to the defaults', () async {
+      SharedPreferences.setMockInitialValues({HomeWidgetSettings.filterKey: 'nope'});
+      final prefs = await SharedPreferences.getInstance();
+      expect(HomeWidgetSettings.read(prefs), const HomeWidgetSettings());
+      const next = HomeWidgetSettings(
+          view: CalendarWidgetView.day, filter: CalendarFilter.all, animeStyle: AnimeWidgetStyle.round);
+      await next.save(prefs);
+      expect(HomeWidgetSettings.read(prefs), next);
     });
 
     test('texts are translated, the episode as an Android format', () async {
@@ -134,6 +182,31 @@ void main() {
       expect(loaded, isFalse);
       expect(await savedSnapshot(), isNull);
       expect((await SharedPreferences.getInstance()).getBool(HomeWidgets.activeKey), isFalse);
+    });
+
+    test('changing the settings redraws with them; all loads the season', () async {
+      final platform = FakePlatform()..widgets = 1;
+      var seasonLoads = 0;
+      final widgets = HomeWidgets(
+        platform: platform,
+        loadCandidates: () async => [candidate(1)],
+        loadSchedule: (ids) async => [episode(1, 11, const Duration(hours: 6)), episode(3, 1, const Duration(hours: 1))],
+        fetchCover: (url, id) async => '/c/$id.jpg',
+        loadSeason: () async {
+          seasonLoads++;
+          return {3: (title: 'Other', image: 'https://cdn/3.jpg')};
+        },
+        clock: () => now,
+      );
+      await widgets.refresh();
+      expect(seasonLoads, 0);
+      await widgets.updateSettings(const HomeWidgetSettings(filter: CalendarFilter.all));
+      final snap = await savedSnapshot();
+      expect(seasonLoads, 1);
+      expect([for (final e in snap!['episodes'] as List) '${e['id']} ${e['title']} ${e['cover']}'],
+          ['3 Other /c/3.jpg', '1 Anime 1 /c/1.jpg']);
+      expect((snap['texts'] as Map)['empty'], S.current.Hsw_Empty_All);
+      expect(platform.refreshed, 2);
     });
 
     test('with widgets: writes the snapshot, covers of the airing titles, redraws', () async {
@@ -212,13 +285,22 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(S.current.Hsw_Add_Anime));
       await tester.pumpAndSettle();
-      expect(platform.pins, ['53913 Ken deshita II null']);
+      // The style sheet: card first (the default), then the picked style is remembered.
+      expect(find.text(S.current.Hsw_Style_Round), findsOneWidget);
+      expect(platform.pins, isEmpty);
+      await tester.tap(find.text(S.current.Hsw_Style_Round));
+      await tester.pumpAndSettle();
+      expect(platform.pins, ['53913 Ken deshita II null round']);
+      expect(HomeWidgets.instance.settings.value.animeStyle, AnimeWidgetStyle.round);
 
       platform.pinResult = 'unsupported';
       await tester.tap(find.byTooltip(S.current.Show_Menu));
       await tester.pumpAndSettle();
       await tester.tap(find.text(S.current.Hsw_Add_Anime));
       await tester.pumpAndSettle();
+      await tester.tap(find.text(S.current.Hsw_Style_Card));
+      await tester.pumpAndSettle();
+      expect(platform.pins.last, '53913 Ken deshita II null card');
       expect(find.text(S.current.Hsw_Unsupported), findsOneWidget);
     });
 
@@ -251,12 +333,24 @@ void main() {
       ));
       await tester.pumpAndSettle();
       await tester.tap(find.text(S.current.Hsw_Calendar_Widget));
+      await tester.pumpAndSettle();
+      // The setup page: day by day, Watching only, then add.
+      await tester.tap(find.text(S.current.Hsw_View_Day));
+      await tester.pump();
+      await tester.tap(find.text(S.current.Kit_Status_Plan_To_Watch));
+      await tester.pump();
+      expect(HomeWidgets.instance.settings.value.view, CalendarWidgetView.day);
+      expect(HomeWidgets.instance.settings.value.filter, CalendarFilter.watching,
+          reason: 'Plan to Watch off: Watching stays');
+      await tester.tap(find.text(S.current.Hsw_Add_Anime));
       await tester.pump();
       expect(platform.pins, ['calendar']);
       platform.calendarPinned = false;
-      await tester.tap(find.text(S.current.Hsw_Calendar_Widget));
+      await tester.tap(find.text(S.current.Hsw_Add_Anime));
       await tester.pump();
       expect(find.text(S.current.Hsw_Unsupported), findsOneWidget);
+      final saved = HomeWidgetSettings.read(prefs);
+      expect(saved.view, CalendarWidgetView.day);
     });
   });
 }

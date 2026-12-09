@@ -18,7 +18,7 @@ import io.flutter.plugin.common.MethodChannel
  * The app's side of the home screen widgets (#501):
  * - `refresh`: draws the widgets again (the app just wrote a new snapshot);
  * - `count`: how many widgets are on the home screen;
- * - `pinAnime` (malId, title, cover file): asks the launcher to add an anime widget, else a
+ * - `pinAnime` (malId, title, cover file, style): asks the launcher to add an anime widget, else a
  *   plain shortcut; answers `widget`, `shortcut` or `unsupported`;
  * - `pinCalendar`: asks the launcher to add the calendar widget;
  * - `takePayload`: what a widget tap asked to open when it started the app.
@@ -43,11 +43,12 @@ class HomeWidgetsChannel(private val activity: Activity, messenger: BinaryMessen
                     val malId = call.argument<Int>("malId") ?: 0
                     val title = call.argument<String>("title") ?: ""
                     val cover = call.argument<String>("cover")
+                    val style = call.argument<String>("style") ?: "card"
                     if (malId <= 0) {
                         result.error("bad_args", "malId is required", null)
                         return@setMethodCallHandler
                     }
-                    result.success(pinAnime(malId, title, cover))
+                    result.success(pinAnime(malId, title, cover, style))
                 }
                 "takePayload" -> {
                     dartReady = true
@@ -90,7 +91,7 @@ class HomeWidgetsChannel(private val activity: Activity, messenger: BinaryMessen
         return manager.requestPinAppWidget(ComponentName(activity, provider), extras, callback)
     }
 
-    private fun pinAnime(malId: Int, title: String, cover: String?): String {
+    private fun pinAnime(malId: Int, title: String, cover: String?, style: String): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return "unsupported"
         val context = activity.applicationContext
         val done = Intent(context, WidgetPinReceiver::class.java).apply {
@@ -98,13 +99,14 @@ class HomeWidgetsChannel(private val activity: Activity, messenger: BinaryMessen
             putExtra(WidgetPinReceiver.EXTRA_MAL_ID, malId)
             putExtra(WidgetPinReceiver.EXTRA_TITLE, title)
             putExtra(WidgetPinReceiver.EXTRA_COVER, cover)
+            putExtra(WidgetPinReceiver.EXTRA_STYLE, style)
         }
         // Mutable: the launcher adds the new widget's id to it.
         val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         val callback = PendingIntent.getBroadcast(
             context, malId, done, PendingIntent.FLAG_UPDATE_CURRENT or mutable,
         )
-        val preview = AnimeWidget.preview(context, title, cover)
+        val preview = AnimeWidget.preview(context, title, cover, style)
         if (pinWidget(AnimeWidget::class.java, callback, preview)) return "widget"
         // The launcher takes no widgets from apps: a plain shortcut (no badge).
         val shortcuts = activity.getSystemService(ShortcutManager::class.java) ?: return "unsupported"
