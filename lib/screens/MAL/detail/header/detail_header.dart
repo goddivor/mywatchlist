@@ -1,4 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mywatchlist/constants/constants.dart' show TitleLang;
@@ -101,6 +103,7 @@ class DetailHeader extends StatelessWidget {
         DetailHeaderBackground(
           url: data.art?.background ?? data.coverUrl,
           banner: data.art?.background != null,
+          fallbackUrl: data.coverUrl,
         ),
         if (data.hasContent) Material(color: Colors.transparent, child: content) else content,
       ],
@@ -153,15 +156,50 @@ class _TitleState extends State<_Title> {
               },
         child: !showLogo
             ? textWidget
-            : AppImage(
-                key: ValueKey(logo),
-                url: logo,
-                fit: BoxFit.contain,
-                fadeInDuration: const Duration(milliseconds: 200),
-                placeholder: (_) => textWidget,
-                errorWidget: (_) => textWidget,
-              ),
+            : _Logo(url: logo, fallback: textWidget),
       ),
+    );
+  }
+}
+
+/// A transparent logo. On a light page it gets a soft dark halo (its own shape, blurred), so
+/// the many white logos stay readable; dark logos barely change.
+class _Logo extends StatelessWidget {
+  final String url;
+  final Widget fallback;
+
+  const _Logo({required this.url, required this.fallback});
+
+  @override
+  Widget build(BuildContext context) {
+    final logo = AppImage(
+      key: ValueKey(url),
+      url: url,
+      fit: BoxFit.contain,
+      fadeInDuration: const Duration(milliseconds: 200),
+      placeholder: (_) => fallback,
+      errorWidget: (_) => fallback,
+    );
+    if (Theme.of(context).brightness == Brightness.dark) return logo;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(
+          child: ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 5, sigmaY: 5, tileMode: TileMode.decal),
+            child: ColorFiltered(
+              colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: .55), BlendMode.srcIn),
+              child: AppImage(
+                url: url,
+                fit: BoxFit.contain,
+                placeholder: (_) => const SizedBox.shrink(),
+                errorWidget: (_) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
+        logo,
+      ],
     );
   }
 }

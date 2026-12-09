@@ -24,7 +24,10 @@ class DetailHeaderBackground extends StatelessWidget {
   /// lighter veil (55 % at the top, 75 % in the middle) and still fades fully at the bottom.
   final bool banner;
 
-  const DetailHeaderBackground({super.key, this.url, this.banner = false});
+  /// Shown when [url] does not load (the cover behind a banner).
+  final String? fallbackUrl;
+
+  const DetailHeaderBackground({super.key, this.url, this.banner = false, this.fallbackUrl});
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +41,17 @@ class DetailHeaderBackground extends StatelessWidget {
           : Stack(
               fit: StackFit.expand,
               children: [
-                AppImage(url: picture, fit: BoxFit.cover, errorWidget: (_) => const SizedBox.shrink()),
+                AppImage(
+                  url: picture,
+                  fit: BoxFit.cover,
+                  errorWidget: (_) => fallbackUrl == null || fallbackUrl == picture
+                      ? const SizedBox.shrink()
+                      : AppImage(
+                          url: fallbackUrl!,
+                          fit: BoxFit.cover,
+                          errorWidget: (_) => const SizedBox.shrink(),
+                        ),
+                ),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(

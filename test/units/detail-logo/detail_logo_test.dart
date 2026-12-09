@@ -39,6 +39,7 @@ Future<void> _pump(WidgetTester tester, DetailData data, {TitleLang lang = Title
   tester.view.devicePixelRatio = 2.6;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
+    theme: ThemeData(brightness: Brightness.dark),
     home: Scaffold(
       body: SizedBox(
         height: DetailHeader.extentFor(data) + 30,
@@ -82,6 +83,17 @@ void main() {
       expect(MetaArt.fromJson(null).logos, isEmpty);
     });
 
+    test('TMDB SVG logos are read as PNG (Flutter cannot draw SVG)', () {
+      final art = MetaArt.fromJson({
+        'logos': [
+          {'url': 'https://image.tmdb.org/t/p/w500/a.svg', 'language': 'en'},
+          {'url': 'https://artworks.thetvdb.com/b.svg', 'language': 'eng'},
+        ],
+      });
+      expect(art.logos.map((l) => l.url),
+          ['https://image.tmdb.org/t/p/w500/a.png', 'https://artworks.thetvdb.com/b.svg']);
+    });
+
     test('one logo: the language, else English, else none', () {
       expect(_art.logoFor('ja'), 'JA-TMDB');
       expect(_art.logoFor('en'), 'EN-TMDB', reason: 'the best one first');
@@ -115,6 +127,7 @@ void main() {
       final bg = tester.widget<DetailHeaderBackground>(find.byType(DetailHeaderBackground));
       expect(bg.url, 'BANNER');
       expect(bg.banner, isTrue);
+      expect(bg.fallbackUrl, _data(_art).coverUrl, reason: 'the cover when the banner fails');
       expect(find.bySemanticsLabel('One Piece'), findsWidgets);
     });
 
@@ -151,6 +164,33 @@ void main() {
       final bg = tester.widget<DetailHeaderBackground>(find.byType(DetailHeaderBackground));
       expect(bg.url, data.coverUrl);
       expect(bg.banner, isFalse);
+    });
+
+    testWidgets('a light page draws a halo under the logo, a dark one does not', (tester) async {
+      Future<int> count(ThemeData theme) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: SizedBox(
+              height: DetailHeader.extentFor(_data(_art)) + 30,
+              child: DetailHeader(
+                data: _data(_art),
+                title: 'One Piece',
+                titleLang: TitleLang.en,
+                onTitleLangChanged: (_) {},
+              ),
+            ),
+          ),
+        ));
+        await tester.pump(const Duration(seconds: 1)); // the theme change animates
+        return tester.widgetList(_image('EN-TMDB')).length;
+      }
+
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.6;
+      addTearDown(tester.view.reset);
+      expect(await count(ThemeData(brightness: Brightness.light)), 2);
+      expect(await count(ThemeData(brightness: Brightness.dark)), 1);
     });
 
     test('the header keeps its height whether a logo comes or not', () {

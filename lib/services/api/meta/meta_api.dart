@@ -64,6 +64,11 @@ class MetaArt {
 
   static const empty = MetaArt();
 
+  /// Flutter cannot draw SVG; TMDB serves the same logo as a PNG under the `.png` name (older
+  /// API answers, still in the CDN cache, give the `.svg` one).
+  static String drawableUrl(String url) =>
+      url.contains('image.tmdb.org') ? url.replaceFirst(RegExp(r'\.svg$', caseSensitive: false), '.png') : url;
+
   /// TheTVDB writes 3-letter codes ("eng", "jpn"), TMDB 2-letter ones.
   static String? _lang(Object? code) {
     if (code is! String || code.isEmpty) return null;
@@ -77,7 +82,7 @@ class MetaArt {
     if (list is List) {
       for (final l in list) {
         final url = l is Map ? l['url'] : null;
-        if (url is String && url.isNotEmpty) logos.add(MetaLogo(url, _lang(l['language'])));
+        if (url is String && url.isNotEmpty) logos.add(MetaLogo(drawableUrl(url), _lang(l['language'])));
       }
     }
     final bg = json['background'];
