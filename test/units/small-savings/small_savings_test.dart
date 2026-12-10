@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_episode.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/episodes_page.dart';
+import 'package:mywatchlist/services/api/MAL/web/mal_conversations.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_messages_api.dart';
 import 'package:mywatchlist/services/notifications/mal_hub_poller.dart';
 import 'package:mywatchlist/widgets/home/maintenance_notice.dart';
@@ -47,6 +48,18 @@ void main() {
       MalMessage(id: 2, counterpart: 'Ren_99', subject: 'Re: Hi', isRead: false),
       MalMessage(id: 1, counterpart: 'Ren_99', subject: 'Hi', isRead: true),
     ]);
+    await watcher.check();
+    expect(api.sentReads, 2);
+  });
+
+  test('the sent box is read when no conversations are kept', () async {
+    final api = _Boxes();
+    final watcher = MalMessagesWatcher(api: api, mayNotify: () => false, canRead: () => true);
+    await watcher.check();
+    expect(api.sentReads, 1);
+    MalConversationsCache.clear();
+    await watcher.check();
+    expect(api.sentReads, 2);
     await watcher.check();
     expect(api.sentReads, 2);
   });

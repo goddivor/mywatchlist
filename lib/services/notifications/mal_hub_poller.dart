@@ -685,13 +685,15 @@ class MalMessagesWatcher {
       // The conversations too, so the messages screen opens on them (one page of each box,
       // added to what the list kept). Reading a box does not mark anything read. The sent box
       // changes when the user writes: it is read when the inbox moved (a reply is likely) or
-      // after [sentEvery]; otherwise the kept conversations give the sent rows.
+      // after [sentEvery]; otherwise the kept conversations give the sent rows. With nothing
+      // kept (caches cleared, another user), it is read.
       final shape = [for (final m in page.messages) '${m.id}:${m.isRead}'].join(',');
       final now = DateTime.now();
       final lastSent = _sentAt;
       final readSent = shape != _inboxShape ||
           lastSent == null ||
-          now.difference(lastSent) >= sentEvery;
+          now.difference(lastSent) >= sentEvery ||
+          MalConversationsCache.list == null;
       _inboxShape = shape;
       if (readSent) _sentAt = now;
       try {
