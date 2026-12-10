@@ -87,9 +87,32 @@ class ListSession {
   DateTime? mark(String listKey) => _marks[listKey];
 
   /// A tab of [listKey] was read from the tracker at [now] (the phone's clock).
-  void loaded(String listKey, DateTime now) {
-    _marks.putIfAbsent(listKey, () => now.subtract(clockMargin));
+  ///
+  /// [newest]: the latest change among the entries just read (the tracker's time). Every
+  /// later change is after it; changes between it and the load show again, and are skipped
+  /// as [knows] them. A clock ahead of the tracker's by less than [clockMargin] misses none.
+  void loaded(String listKey, DateTime now, {DateTime? newest}) {
+    var mark = now.subtract(clockMargin);
+    if (newest != null && newest.isAfter(mark)) mark = newest;
+    final kept = _marks[listKey];
+    if (kept == null || mark.isAfter(kept)) _marks[listKey] = mark;
     _checkedAt[listKey] = now;
+  }
+
+  /// Whether a kept tab of [listKey] already holds [entry] as last changed.
+  bool knows(String listKey, ListEntryView entry) {
+    final at = entry.updatedAt;
+    if (at == null) return false;
+    for (final e in _tabs.entries) {
+      if (!e.key.startsWith('$listKey|')) continue;
+      for (final kept in e.value.entries) {
+        if (kept.id == entry.id) {
+          if (kept.updatedAt == at && kept.status == entry.status) return true;
+          break;
+        }
+      }
+    }
+    return false;
   }
 
   /// The changes of [listKey] up to [newest] (the tracker's time) were applied at [now].

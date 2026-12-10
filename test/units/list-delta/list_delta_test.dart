@@ -112,6 +112,22 @@ void main() {
       expect(s.needsReload(kept, now.add(const Duration(hours: 1))), isTrue);
       cache.dispose();
     });
+
+    test('the mark is the newest change read, and entries already read are known', () {
+      final s = ListSession();
+      final now = DateTime(2026, 12, 10, 12);
+      final recent = now.subtract(const Duration(hours: 2));
+      final x = entry(7, status: ListEntryStatus.current, updatedAt: recent);
+      s.write('$list|all|paged:list_updated_at', entries: [x], hasMore: true, loadedAt: now);
+      s.loaded(list, now, newest: recent);
+      expect(s.mark(list), recent);
+      s.loaded(list, now, newest: DateTime(2020));
+      expect(s.mark(list), recent, reason: 'never lowered');
+      expect(s.knows(list, x), isTrue);
+      expect(s.knows(list, x.copyWith(status: ListEntryStatus.dropped)), isFalse);
+      expect(s.knows(list, x.copyWith(updatedAt: now)), isFalse);
+      expect(s.knows(list, entry(8, updatedAt: recent)), isFalse);
+    });
   });
 
   testWidgets('an entry dropped elsewhere moves to Dropped with one small request', (tester) async {

@@ -196,7 +196,12 @@ class UserListTabController extends ChangeNotifier {
       }
       _error = null;
       _loadedAt = _clock();
-      session?.loaded(_listKey, _loadedAt!);
+      DateTime? newest;
+      for (final e in _raw) {
+        final at = e.updatedAt;
+        if (at != null && (newest == null || at.isAfter(newest))) newest = at;
+      }
+      session?.loaded(_listKey, _loadedAt!, newest: newest);
       _writeCache();
     } catch (e) {
       if (gen != _generation) return;

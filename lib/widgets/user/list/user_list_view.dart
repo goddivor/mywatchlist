@@ -248,17 +248,21 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     final changes = await _adapter.changedSince(category, since);
     if (changes == null || !mounted) return false;
     DateTime? newest;
+    var moved = false;
     // Oldest first: the newest change ends on top of the tabs.
     for (final entry in changes.reversed) {
       final at = entry.updatedAt;
       if (at != null && (newest == null || at.isAfter(newest))) newest = at;
+      // Read before the tabs were (between the mark and the load): nothing to change.
+      if (session.knows(listKey, entry)) continue;
+      moved = true;
       // The counts are read again below: the status an entry had is not always known (an
       // edit made on its detail page already changed the status cache).
       _applyChange(entry, moveCount: false);
       session.patch(listKey, entry);
     }
     session.checked(listKey, DateTime.now(), newest: newest);
-    if (changes.isNotEmpty) await _reloadCounts(category);
+    if (moved) await _reloadCounts(category);
     return true;
   }
 
