@@ -763,10 +763,10 @@ class HandlerCore {
   Future<Map<String, dynamic>?> _getHtmlContent(String category, int id) async {
     try {
       final type = category == 'manga' ? ContentType.manga : ContentType.anime;
-      return await HttpConnect.htmlPage(
+      return detailPageOrNull(await HttpConnect.htmlPage<Map<String, dynamic>>(
         '${Constants.malBaseUrl}/$category/$id',
         (doc) => HtmlParsers.parseAnimeDetailedHtml(doc, type: type),
-      );
+      ));
     } catch (e) {
       logMwl('_getHtmlContent error for $category/$id: $e');
       return null;
@@ -787,4 +787,12 @@ const seasons = ['winter', 'spring', 'summer', 'fall'];
   final shifted = day >= 28 && month % 3 == 0 ? month + 1 : month;
   final index = ((shifted - 1) ~/ 3) % 4;
   return (season: seasons[index], year: date.year);
+}
+
+/// [page] when it is a title's page: MAL can answer 200 with another page (maintenance,
+/// a check, the mobile layout), which parses to an empty result. That one is a failure,
+/// so it is never cached and the next visit asks again.
+Map<String, dynamic>? detailPageOrNull(Map<String, dynamic>? page) {
+  final title = page?['title'];
+  return title is String && title.trim().isNotEmpty ? page : null;
 }
