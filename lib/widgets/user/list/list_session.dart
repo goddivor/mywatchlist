@@ -31,16 +31,19 @@ class ListSnapshot {
 /// list status cache changed since (an edit made on a detail page, a widget, a
 /// notification). The tabs are read again only after [reloadAfter] (entries removed on
 /// another device do not show in the changes), when too much changed, or on a pull to
-/// refresh.
+/// refresh. A tracker that cannot list its changes reads the tab again when its last read
+/// is older than [readEvery].
 class ListSession {
   ListSession({
     this.checkEvery = const Duration(minutes: 2),
+    this.readEvery = const Duration(minutes: 5),
     this.reloadAfter = const Duration(hours: 1),
   });
 
   static final ListSession instance = ListSession();
 
   final Duration checkEvery;
+  final Duration readEvery;
   final Duration reloadAfter;
 
   /// A list's first mark is the first load's time less this margin: the phone's clock may
@@ -77,10 +80,12 @@ class ListSession {
   bool needsReload(ListSnapshot snapshot, DateTime now) => now.difference(snapshot.loadedAt) >= reloadAfter;
 
   /// Whether [snapshot] of [listKey] should be checked against the tracker's changes.
-  bool needsCheck(String listKey, ListSnapshot snapshot, DateTime now) {
+  ///
+  /// [follows] false: the tracker cannot list its changes, the check reads the tab again.
+  bool needsCheck(String listKey, ListSnapshot snapshot, DateTime now, {bool follows = true}) {
     if (snapshot.revision != _revision) return true;
     final checked = _checkedAt[listKey];
-    return checked == null || now.difference(checked) >= checkEvery;
+    return checked == null || now.difference(checked) >= (follows ? checkEvery : readEvery);
   }
 
   /// The tracker's time of the newest change the kept tabs of [listKey] are known to hold.
@@ -160,10 +165,15 @@ class ListSession {
 
   /// The kept tab counts of [key] while younger than [reloadAfter] at [now], else null;
   /// [stale] when the status cache changed since they were written.
-  ({Map<ListEntryStatus, int> counts, bool stale})? countsOf(String key, DateTime now) {
+  ///
+  /// [follows] false: the tracker cannot list its changes, the counts are stale after
+  /// [readEvery] as its tabs.
+  ({Map<ListEntryStatus, int> counts, bool stale})? countsOf(String key, DateTime now,
+      {bool follows = true}) {
     final kept = _counts[key];
     if (kept == null || now.difference(kept.at) >= reloadAfter) return null;
-    return (counts: kept.counts, stale: kept.revision != _revision);
+    final old = !follows && now.difference(kept.at) >= readEvery;
+    return (counts: kept.counts, stale: old || kept.revision != _revision);
   }
 
   /// The kept tab counts of [key] when they are current at [now], else null.

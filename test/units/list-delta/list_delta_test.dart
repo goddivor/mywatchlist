@@ -110,6 +110,15 @@ void main() {
       expect(s.mark(list), newest);
       expect(s.needsCheck(list, kept, now.add(const Duration(minutes: 2))), isTrue);
       expect(s.needsReload(kept, now.add(const Duration(hours: 1))), isTrue);
+      final upToDate = s.read('$list|dropped|whole')!;
+      final later = now.add(const Duration(minutes: 3));
+      expect(s.needsCheck(list, upToDate, later, follows: false), isFalse,
+          reason: 'a tracker without changes reads its tabs every 5 min, as before');
+      expect(s.needsCheck(list, upToDate, now.add(const Duration(minutes: 5)), follows: false), isTrue);
+      s.writeCounts(list, {ListEntryStatus.current: 3}, now, loaded: true);
+      expect(s.countsOf(list, later)!.stale, isFalse);
+      expect(s.countsOf(list, now.add(const Duration(minutes: 5)), follows: false)!.stale, isTrue);
+      expect(s.countsOf(list, now.add(const Duration(minutes: 5)))!.stale, isFalse);
       cache.dispose();
     });
 

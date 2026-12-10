@@ -217,7 +217,10 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
         query: _search.text,
         cache: _cache,
         session: widget.session,
-        catchUp: widget.session == null ? null : () => _catchUp(category),
+        // Only a tracker that lists its changes: the others read the tab again.
+        catchUp: widget.session == null || _adapter.changesSort(category) == null
+            ? null
+            : () => _catchUp(category),
       ),
     );
   }
@@ -279,7 +282,8 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     if (!_countsAsked.add(category)) return;
     final session = widget.session;
     session?.follow(_cache);
-    final kept = session?.countsOf(_countsKey(category), DateTime.now());
+    final kept = session?.countsOf(_countsKey(category), DateTime.now(),
+        follows: _adapter.changesSort(category) != null);
     if (kept != null) {
       setState(() => _counts[category] = kept.counts);
       // Counts kept before a change made elsewhere: the tracker's changes correct them.

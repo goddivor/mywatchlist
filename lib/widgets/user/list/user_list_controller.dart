@@ -142,7 +142,7 @@ class UserListTabController extends ChangeNotifier {
     final now = _clock();
     if (s.needsReload(kept, now)) {
       refresh(quiet: true);
-    } else if (s.needsCheck(_listKey, kept, now)) {
+    } else if (s.needsCheck(_listKey, kept, now, follows: catchUp != null)) {
       final check = catchUp;
       if (check == null) {
         refresh(quiet: true);
