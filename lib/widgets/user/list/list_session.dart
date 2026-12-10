@@ -1,3 +1,4 @@
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
@@ -10,7 +11,7 @@ class ListSnapshot {
   /// When the entries came from the tracker (an edit applied on the device keeps it).
   final DateTime loadedAt;
 
-  /// [ListSession.revision] when the snapshot was written.
+  /// [ListSession.revision] when the snapshot was written or last brought up to date.
   final int revision;
 
   const ListSnapshot({
@@ -24,20 +25,38 @@ class ListSnapshot {
 /// Loaded list tabs and tab counts of the session, by tracker, owner, category and query
 /// shape. In memory only: the next start of the app reads the tracker again.
 ///
-/// A snapshot is shown at once; it is checked against the tracker in the background when it
-/// is older than [freshFor], or when the list status cache changed since it was written (an
-/// edit made on a detail page, a widget, a notification).
+/// A snapshot is shown at once. It is then brought up to date from the entries changed on
+/// the tracker since the list's [mark] (one small request, see
+/// `UserListAdapter.changedSince`) when the last check is older than [checkEvery] or the
+/// list status cache changed since (an edit made on a detail page, a widget, a
+/// notification). The tabs are read again only after [reloadAfter] (entries removed on
+/// another device do not show in the changes), when too much changed, or on a pull to
+/// refresh.
 class ListSession {
-  ListSession({this.freshFor = const Duration(minutes: 5)});
+  ListSession({
+    this.checkEvery = const Duration(minutes: 2),
+    this.reloadAfter = const Duration(hours: 1),
+  });
 
   static final ListSession instance = ListSession();
 
-  final Duration freshFor;
+  final Duration checkEvery;
+  final Duration reloadAfter;
+
+  /// A list's first mark is the first load's time less this margin: the phone's clock may
+  /// differ from the tracker's. Entries read again because of it change nothing.
+  static const Duration clockMargin = Duration(hours: 24);
 
   final Map<String, ListSnapshot> _tabs = {};
   final Map<String, ({Map<ListEntryStatus, int> counts, DateTime at, int revision})> _counts = {};
+  final Map<String, DateTime> _marks = {};
+  final Map<String, DateTime> _checkedAt = {};
   final Set<ListStatusCache> _followed = {};
   int _revision = 0;
+
+  /// The key of one list (tracker, owner, category); the tabs' keys start with it.
+  static String listKeyOf(AccountType tracker, String? owner, String category) =>
+      '${tracker.name}|${owner ?? ''}|$category';
 
   /// Bumped on every change of a followed status cache.
   int get revision => _revision;
@@ -54,15 +73,80 @@ class ListSession {
   void write(String key, {required List<ListEntryView> entries, required bool hasMore, required DateTime loadedAt}) =>
       _tabs[key] = ListSnapshot(entries: entries, hasMore: hasMore, loadedAt: loadedAt, revision: _revision);
 
-  /// Whether [snapshot] can be shown without asking the tracker again at [now].
-  bool isFresh(ListSnapshot snapshot, DateTime now) =>
-      snapshot.revision == _revision && now.difference(snapshot.loadedAt) < freshFor;
+  /// Whether [snapshot] is too old to be patched: the tab reads the tracker again.
+  bool needsReload(ListSnapshot snapshot, DateTime now) => now.difference(snapshot.loadedAt) >= reloadAfter;
 
-  /// The kept tab counts of [key] when they are fresh at [now], else null.
-  Map<ListEntryStatus, int>? counts(String key, DateTime now) {
+  /// Whether [snapshot] of [listKey] should be checked against the tracker's changes.
+  bool needsCheck(String listKey, ListSnapshot snapshot, DateTime now) {
+    if (snapshot.revision != _revision) return true;
+    final checked = _checkedAt[listKey];
+    return checked == null || now.difference(checked) >= checkEvery;
+  }
+
+  /// The tracker's time of the newest change the kept tabs of [listKey] are known to hold.
+  DateTime? mark(String listKey) => _marks[listKey];
+
+  /// A tab of [listKey] was read from the tracker at [now] (the phone's clock).
+  void loaded(String listKey, DateTime now) {
+    _marks.putIfAbsent(listKey, () => now.subtract(clockMargin));
+    _checkedAt[listKey] = now;
+  }
+
+  /// The changes of [listKey] up to [newest] (the tracker's time) were applied at [now].
+  void checked(String listKey, DateTime now, {DateTime? newest}) {
+    final mark = _marks[listKey];
+    if (newest != null && (mark == null || newest.isAfter(mark))) _marks[listKey] = newest;
+    _checkedAt[listKey] = now;
+    // Every kept tab and the counts of the list now hold what the tracker has.
+    for (final e in _tabs.entries.toList()) {
+      if (!e.key.startsWith('$listKey|')) continue;
+      final s = e.value;
+      _tabs[e.key] = ListSnapshot(entries: s.entries, hasMore: s.hasMore, loadedAt: s.loadedAt, revision: _revision);
+    }
+    final counts = _counts[listKey];
+    if (counts != null) _counts[listKey] = (counts: counts.counts, at: counts.at, revision: _revision);
+  }
+
+  /// Moves [entry] in the kept tabs of [listKey] the way a tab on screen moves it: replaced
+  /// where it is, dropped from the tabs of another status, added on top of its own. [removed]:
+  /// it left the list.
+  void patch(String listKey, ListEntryView entry, {bool removed = false}) {
+    for (final e in _tabs.entries.toList()) {
+      if (!e.key.startsWith('$listKey|')) continue;
+      final parts = e.key.split('|');
+      if (parts.length < 4) continue;
+      final tab = parts[3];
+      final belongs = !removed && (tab == 'all' || tab == entry.status?.name);
+      final s = e.value;
+      final index = s.entries.indexWhere((x) => x.id == entry.id);
+      if (index < 0 && !belongs) continue;
+      final next = [...s.entries];
+      if (index >= 0) {
+        if (belongs) {
+          next[index] = entry;
+        } else {
+          next.removeAt(index);
+        }
+      } else {
+        next.insert(0, entry);
+      }
+      _tabs[e.key] = ListSnapshot(
+          entries: List.unmodifiable(next), hasMore: s.hasMore, loadedAt: s.loadedAt, revision: s.revision);
+    }
+  }
+
+  /// The kept tab counts of [key] while younger than [reloadAfter] at [now], else null;
+  /// [stale] when the status cache changed since they were written.
+  ({Map<ListEntryStatus, int> counts, bool stale})? countsOf(String key, DateTime now) {
     final kept = _counts[key];
-    if (kept == null || kept.revision != _revision || now.difference(kept.at) >= freshFor) return null;
-    return kept.counts;
+    if (kept == null || now.difference(kept.at) >= reloadAfter) return null;
+    return (counts: kept.counts, stale: kept.revision != _revision);
+  }
+
+  /// The kept tab counts of [key] when they are current at [now], else null.
+  Map<ListEntryStatus, int>? counts(String key, DateTime now) {
+    final kept = countsOf(key, now);
+    return kept == null || kept.stale ? null : kept.counts;
   }
 
   /// Keeps tab counts; [loaded] true when they come from the tracker (an adjustment made on
@@ -76,5 +160,7 @@ class ListSession {
   void clear() {
     _tabs.clear();
     _counts.clear();
+    _marks.clear();
+    _checkedAt.clear();
   }
 }
