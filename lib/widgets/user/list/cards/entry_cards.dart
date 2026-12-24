@@ -76,11 +76,26 @@ class EntryListTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: Row(
         children: [
-          EntryCover(
-              entry: entry,
-              width: 36 * style.coverWidthScale,
-              height: 48 * style.scale,
-              borderRadius: BorderRadius.circular(6)),
+          SizedBox(
+            width: 36 * style.coverWidthScale,
+            height: 48 * style.scale,
+            child: Stack(
+              children: [
+                EntryCover(
+                  entry: entry,
+                  width: 36 * style.coverWidthScale,
+                  height: 48 * style.scale,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                if (entry.timesRewatched > 0)
+                  PositionedDirectional(
+                    top: 2,
+                    end: 2,
+                    child: RewatchPill(entry: entry, compact: true),
+                  ),
+              ],
+            ),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -91,60 +106,76 @@ class EntryListTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Row(
                   children: [
-                    if (style.showStatus) ...[
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                            color: entry.status?.colors(context).color, shape: BoxShape.circle),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          if (entry.status != null) ...[
+                            MyScorePill(
+                              entry: entry,
+                              statusColored: style.colorScoreByStatus,
+                              compact: true,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
+                                child: ProgressText(
+                                  entry: entry,
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          EntryCardBadges(entry: entry, short: true),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(progressText(entry),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                     ),
-                    const SizedBox(width: 8),
-                    MyScore(entry: entry, fontSize: 11),
-                    if (mark != null) ...[const SizedBox(width: 6), mark!],
-                    if (entry.timesRewatched > 0) ...[
-                      const SizedBox(width: 6),
-                      RewatchPill(entry: entry, short: true),
-                    ],
-                    const SizedBox(width: 6),
-                    EntryCardBadges(entry: entry, short: true),
                   ],
                 ),
               ],
             ),
           ),
           EntryDubBadge(entry: entry, radius: 4),
-          // The row prints the progress: only the red "+N" badge.
-          EntryEpisodeBadges(entry: entry, now: now, showReleased: false),
-          const SizedBox(width: 6),
-          EntryStepper(entry: entry, actions: actions, compact: true),
+          if (mark != null) ...[
+            const SizedBox(width: 6),
+            mark!,
+          ] else
+            // The row prints the progress: only the red "+N" badge.
+            EntryEpisodeBadges(entry: entry, now: now, showReleased: false, listen: false),
+          if (actions.onEdit != null || canShowEntryPlusOne(entry, actions)) ...[
+            const SizedBox(width: 8),
+            EntryCompactSplitAction(entry: entry, actions: actions, height: 36),
+          ],
         ],
       ),
     );
   }
 
   Widget _rich(BuildContext context, {required bool spacious}) {
-    final theme = Theme.of(context);
     final coverW = (spacious ? 112.0 : 84.0) * style.coverWidthScale;
     final coverH = (spacious ? 160.0 : 120.0) * style.scale;
-    final airing = style.showAiringInfo || spacious ? airingText(entry, now, locale) : null;
+    final airing = spacious ? airingText(entry, now, locale) : null;
+    final compactCountdown =
+        !spacious && style.showAiringInfo ? airingDurationText(entry, now) : null;
     final badges = <Widget>[
-      if (style.showStatus) StatusPill(entry: entry),
-      if (mark != null) mark!,
       if (style.showPriority && entry.priority > 0) PriorityPill(priority: entry.priority),
-      if (entry.timesRewatched > 0) RewatchPill(entry: entry),
-      MeanScore(entry: entry, showMembers: spacious),
+      MeanScore(
+        entry: entry,
+        showMembers: spacious,
+        dashWhenUnknown: style.showDashWhenNoScore,
+      ),
+      if (compactCountdown != null) AiringCountdownPill(text: compactCountdown),
       EntryCardBadges(entry: entry),
     ];
     return Padding(
@@ -158,12 +189,19 @@ class EntryListTile extends StatelessWidget {
             child: Stack(
               children: [
                 EntryCover(entry: entry, width: coverW, height: coverH, large: spacious),
-                PositionedDirectional(top: 4, end: 4, child: EntryDubBadge(entry: entry)),
+                PositionedDirectional(top: 4, start: 4, child: EntryDubBadge(entry: entry)),
+                if (entry.timesRewatched > 0)
+                  PositionedDirectional(top: 4, end: 4, child: RewatchPill(entry: entry)),
                 // The row prints the progress: only the red "+N" badge.
                 PositionedDirectional(
                   bottom: 4,
                   end: 4,
-                  child: EntryEpisodeBadges(entry: entry, now: now, showReleased: false),
+                  child: EntryEpisodeBadges(
+                    entry: entry,
+                    now: now,
+                    showReleased: false,
+                    listen: false,
+                  ),
                 ),
               ],
             ),
@@ -182,23 +220,39 @@ class EntryListTile extends StatelessWidget {
                     title: entry.title,
                     titleLines: spacious ? 3 : 2,
                     media: spacious && entry.genres.isNotEmpty
-                        ? '${mediaLine(entry)}\n${entry.genres.take(4).join(', ')}'
-                        : mediaLine(entry),
+                        ? '${mediaLine(entry, includeCount: false)}\n${entry.genres.take(4).join(', ')}'
+                        : mediaLine(entry, includeCount: false),
                     mediaLines: spacious ? 2 : 1,
                     airing: airing,
                   ),
                 ),
                 Row(
                   children: [
-                    MyScore(entry: entry),
-                    const SizedBox(width: 10),
+                    if (entry.status != null) ...[
+                      MyScorePill(
+                        entry: entry,
+                        statusColored: style.colorScoreByStatus,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     Expanded(
-                      child: Text(progressText(entry),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: _EntryProgressPill(entry: entry, actions: actions),
+                      ),
                     ),
-                    EntryStepper(entry: entry, actions: actions),
+                    if (mark != null) ...[
+                      const SizedBox(width: 6),
+                      mark!,
+                    ],
+                    if (actions.onEdit != null) ...[
+                      const SizedBox(width: 6),
+                      EntryStatusButton(
+                        entry: entry,
+                        actions: actions,
+                        size: 42,
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -209,6 +263,45 @@ class EntryListTile extends StatelessWidget {
           ),
           const SizedBox(width: 4),
         ],
+      ),
+    );
+  }
+}
+
+class _EntryProgressPill extends StatelessWidget {
+  final ListEntryView entry;
+  final EntryActions actions;
+
+  const _EntryProgressPill({required this.entry, required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final showPlusOne = canShowEntryPlusOne(entry, actions);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: showPlusOne
+            ? const EdgeInsets.fromLTRB(10, 3, 3, 3)
+            : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: ProgressText(
+                entry: entry,
+                style: theme.textTheme.labelMedium,
+              ),
+            ),
+            if (showPlusOne) ...[
+              const SizedBox(width: 6),
+              EntryPlusOnePill(entry: entry, actions: actions),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -322,8 +415,11 @@ class _RowInfo extends StatelessWidget {
   }
 }
 
-/// Corner radius of grid cards (DailyAL `AnimeGridCard.borderRadius`).
+/// Corner radius of classic grid cards (DailyAL `AnimeGridCard.borderRadius`).
 const double gridCardRadius = 6;
+
+/// Corner radius of the redesigned Comfortable grid card (rounder poster).
+const double gridCardNewRadius = 12;
 
 /// Height of the score / status bar under a grid cover (DailyAL `smallHeight`).
 const double gridCardBarHeight = 30;
@@ -331,11 +427,22 @@ const double gridCardBarHeight = 30;
 /// Text scale allowed in grid cards: past it the cover would shrink too much.
 const double _gridMaxTextScale = 1.3;
 
-/// Height of the text block under the bar of a comfortable grid card (title
-/// and genres, one line each), so every card of a row has the same height.
-double gridCardTextBlockHeight(TextScaler scaler) {
+/// Height of the text block under a comfortable grid card (title and genres),
+/// so every card of a row has the same height.
+double gridCardTextBlockHeight(
+  TextScaler scaler, {
+  int titleMaxLines = 1,
+  bool compactSpacing = false,
+}) {
   final s = scaler.clamp(maxScaleFactor: _gridMaxTextScale);
-  return 10 + s.scale(14) * _gridLineHeight + 5 + s.scale(9) * _gridLineHeight + 5;
+  final topPad = compactSpacing ? 5.0 : 10.0;
+  final gap = compactSpacing ? 3.0 : 5.0;
+  final bottomPad = compactSpacing ? 4.0 : 5.0;
+  return topPad +
+      s.scale(14) * _gridLineHeight * titleMaxLines +
+      gap +
+      s.scale(9) * _gridLineHeight +
+      bottomPad;
 }
 
 const double _gridLineHeight = 1.3;
@@ -376,142 +483,532 @@ class EntryGridCard extends StatelessWidget {
   Widget _build(BuildContext context) {
     final card = switch (subType) {
       DisplaySubType.compact => _compact(context),
-      DisplaySubType.cover_only_grid => _cover(context, rounded: BorderRadius.circular(gridCardRadius)),
-      _ => _comfortable(context),
+      DisplaySubType.cover_only_grid =>
+        _cover(context, rounded: BorderRadius.circular(gridCardRadius)),
+      _ => style.newComfortableGrid ? _comfortableNew(context) : _comfortable(context),
     };
     return Semantics(
       button: true,
       label: entry.title,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => actions.onOpen(entry),
-        onLongPress: actions.onEdit == null ? null : _edit,
-        child: MediaQuery.withClampedTextScaling(maxScaleFactor: _gridMaxTextScale, child: card),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: _gridMaxTextScale,
+        child: card,
       ),
     );
   }
 
   /// Cover with the episode badges, the airing band and the priority flag.
-  /// The airing line drawn over the top of the cover, null when off or not airing.
-  String? _airing(BuildContext context) =>
-      style.showAiringInfo ? airingText(entry, now, Localizations.localeOf(context).toString()) : null;
-
-  /// Top of the first badge row: under the airing band when it is drawn.
-  double _badgeTop(BuildContext context) => _airing(context) != null ? 22 : 7;
-
   /// [dubBelow] moves the dub badge down past a badge the caller draws at the top start.
-  Widget _cover(BuildContext context,
-      {required BorderRadius rounded, List<Widget> extra = const [], double dubBelow = 0}) {
-    final airing = _airing(context);
+  /// Set [showBottomBadges] to `false` when the caller draws its own bottom-start overlay.
+  /// Set [showReleasedBadge] to `false` when the card already prints watch progress.
+  /// Non-interactive overlays go in [extra] (under the tap highlight ripple);
+  /// interactive overlays (e.g. [GridEditButton], score reveal pills) go in
+  /// [interactiveExtra] so they sit above the card's [InkWell].
+  Widget _cover(
+    BuildContext context, {
+    required BorderRadius rounded,
+    List<Widget> extra = const [],
+    List<Widget> interactiveExtra = const [],
+    double dubBelow = 0,
+    bool showBottomBadges = true,
+    bool showReleasedBadge = true,
+    bool showEpisodeBadges = true,
+    bool showTopProgressBar = false,
+    bool markTopRight = false,
+    bool includeInkWell = true,
+  }) {
+    final locale = Localizations.localeOf(context).toString();
+    final airing = style.showAiringInfo ? airingText(entry, now, locale) : null;
+    final compactAiring = airing == null
+        ? null
+        : (airingText(entry, now, locale, includeEpisode: false) ?? airing);
+    final badgeTop = airing != null ? 22.0 : 7.0;
     final tokens = AppColors.of(context);
     final look = ListEntryLookScope.of(context);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        EntryCover(entry: entry, borderRadius: rounded, large: true),
-        ...extra,
-        if (airing != null)
-          PositionedDirectional(
-            top: 0,
-            start: 0,
-            end: 0,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: tokens.imageScrim,
-                borderRadius: BorderRadius.vertical(top: rounded.topLeft),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                child: Text(
-                  airing,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 10, height: 1.2, color: tokens.onImageScrim),
+    final isOverlayBottom = subType == DisplaySubType.compact ||
+        (subType == DisplaySubType.comfortable && style.newComfortableGrid);
+    return ClipRRect(
+      borderRadius: rounded,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          EntryCover(entry: entry, borderRadius: BorderRadius.zero, large: true),
+          ...extra,
+          if (airing != null)
+            PositionedDirectional(
+              top: 0,
+              start: 0,
+              end: 0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: tokens.imageScrim),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                  child: _AdaptiveGridAiringText(
+                    fullText: airing,
+                    compactText: compactAiring!,
+                    style: TextStyle(fontSize: 10, height: 1.2, color: tokens.onImageScrim),
+                  ),
                 ),
               ),
             ),
-          ),
-        PositionedDirectional(
-          top: airing != null ? 22 : 7,
-          end: 3,
-          child: EntryEpisodeBadges(entry: entry, now: now),
-        ),
-        PositionedDirectional(
-          top: (airing != null ? 22 : 7) + dubBelow,
-          start: 5,
-          child: EntryDubBadge(entry: entry),
-        ),
-        // The compact card has its title at the bottom: the mark goes under the top badges.
-        if (mark != null)
+          if (showTopProgressBar && entry.status != null && progressRatio(entry) != null)
+            PositionedDirectional(
+              top: 0,
+              start: 0,
+              end: 0,
+              child: EntryProgressBar(
+                entry: entry,
+                height: 4,
+                borderRadius: BorderRadius.zero,
+              ),
+            ),
           PositionedDirectional(
-            top: subType == DisplaySubType.compact ? (airing != null ? 22 : 7) + 24 : null,
-            bottom: subType == DisplaySubType.compact ? null : 5,
-            end: 5,
-            child: mark!,
-          ),
-        if ((style.showPriority && entry.priority > 0) ||
-            entry.timesRewatched > 0 ||
-            look.cardBadges(entry).isNotEmpty)
-          PositionedDirectional(
-            bottom: 5,
-            start: 5,
-            child: Row(
+            top: badgeTop,
+            end: markTopRight && mark != null ? 5 : 3,
+            child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (style.showPriority && entry.priority > 0) ...[
-                  PriorityPill(priority: entry.priority),
-                  const SizedBox(width: 4),
+                if (markTopRight && mark != null) ...[
+                  mark!,
+                  const SizedBox(height: 3),
                 ],
                 if (entry.timesRewatched > 0) ...[
                   RewatchPill(entry: entry, short: true),
-                  const SizedBox(width: 4),
+                  const SizedBox(height: 3),
                 ],
-                EntryCardBadges(entry: entry, short: true),
+                if (showEpisodeBadges)
+                  EntryEpisodeBadges(
+                    entry: entry,
+                    now: now,
+                    showReleased: showReleasedBadge,
+                    listen: false,
+                  ),
               ],
             ),
           ),
-      ],
+          PositionedDirectional(
+            top: badgeTop + dubBelow,
+            start: 5,
+            child: EntryDubBadge(entry: entry),
+          ),
+          // Cards with bottom overlays move the other-user mark below the top badges.
+          if (mark != null && !markTopRight)
+            PositionedDirectional(
+              top: isOverlayBottom ? badgeTop + 24 : null,
+              bottom: isOverlayBottom ? null : 5,
+              end: 5,
+              child: mark!,
+            ),
+          if (showBottomBadges &&
+              !isOverlayBottom &&
+              ((style.showPriority && entry.priority > 0) ||
+                  look.cardBadges(entry).isNotEmpty))
+            PositionedDirectional(
+              bottom: 5,
+              start: 5,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (style.showPriority && entry.priority > 0) ...[
+                    PriorityPill(priority: entry.priority),
+                    const SizedBox(width: 4),
+                  ],
+                  EntryCardBadges(entry: entry, short: true),
+                ],
+              ),
+            ),
+          if (includeInkWell)
+            // Foreground press/tap highlight visible over the cover and overlays.
+            Positioned.fill(
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: rounded,
+                  splashColor: AppColors.imageSplash,
+                  highlightColor: AppColors.imageHighlight,
+                  onTap: () => actions.onOpen(entry),
+                  onLongPress: actions.onEdit == null ? null : _edit,
+                ),
+              ),
+            ),
+          ...interactiveExtra,
+        ],
+      ),
     );
   }
 
-  /// DailyAL's grid card: clean cover, score / status bar, one-line title, one-line genres.
-  Widget _comfortable(BuildContext context) {
+  Widget _gridTextBlock(
+    BuildContext context, {
+    int titleMaxLines = 1,
+    bool compactSpacing = false,
+  }) {
     final theme = Theme.of(context);
-    const top = BorderRadius.vertical(top: Radius.circular(gridCardRadius));
     final genres = entry.genres.take(3).join(', ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: _cover(context, rounded: top)),
-        GridCardBar(entry: entry, onEdit: actions.onEdit == null ? null : _edit),
-        SizedBox(
-          height: gridCardTextBlockHeight(MediaQuery.textScalerOf(context)),
-          child: Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entry.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14, height: _gridLineHeight),
+    return SizedBox(
+      height: gridCardTextBlockHeight(
+        MediaQuery.textScalerOf(context),
+        titleMaxLines: titleMaxLines,
+        compactSpacing: compactSpacing,
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(top: compactSpacing ? 5 : 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              entry.title,
+              maxLines: titleMaxLines,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14, height: _gridLineHeight),
+            ),
+            SizedBox(height: compactSpacing ? 3 : 5),
+            Text(
+              genres,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 9, height: _gridLineHeight, color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  ({String text, bool hasMean, bool showScoreDash}) _scoreMembersInfo(BuildContext context) {
+    final mean = ListEntryLookScope.of(context).meanScore(entry);
+    final members = entry.members;
+    final hasMean = mean != null;
+    final hasMembers = members != null && members > 0;
+    final showScoreDash = !hasMean && style.showDashWhenNoScore;
+    final format = NumberFormat.compact(locale: Intl.getCurrentLocale());
+    final text = [
+      if (mean != null) mean.text,
+      if (showScoreDash) '-',
+      if (hasMembers) format.format(members),
+    ].join(' | ');
+    return (text: text, hasMean: hasMean, showScoreDash: showScoreDash);
+  }
+
+  Widget _scoreMembersPill(
+    BuildContext context, {
+    required ({String text, bool hasMean, bool showScoreDash}) info,
+    required BorderRadius radius,
+    required double top,
+  }) {
+    final tokens = AppColors.of(context);
+    return PositionedDirectional(
+      top: top,
+      start: 5,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: tokens.imageScrim, borderRadius: radius),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: ScoreReveal(
+            iconSize: 11,
+            iconColor: tokens.onImageScrim,
+            hidden: (info.hasMean || info.showScoreDash) ? null : false,
+            child: info.showScoreDash
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.star_rounded,
+                        size: 11,
+                        color: tokens.score.container,
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        info.text,
+                        style: TextStyle(
+                          fontSize: 9,
+                          height: 1.2,
+                          color: tokens.onImageScrim,
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(
+                    info.text,
+                    style: TextStyle(
+                      fontSize: 9,
+                      height: 1.2,
+                      color: tokens.onImageScrim,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// DailyAL's classic comfortable grid card: clean cover, score / status bar,
+  /// one-line title, one-line genres, with one unified card tap highlight.
+  Widget _comfortable(BuildContext context) {
+    const top = BorderRadius.vertical(top: Radius.circular(gridCardRadius));
+    final cardRadius = BorderRadius.circular(gridCardRadius);
+    final textHeight = gridCardTextBlockHeight(MediaQuery.textScalerOf(context));
+    return ClipRRect(
+      borderRadius: cardRadius,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _cover(context, rounded: top, includeInkWell: false)),
+              const SizedBox(height: gridCardBarHeight),
+              _gridTextBlock(context),
+            ],
+          ),
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: cardRadius,
+                splashColor: AppColors.imageSplash,
+                highlightColor: AppColors.imageHighlight,
+                onTap: () => actions.onOpen(entry),
+                onLongPress: actions.onEdit == null ? null : _edit,
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Expanded(child: SizedBox.shrink()),
+              GridCardBar(entry: entry, onEdit: actions.onEdit == null ? null : _edit),
+              SizedBox(height: textHeight),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Redesigned Comfortable grid card (A/B test): combines Comfortable's
+  /// title + genres footer with Compact's poster overlays (status icon button,
+  /// avg score + members pill, top progress bar, episode countdown), rounder
+  /// corners, a dropshadowed episode count (`10/12`, no badge) at the bottom
+  /// of the poster, and one unified card tap highlight across poster + metadata.
+  Widget _comfortableNew(BuildContext context) {
+    final tokens = AppColors.of(context);
+    final radius = BorderRadius.circular(gridCardNewRadius);
+    final pillRadius = BorderRadius.circular(gridCardRadius);
+    final info = _scoreMembersInfo(context);
+    final locale = Localizations.localeOf(context).toString();
+    final hasAiring = style.showAiringInfo && airingText(entry, now, locale) != null;
+    final badgeTop = hasAiring ? 22.0 : 7.0;
+    final onEdit = actions.onEdit == null ? null : _edit;
+    final showProgressCount = entry.status != null || entry.total > 0;
+    final look = ListEntryLookScope.of(context);
+    final myScore = entry.status != null ? look.userScore(entry) : null;
+    final showTopLeftPill = myScore != null || info.text.isNotEmpty;
+    final hasExtraBadges =
+        (style.showPriority && entry.priority > 0) || look.cardBadges(entry).isNotEmpty;
+    final textHeight = gridCardTextBlockHeight(
+      MediaQuery.textScalerOf(context),
+      titleMaxLines: 2,
+      compactSpacing: true,
+    );
+    return ClipRRect(
+      borderRadius: radius,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _cover(
+                  context,
+                  rounded: radius,
+                  dubBelow: showTopLeftPill ? 26 : 0,
+                  showBottomBadges: false,
+                  showReleasedBadge: false,
+                  showEpisodeBadges: mark == null,
+                  showTopProgressBar: true,
+                  markTopRight: true,
+                  includeInkWell: false,
+                  extra: [
+                    PositionedDirectional(
+                      start: 0,
+                      end: 0,
+                      bottom: 0,
+                      height: 44,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.0, 0.45, 1.0],
+                            colors: [
+                              Colors.black.withValues(alpha: 0.0),
+                              Colors.black.withValues(alpha: 0.22),
+                              Colors.black.withValues(alpha: 0.56),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (hasExtraBadges)
+                      PositionedDirectional(
+                        bottom: 28,
+                        start: 6,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (style.showPriority && entry.priority > 0) ...[
+                              PriorityPill(priority: entry.priority),
+                              const SizedBox(width: 4),
+                            ],
+                            EntryCardBadges(entry: entry, short: true),
+                          ],
+                        ),
+                      ),
+                    if (showProgressCount)
+                      PositionedDirectional(
+                        start: 0,
+                        end: 34,
+                        bottom: 0,
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 4, 6),
+                          child: Text(
+                            _newGridProgressLabel(entry),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.15,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.onImageScrim,
+                              shadows: const [
+                                Shadow(
+                                  offset: Offset(0, 1),
+                                  blurRadius: 3.5,
+                                  color: Color(0xB3000000),
+                                ),
+                                Shadow(
+                                  offset: Offset(0, 0.5),
+                                  blurRadius: 1.5,
+                                  color: Color(0x80000000),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 5),
+              ),
+              _gridTextBlock(context, titleMaxLines: 2, compactSpacing: true),
+            ],
+          ),
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: radius,
+                splashColor: AppColors.imageSplash,
+                highlightColor: AppColors.imageHighlight,
+                onTap: () => actions.onOpen(entry),
+                onLongPress: actions.onEdit == null ? null : _edit,
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PositionedDirectional(
+                      end: 0,
+                      bottom: 0,
+                      child: GridEditButton(
+                        entry: entry,
+                        onEdit: onEdit,
+                        cornerRadius: gridCardNewRadius,
+                      ),
+                    ),
+                    if (myScore != null)
+                      _myScoreCornerPill(
+                        context,
+                        score: myScore,
+                        top: badgeTop,
+                      )
+                    else if (info.text.isNotEmpty)
+                      _scoreMembersPill(
+                        context,
+                        info: info,
+                        radius: pillRadius,
+                        top: badgeTop,
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(height: textHeight),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _myScoreCornerPill(
+    BuildContext context, {
+    required ListScoreText score,
+    required double top,
+  }) {
+    final tokens = AppColors.of(context);
+    return PositionedDirectional(
+      top: top,
+      start: 5,
+      child: Semantics(
+        label: score.spoken ?? S.current.UserList_My_Score_Value(entry.score),
+        excludeSemantics: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: tokens.imageScrim,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.star_rounded, size: 12, color: tokens.score.container),
+                const SizedBox(width: 2.5),
                 Text(
-                  genres,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 9, height: _gridLineHeight, color: theme.colorScheme.onSurfaceVariant),
+                  score.text,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.onImageScrim,
+                  ),
                 ),
               ],
             ),
           ),
         ),
-      ],
+      ),
     );
+  }
+
+  static String _newGridProgressLabel(ListEntryView entry) {
+    if (entry.status != null) {
+      final total = entry.total > 0 ? '${entry.total}' : '?';
+      final raw = entry.isAnime
+          ? S.current.UserList_Progress_Episodes('${entry.progress}', total)
+          : S.current.UserList_Progress_Chapters('${entry.progress}', total);
+      return raw.replaceAll(' / ', '/');
+    }
+    return entry.isAnime
+        ? S.current.UserList_Episode_Count(entry.total)
+        : S.current.UserList_Chapter_Count(entry.total);
   }
 
   /// DailyAL's compact grid card: the title on a scrim at the bottom of the
@@ -520,82 +1017,72 @@ class EntryGridCard extends StatelessWidget {
   Widget _compact(BuildContext context) {
     final tokens = AppColors.of(context);
     final radius = BorderRadius.circular(gridCardRadius);
-    final mean = ListEntryLookScope.of(context).meanScore(entry);
-    final members = entry.members;
-    final hasMean = mean != null;
-    final hasMembers = members != null && members > 0;
-    final format = NumberFormat.compact(locale: Intl.getCurrentLocale());
-    final meanText = [
-      if (mean != null) mean.text,
-      if (hasMembers) format.format(members),
-    ].join(' | ');
+    final info = _scoreMembersInfo(context);
+    final locale = Localizations.localeOf(context).toString();
+    final hasAiring = style.showAiringInfo && airingText(entry, now, locale) != null;
+    final badgeTop = hasAiring ? 22.0 : 7.0;
     final onEdit = actions.onEdit == null ? null : _edit;
-    return _cover(context, rounded: radius, dubBelow: meanText.isNotEmpty ? 24 : 0, extra: [
-      // Static scrim (no blur) under the title, as DailyAL's fading effect.
-      PositionedDirectional(
-        start: 0,
-        end: 0,
-        bottom: 0,
-        height: 80,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.vertical(bottom: radius.bottomLeft),
-            gradient: tokens.bottomScrimGradient,
-          ),
-        ),
-      ),
-      PositionedDirectional(
-        start: 0,
-        end: 0,
-        bottom: 0,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(5, 0, 5, 8),
-                child: Text(
-                  entry.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, height: 1.2, color: tokens.onImageScrim),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            GridEditButton(entry: entry, onEdit: onEdit),
-          ],
-        ),
-      ),
-      if (entry.status != null && progressRatio(entry) != null)
+    final look = ListEntryLookScope.of(context);
+    final myScore = entry.status != null ? look.userScore(entry) : null;
+    final showTopLeftPill = myScore != null || info.text.isNotEmpty;
+    return _cover(
+      context,
+      rounded: radius,
+      dubBelow: showTopLeftPill ? 26 : 0,
+      showBottomBadges: false,
+      showReleasedBadge: mark == null,
+      showEpisodeBadges: mark == null,
+      showTopProgressBar: true,
+      markTopRight: true,
+      extra: [
+        // Static scrim (no blur) under the title, as DailyAL's fading effect.
         PositionedDirectional(
-          top: 0,
-          start: 1.5,
-          end: 1.5,
-          child: EntryProgressBar(entry: entry, height: 2.5),
-        ),
-      if (meanText.isNotEmpty)
-        PositionedDirectional(
-          // Under the airing band when it is shown, never over it.
-          top: _badgeTop(context),
-          start: 5,
+          start: 0,
+          end: 0,
+          bottom: 0,
+          height: 80,
           child: DecoratedBox(
-            decoration: BoxDecoration(color: tokens.imageScrim, borderRadius: radius),
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: ScoreReveal(
-                iconSize: 11,
-                iconColor: tokens.onImageScrim,
-                hidden: hasMean ? null : false,
-                child: Text(
-                  meanText,
-                  style: TextStyle(fontSize: 9, height: 1.2, color: tokens.onImageScrim),
-                ),
-              ),
+            decoration: BoxDecoration(
+              gradient: tokens.bottomScrimGradient,
             ),
           ),
         ),
-    ]);
+        PositionedDirectional(
+          start: 0,
+          end: 40,
+          bottom: 0,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(5, 0, 5, 8),
+            child: Text(
+              entry.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, height: 1.2, color: tokens.onImageScrim),
+            ),
+          ),
+        ),
+      ],
+      interactiveExtra: [
+        PositionedDirectional(
+          end: 0,
+          bottom: 0,
+          child: GridEditButton(entry: entry, onEdit: onEdit),
+        ),
+        if (myScore != null)
+          _myScoreCornerPill(
+            context,
+            score: myScore,
+            top: badgeTop,
+          )
+        else if (info.text.isNotEmpty)
+          _scoreMembersPill(
+            context,
+            info: info,
+            radius: radius,
+            top: badgeTop,
+          ),
+      ],
+    );
   }
 }
 
@@ -614,7 +1101,7 @@ class GridCardBar extends StatelessWidget {
     const radius = BorderRadius.vertical(bottom: Radius.circular(gridCardRadius));
     final status = entry.status;
     final look = ListEntryLookScope.of(context);
-    final role = status?.colors(context);
+    final role = entry.effectiveStatusColors(context);
     final chipForeground = role?.onContainer ?? scheme.onSurface;
     return SizedBox(
       height: gridCardBarHeight,
@@ -655,14 +1142,21 @@ class GridCardBar extends StatelessWidget {
                     children: [
                       if (status != null) ...[
                         Text(
-                          look.statusShortLabel(status, isAnime: entry.isAnime),
+                          entry.repeating
+                              ? (entry.isAnime ? 'RW' : 'RR')
+                              : look.statusShortLabel(status, isAnime: entry.isAnime),
                           maxLines: 1,
                           style: TextStyle(
                               fontSize: 12, height: 1.2, fontWeight: FontWeight.w600, color: chipForeground),
                         ),
                         const SizedBox(width: 5),
                       ],
-                      if (onEdit != null) Icon(Icons.edit, size: 16, color: chipForeground),
+                      if (onEdit != null)
+                        Icon(
+                          listStatusIcon(status, repeating: entry.repeating),
+                          size: 16,
+                          color: chipForeground,
+                        ),
                     ],
                   ),
                 ),
@@ -675,66 +1169,110 @@ class GridCardBar extends StatelessWidget {
   }
 }
 
-/// Edit button of the compact grid card (DailyAL `editIconButton`): in the
-/// status colour, the user's score with a star when scored, else a pencil.
+/// Minimal status button of the compact grid card: always uses the status
+/// icon in the status colour (minimal footprint like the edit icon).
 class GridEditButton extends StatelessWidget {
   final ListEntryView entry;
   final VoidCallback? onEdit;
+  final double cornerRadius;
 
-  const GridEditButton({super.key, required this.entry, required this.onEdit});
+  const GridEditButton({
+    super.key,
+    required this.entry,
+    required this.onEdit,
+    this.cornerRadius = gridCardRadius,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final role = entry.status?.colors(context);
-    final background = role?.container ?? scheme.surfaceContainerHighest;
-    final foreground = role?.onContainer ?? scheme.onSurface;
-    final score = entry.status == null ? null : ListEntryLookScope.of(context).userScore(entry);
-    final hidden = scoreHiddenOf(context);
-    final scored = score != null && !hidden;
-    final Widget child = scored
-        ? Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(score.icon ?? Icons.star, size: 16, color: foreground),
-                Flexible(
-                  child: Text(score.text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: foreground)),
-                ),
-              ],
-            ),
-          )
-        : Icon(Icons.edit, size: 16, color: foreground);
-    const shape = BorderRadiusDirectional.only(
-      topStart: Radius.circular(gridCardRadius * 2),
-      bottomEnd: Radius.circular(gridCardRadius),
+    if (onEdit == null && entry.status == null) return const SizedBox.shrink();
+    final tokens = AppColors.of(context);
+    final role = entry.effectiveStatusColors(context);
+    final background = role?.container ?? tokens.imageScrim;
+    final foreground = role?.onContainer ?? tokens.onImageScrim;
+    final status = entry.status;
+    final look = ListEntryLookScope.of(context);
+    final label = status == null
+        ? S.current.UserList_Edit_Entry
+        : onEdit != null
+            ? '${look.statusLabel(status, isAnime: entry.isAnime)}, ${S.current.UserList_Edit_Entry}'
+            : look.statusLabel(status, isAnime: entry.isAnime);
+    final shape = BorderRadiusDirectional.only(
+      topStart: Radius.circular(cornerRadius > gridCardRadius ? cornerRadius : gridCardRadius * 2),
+      bottomEnd: Radius.circular(cornerRadius),
+    );
+    final icon = Center(
+      child: Icon(
+        listStatusIcon(status, repeating: entry.repeating),
+        size: 16,
+        color: foreground,
+      ),
     );
     return Semantics(
-      button: true,
-      label: scored
-          ? '${score.spoken ?? score.text}, ${S.current.UserList_Edit_Entry}'
-          : S.current.UserList_Edit_Entry,
+      button: onEdit != null,
+      label: label,
       excludeSemantics: true,
-      child: ConstrainedBox(
-        // DailyAL's 40 dp with a score; a longer one ("8/10", "Good") widens up to 72 dp.
-        constraints: scored
-            ? const BoxConstraints(minWidth: 40, maxWidth: 72, minHeight: 30, maxHeight: 30)
-            : const BoxConstraints.tightFor(width: 30, height: 30),
+      child: SizedBox(
+        width: 30,
+        height: 30,
         child: Material(
           color: background,
           borderRadius: shape,
-          child: InkWell(
-            onTap: onEdit,
-            borderRadius: shape.resolve(Directionality.of(context)),
-            child: Center(child: child),
-          ),
+          child: onEdit != null
+              ? InkWell(
+                  onTap: onEdit,
+                  borderRadius: shape.resolve(Directionality.of(context)),
+                  child: icon,
+                )
+              : icon,
         ),
       ),
+    );
+  }
+}
+
+/// Grid episode countdown text that strips the `"Ep. N · "` prefix whenever
+/// the full string would overflow into ellipsis on narrow grid columns.
+class _AdaptiveGridAiringText extends StatelessWidget {
+  final String fullText;
+  final String compactText;
+  final TextStyle style;
+
+  const _AdaptiveGridAiringText({
+    required this.fullText,
+    required this.compactText,
+    required this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (fullText == compactText) {
+      return Text(
+        fullText,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: style,
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: fullText, style: style),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final fits = painter.width <= constraints.maxWidth;
+        painter.dispose();
+        return Text(
+          fits ? fullText : compactText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: style,
+        );
+      },
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/apps/kitsu/kitsu_top_bar.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
@@ -95,7 +96,7 @@ class _KitsuHomePageState extends State<KitsuHomePage> {
     Localizations.localeOf(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: RefreshIndicator(
+      body: LockedRefreshIndicator(
         onRefresh: _onRefresh,
         child: BlocBuilder<HomePreferencesBloc, HomePreferencesState>(
           builder: (context, state) {
@@ -117,6 +118,9 @@ class _KitsuHomePageState extends State<KitsuHomePage> {
                   snap: true,
                   titleSpacing: 0,
                   toolbarHeight: kToolbarHeight,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  surfaceTintColor: Colors.transparent,
                   backgroundColor: Colors.transparent,
                   title: widget.embedded
                       ? KitsuTitleRow(title: S.of(context).Kta_Quick_Update_Title)

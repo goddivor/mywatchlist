@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/common/locked_refresh_indicator.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_list_look.dart';
-import 'package:mywatchlist/user/preferences/preferences.dart' show ContentCardProps;
 import 'package:mywatchlist/widgets/Anilist/media/anilist_media_format.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/common/score_reveal.dart';
-import 'package:mywatchlist/widgets/user/list/cards/custom_entry_card.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart' show EntryGridCard;
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -32,9 +31,6 @@ class AnilistListTab extends StatefulWidget {
   final UserListTabController controller;
   final UserListAdapter adapter;
   final ListDisplay display;
-
-  /// Layout of [DisplaySubType.custom], null falls back to the standard rows.
-  final ContentCardProps? cardProfile;
   final EntryActions actions;
   final EntryCardStyle style;
 
@@ -44,16 +40,20 @@ class AnilistListTab extends StatefulWidget {
   /// Clears the filter and the search (empty state button), null hides it.
   final VoidCallback? onClearFilters;
 
+  /// Top inset reserved for an overlaid collapsing header so content stays fixed
+  /// while chrome collapses and expands.
+  final double topPadding;
+
   const AnilistListTab({
     super.key,
     required this.controller,
     required this.adapter,
     required this.display,
-    required this.cardProfile,
     required this.actions,
     required this.style,
     required this.dataOf,
     this.onClearFilters,
+    this.topPadding = 0,
   });
 
   @override
@@ -89,38 +89,52 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
     final entries = c.entries;
     final display = widget.display;
     if (entries.isEmpty) {
-      if (!c.isStarted || c.isLoading) return _Skeleton(display: display);
-      final error = c.error;
-      if (error != null) {
-        final expired = widget.adapter.isSessionExpired(error);
-        return _Message(
-          icon: expired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
-          title: expired ? S.current.UserList_Session_Expired : S.current.UserList_Load_Error,
-          action: expired
-              ? (S.current.UserList_Sign_In_Again, () => widget.adapter.signInAgain(context))
-              : (S.current.UserList_Retry, c.refresh),
-          onRefresh: c.refresh,
-        );
+      final Widget emptyChild;
+      if (!c.isStarted || c.isLoading) {
+        emptyChild = _Skeleton(display: display);
+      } else {
+        final error = c.error;
+        if (error != null) {
+          final expired = widget.adapter.isSessionExpired(error);
+          emptyChild = _Message(
+            icon: expired ? Icons.lock_clock_outlined : Icons.cloud_off_rounded,
+            title: expired ? S.current.UserList_Session_Expired : S.current.UserList_Load_Error,
+            action: expired
+                ? (S.current.UserList_Sign_In_Again, () => widget.adapter.signInAgain(context))
+                : (S.current.UserList_Retry, c.refresh),
+            onRefresh: c.refresh,
+          );
+        } else {
+          final filtered = !c.settings.filter.isEmpty || c.query.trim().isNotEmpty;
+          if (filtered && c.hasMore) {
+            emptyChild = _Skeleton(display: display);
+          } else {
+            emptyChild = _Message(
+              icon: filtered ? Icons.filter_alt_off_outlined : Icons.inbox_outlined,
+              title: filtered ? S.current.UserList_No_Match : S.current.UserList_Empty,
+              action: filtered && widget.onClearFilters != null
+                  ? (S.current.UserList_Clear_Filters, widget.onClearFilters!)
+                  : null,
+              onRefresh: c.refresh,
+            );
+          }
+        }
       }
-      final filtered = !c.settings.filter.isEmpty || c.query.trim().isNotEmpty;
-      if (filtered && c.hasMore) return _Skeleton(display: display);
-      return _Message(
-        icon: filtered ? Icons.filter_alt_off_outlined : Icons.inbox_outlined,
-        title: filtered ? S.current.UserList_No_Match : S.current.UserList_Empty,
-        action: filtered && widget.onClearFilters != null
-            ? (S.current.UserList_Clear_Filters, widget.onClearFilters!)
-            : null,
-        onRefresh: c.refresh,
-      );
+      return widget.topPadding > 0
+          ? Padding(padding: EdgeInsets.only(top: widget.topPadding), child: emptyChild)
+          : emptyChild;
     }
     final now = DateTime.now();
-    final locale = Localizations.localeOf(context).toString();
     final Widget list;
     if (display.isGrid) {
       list = SliverPadding(
         padding: listGridPadding(display.subType, top: 4),
         sliver: SliverGrid.builder(
-          gridDelegate: listGridDelegate(display),
+          gridDelegate: listGridDelegate(
+            display,
+            textScaler: MediaQuery.textScalerOf(context),
+            newComfortableGrid: widget.style.newComfortableGrid,
+          ),
           itemCount: entries.length,
           itemBuilder: (context, i) => EntryGridCard(
             key: ValueKey(entries[i].id),
@@ -133,26 +147,13 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
         ),
       );
     } else {
-      final profile = display.subType == DisplaySubType.custom ? widget.cardProfile : null;
       final compact = display.subType == DisplaySubType.compact;
       final scaler = MediaQuery.textScalerOf(context);
       list = SliverFixedExtentList.builder(
-        itemExtent: profile != null
-            ? profile.height + 8
-            : anilistRowExtent(compact: compact, scaler: scaler),
+        itemExtent: anilistRowExtent(compact: compact, scaler: scaler),
         itemCount: entries.length,
         itemBuilder: (context, i) {
           final e = entries[i];
-          if (profile != null) {
-            return CustomEntryCard(
-              key: ValueKey(e.id),
-              props: profile,
-              entry: e,
-              actions: widget.actions,
-              now: now,
-              locale: locale,
-            );
-          }
           final data = widget.dataOf(e);
           return AnilistEntryRow(
             key: ValueKey(e.id),
@@ -167,15 +168,18 @@ class _AnilistListTabState extends State<AnilistListTab> with AutomaticKeepAlive
         },
       );
     }
-    return RefreshIndicator(
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return LockedRefreshIndicator(
       onRefresh: c.refresh,
+      edgeOffset: widget.topPadding,
       child: CustomScrollView(
         key: PageStorageKey('al-list-${c.category}-${c.status?.name ?? 'all'}'),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          const SliverToBoxAdapter(child: SizedBox(height: 4)),
+          SliverToBoxAdapter(child: SizedBox(height: widget.topPadding + 4)),
           list,
           SliverToBoxAdapter(child: _Footer(controller: c)),
+          if (bottomInset > 0) SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
         ],
       ),
     );
@@ -214,7 +218,7 @@ class AnilistEntryRow extends StatelessWidget {
     final coverW = compact ? 50.0 : 72.0;
     final coverH = compact ? 72.0 : 108.0;
     final raw = detail?.scoreRaw ?? entry.score * 10;
-    final rail = anilistRailOf(context, entry, detail, now: now, showStatus: style.showStatus);
+    final rail = anilistRailOf(context, entry, detail, now: now, showStatus: false);
     final scoreStyle = theme.textTheme.labelLarge?.copyWith(
         fontWeight: FontWeight.w700, color: scheme.onSurface);
     final title = Text(
@@ -229,9 +233,18 @@ class AnilistEntryRow extends StatelessWidget {
         ? Semantics(
             label: anilistUserScoreText(raw, format)?.spoken,
             excludeSemantics: true,
-            child: ScoreReveal(
-              iconSize: 16,
-              child: AnilistUserScore(raw: raw, format: format, style: scoreStyle),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: ScoreReveal(
+                  iconSize: 16,
+                  child: AnilistUserScore(raw: raw, format: format, style: scoreStyle),
+                ),
+              ),
             ),
           )
         : null;
@@ -255,26 +268,31 @@ class AnilistEntryRow extends StatelessWidget {
         Row(
           children: [
             Flexible(
-              child: Text(
-                progressText(entry),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  child: ProgressText(
+                    entry: entry,
+                    style: theme.textTheme.labelMedium,
+                  ),
+                ),
               ),
             ),
             if (!compact && anilistPercentOf(entry) != null) ...[
               const SizedBox(width: 10),
               _Percent(percent: anilistPercentOf(entry)!),
             ],
-            if (entry.timesRewatched > 0) ...[
-              const SizedBox(width: 6),
-              RewatchPill(entry: entry, short: true),
-            ],
             const SizedBox(width: 6),
             EntryCardBadges(entry: entry, short: true),
             const Spacer(),
             // AniHyou's row: +1 only (and edit); -1 stays in the editor.
-            EntryStepper(entry: entry, actions: actions, compact: true),
+            compact
+                ? EntryCompactSplitAction(entry: entry, actions: actions, height: 34)
+                : EntryStepper(entry: entry, actions: actions, compact: true),
           ],
         ),
       ],
@@ -304,7 +322,13 @@ class AnilistEntryRow extends StatelessWidget {
                         height: coverH,
                         borderRadius: BorderRadius.circular(compact ? 6 : 8),
                       ),
-                      PositionedDirectional(top: 3, end: 3, child: EntryDubBadge(entry: entry)),
+                      PositionedDirectional(top: 3, start: 3, child: EntryDubBadge(entry: entry)),
+                      if (entry.timesRewatched > 0)
+                        PositionedDirectional(
+                          top: 3,
+                          end: 3,
+                          child: RewatchPill(entry: entry, compact: compact),
+                        ),
                     ],
                   ),
                 ),
@@ -435,7 +459,7 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return RefreshIndicator(
+    return LockedRefreshIndicator(
       onRefresh: onRefresh,
       child: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
@@ -483,9 +507,17 @@ class _Skeleton extends StatelessWidget {
       return GridView.builder(
         padding: listGridPadding(display.subType, top: 8),
         physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: listGridDelegate(display),
+        gridDelegate: listGridDelegate(
+          display,
+          textScaler: MediaQuery.textScalerOf(context),
+        ),
         itemCount: 12,
-        itemBuilder: (_, __) => box(null, display.gridHeight, 10),
+        itemBuilder: (_, __) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
       );
     }
     final compact = display.subType == DisplaySubType.compact;

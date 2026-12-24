@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
@@ -87,10 +87,7 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
     for (final category in const ['anime', 'manga']) {
       final saved = await store.readView(AccountType.anilist, category);
       if (!mounted) return;
-      final display = saved.display.subType == DisplaySubType.custom
-          ? saved.display.copyWith(subType: DisplaySubType.comfortable)
-          : saved.display;
-      _apply(category, _settingsOf(category).copyWith(display: display));
+      _apply(category, _settingsOf(category).copyWith(display: saved.display));
     }
   }
 
@@ -180,6 +177,8 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
       options: ListSortFilterOptions(
         sorts: _adapter.sortOptions(_category),
         facets: facetsFor(_current.loaded, isAnime: _isAnime),
+        matchCount: (f) => filterEntries(_current.loaded, f).length,
+        hasMorePages: _current.hasMore,
       ),
     );
     if (result != null && mounted && result != settings) _apply(_category, result);
@@ -221,13 +220,8 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
           child: CustomScrollView(
             key: PageStorageKey<String>('al_other_${widget.username}_$_category'),
             slivers: [
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _HeaderDelegate(
-                  height: _headerHeight,
-                  color: Theme.of(context).colorScheme.surface,
-                  child: _header(context),
-                ),
+              SliverToBoxAdapter(
+                child: _header(context),
               ),
               ..._body(context, controller),
             ],
@@ -236,8 +230,6 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
       ),
     );
   }
-
-  double get _headerHeight => 52 + 48 + (_compare ? 48 : 0);
 
   Widget _header(BuildContext context) {
     final s = S.of(context);
@@ -380,13 +372,21 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
     }
     final now = DateTime.now();
     final display = c.settings.display;
-    final style = EntryCardStyle.fromPreferences(Preferences.general, showStatus: _status == null);
+    final style = EntryCardStyle.fromPreferences(
+      Preferences.general,
+      showStatus: _status == null,
+      colorScoreByStatus: true,
+    );
     final Widget list;
     if (display.isGrid) {
       list = SliverPadding(
         padding: listGridPadding(display.subType, top: 4),
         sliver: SliverGrid.builder(
-          gridDelegate: listGridDelegate(display),
+          gridDelegate: listGridDelegate(
+            display,
+            textScaler: MediaQuery.textScalerOf(context),
+            newComfortableGrid: style.newComfortableGrid,
+          ),
           itemCount: entries.length,
           itemBuilder: (context, i) => EntryGridCard(
             key: ValueKey(entries[i].id),
@@ -399,8 +399,7 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
         ),
       );
     } else {
-      final subType =
-          display.subType == DisplaySubType.custom ? DisplaySubType.comfortable : display.subType;
+      final subType = display.subType;
       final locale = Localizations.localeOf(context).toString();
       list = SliverFixedExtentList.builder(
         itemExtent: listRowExtent(subType),
@@ -432,27 +431,6 @@ class _AnilistOtherListPageState extends State<AnilistOtherListPage> {
   }
 }
 
-class _HeaderDelegate extends SliverPersistentHeaderDelegate {
-  final double height;
-  final Widget child;
-  final Color color;
-
-  const _HeaderDelegate({required this.height, required this.child, required this.color});
-
-  @override
-  double get minExtent => height;
-
-  @override
-  double get maxExtent => height;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
-      ColoredBox(color: color, child: child);
-
-  @override
-  bool shouldRebuild(_HeaderDelegate old) => true;
-}
-
 /// A status cache that keeps nothing: another user's statuses must never replace the
 /// signed-in user's badges.
 class _DiscardingStatusCache extends ListStatusCache {
@@ -463,6 +441,7 @@ class _DiscardingStatusCache extends ListStatusCache {
   @override
   void replaceStatuses(Map<int, CachedListStatus> values,
       {required Set<String>? statuses,
+      bool keepRepeating = false,
       String category = 'anime',
       AccountType tracker = AccountType.myanimelist}) {}
 }

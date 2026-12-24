@@ -18,7 +18,10 @@ import 'package:mywatchlist/widgets/common/dub_icon.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/common/score_reveal.dart';
 import 'package:mywatchlist/widgets/user/contenteditwidget.dart';
-import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart' show requestAiringSchedule;
+import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
+import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart'
+    show listStatusIcon, requestAiringSchedule;
+import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
 // ---------------------------------------------------------------------------
 // Number formats (one instance per locale: building a NumberFormat is slow and
@@ -79,8 +82,11 @@ CardListEntry? resolveCardEntry({
     return CardListEntry(
         status: cached.status, score: cached.score, progress: cached.progress);
   }
+  if (deleted || ListStatusCache.instance.isRemoved(node.id, category: category)) {
+    return null;
+  }
   final mine = node.myListStatus;
-  if (deleted || mine == null || mine.status.isEmpty) return null;
+  if (mine == null || mine.status.isEmpty) return null;
   return CardListEntry(
     status: mine.status,
     score: mine.score,
@@ -152,6 +158,7 @@ class AnimeGridCard extends StatelessWidget {
   final double borderRadius;
   final bool showTime;
   final bool showMemberCount;
+  final bool showMembers;
 
   /// Shows the status / edit button (comfortable bar or compact corner).
   final bool showCardBar;
@@ -193,6 +200,7 @@ class AnimeGridCard extends StatelessWidget {
     this.smallHeight = 30,
     this.smallWidth = 30,
     this.showMemberCount = true,
+    this.showMembers = true,
     this.onEdit,
     this.parentNsv,
     this.horizPadding = 5.0,
@@ -353,30 +361,20 @@ class AnimeGridCard extends StatelessWidget {
     final showsEntry = isEditable || node.myListStatus != null;
     final topInset = time != null ? 22.0 : 6.0;
 
+    final fixedSize = aspectRatio == null && gridHeight == null && !_coverOnly
+        ? Size(width, height)
+        : null;
+
     return Stack(
       fit: StackFit.expand,
       children: [
-        _CardImage(
+        _PosterHeroCover(
           url: url,
+          title: title,
           radius: radius,
           blurred: _adult,
-          fixedSize: aspectRatio == null && gridHeight == null && !_coverOnly
-              ? Size(width, height)
-              : null,
-        ),
-        Positioned.fill(
-          child: Semantics(
-            button: true,
-            label: title,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: radius,
-                onTap: onTap == null ? null : () => onTap!(),
-                onLongPress: url == null ? null : () => zoomInImage(context, url),
-              ),
-            ),
-          ),
+          fixedSize: fixedSize,
+          onTap: onTap,
         ),
         if (compact)
           showsEntry
@@ -536,12 +534,14 @@ class AnimeGridCard extends StatelessWidget {
     final members = node.members;
     final score = node.score;
     final hasScore = score > 0;
-    final hasMembers = members > 0;
+    final hasMembers = showMembers && members > 0;
+    final showScoreDash = category == 'anime' || category == 'manga';
     final children = <Widget>[
-      if (compact && showMemberCount && (hasScore || hasMembers))
+      if (compact && showMemberCount && (hasScore || hasMembers || showScoreDash))
         ScoreMembersBadge(
           score: hasScore ? score : null,
           members: hasMembers ? members : null,
+          showDashWhenNoScore: showScoreDash,
           radius: borderRadius,
         ),
       if (favorites != null && favorites! > 0)
@@ -581,6 +581,88 @@ class AnimeGridCard extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Cover
 // ---------------------------------------------------------------------------
+
+class _PosterHeroCover extends StatefulWidget {
+  final String? url;
+  final String title;
+  final BorderRadius radius;
+  final bool blurred;
+  final Size? fixedSize;
+  final Function? onTap;
+
+  const _PosterHeroCover({
+    required this.url,
+    required this.title,
+    required this.radius,
+    required this.blurred,
+    required this.fixedSize,
+    required this.onTap,
+  });
+
+  @override
+  State<_PosterHeroCover> createState() => _PosterHeroCoverState();
+}
+
+class _PosterHeroCoverState extends State<_PosterHeroCover> {
+  late final Object _heroTag = UniqueKey();
+
+  void _openPreview(BuildContext context) {
+    final url = widget.url;
+    if (url == null || url.isEmpty) return;
+    final hidden = widget.blurred && !_CardImage._adultAllowedNow(context);
+    if (hidden) {
+      zoomInImage(context, url);
+      return;
+    }
+    final slotSize = widget.fixedSize ?? context.size;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final placeholder = AppImage.provider(
+      url,
+      logicalWidth: slotSize?.width,
+      logicalHeight: slotSize?.height,
+      devicePixelRatio: dpr,
+      fit: BoxFit.cover,
+    );
+    zoomInImage(context, url, true, _heroTag, placeholder);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = widget.url;
+    final hidden = widget.blurred && !_CardImage._adultAllowed(context);
+    Widget image = _CardImage(
+      url: url,
+      radius: widget.radius,
+      blurred: widget.blurred,
+      fixedSize: widget.fixedSize,
+    );
+    if (url != null && url.isNotEmpty && !hidden) {
+      image = Hero(tag: _heroTag, child: image);
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        image,
+        Positioned.fill(
+          child: Semantics(
+            button: true,
+            label: widget.title,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: widget.radius,
+                splashColor: AppColors.imageSplash,
+                highlightColor: AppColors.imageHighlight,
+                onTap: widget.onTap == null ? null : () => widget.onTap!(),
+                onLongPress: url == null ? null : () => _openPreview(context),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class _CardImage extends StatelessWidget {
   final String? url;
@@ -654,6 +736,14 @@ class _CardImage extends StatelessWidget {
       return Preferences.general.nsfw;
     }
   }
+
+  static bool _adultAllowedNow(BuildContext context) {
+    try {
+      return context.read<PreferencesBloc>().state.general.nsfw;
+    } on ProviderNotFoundException {
+      return Preferences.general.nsfw;
+    }
+  }
 }
 
 class _Flat extends StatelessWidget {
@@ -713,15 +803,24 @@ TextStyle _badgeText(AppColors tokens) => TextStyle(
 class ScoreMembersBadge extends StatelessWidget {
   final double? score;
   final int? members;
+  final bool showDashWhenNoScore;
   final double radius;
 
-  const ScoreMembersBadge({super.key, this.score, this.members, this.radius = 6});
+  const ScoreMembersBadge({
+    super.key,
+    this.score,
+    this.members,
+    this.showDashWhenNoScore = false,
+    this.radius = 6,
+  });
 
   @override
   Widget build(BuildContext context) {
     final score = this.score;
     final members = this.members;
-    final scoreText = score == null ? null : ratingFormat.format(score);
+    final scoreText = score != null
+        ? ratingFormat.format(score)
+        : (showDashWhenNoScore ? '-' : null);
     final tokens = AppColors.of(context);
     final soft = tokens.onImageScrim.withValues(alpha: 0.75);
     final parts = <Widget>[
@@ -882,9 +981,9 @@ class _CloseButton extends StatelessWidget {
   }
 }
 
-/// The status button of a card: filled with the status colour, your score when
-/// you gave one (and scores are not hidden), else a pencil. Opens the edit
-/// sheet.
+/// The minimal status button of a card: filled with the status colour and
+/// showing the status icon (matching My List's `GridEditButton`). Opens the
+/// edit sheet.
 class CardEditButton extends StatelessWidget {
   final NodeStatusValue? nsv;
   final int score;
@@ -905,8 +1004,8 @@ class CardEditButton extends StatelessWidget {
     final role = nsv?.role(context);
     final background = role?.container ?? tokens.imageScrim;
     final foreground = role?.onContainer ?? tokens.onImageScrim;
-    final hasScore = score > 0 && !scoreHiddenOf(context);
     final status = nsv?.fullLabel;
+    final entryStatus = ListEntryStatus.fromMal(nsv?.key);
     return Semantics(
       button: true,
       label: status == null ? S.current.Card_Edit : S.current.Card_Edit_Status(status),
@@ -922,20 +1021,10 @@ class CardEditButton extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           child: SizedBox(
-            width: hasScore ? 42 : 32,
-            height: 32,
+            width: 30,
+            height: 30,
             child: Center(
-              child: hasScore
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.star_rounded, size: 14, color: foreground),
-                        const SizedBox(width: 1),
-                        Text('$score',
-                            style: TextStyle(color: foreground, fontSize: 12)),
-                      ],
-                    )
-                  : Icon(Icons.edit, size: 16, color: foreground),
+              child: Icon(listStatusIcon(entryStatus), size: 16, color: foreground),
             ),
           ),
         ),
@@ -1240,30 +1329,19 @@ Future<void> showContentEditSheet(
     if (entry != null) cache.put(node.id, entry, category: category);
   }
 
-  return showModalBottomSheet<void>(
+  return showQuickEditModalSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: false,
-    builder: (sheetContext) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85,
-      ),
-      child: SingleChildScrollView(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-        ),
-        child: ContentEditWidget(
-          onDismiss: () => Navigator.pop(sheetContext),
-          id: node.id,
-          category: category,
-          onListStatusChange: remember,
-          onDelete: () {
-            cache.remove(node.id, category: category);
-            onDelete?.call();
-          },
-        ),
-      ),
+    builder: (sheetContext, scrollController, controls) => ContentEditWidget(
+      onDismiss: controls.dismiss,
+      scrollController: scrollController,
+      sheetControls: controls,
+      id: node.id,
+      category: category,
+      onListStatusChange: remember,
+      onDelete: () {
+        cache.remove(node.id, category: category);
+        onDelete?.call();
+      },
     ),
   );
 }
@@ -1278,7 +1356,15 @@ CachedListStatus? _cachedFromSaved(dynamic saved, String category) {
     final progress = category == 'manga'
         ? ((saved.numChaptersRead as int?) ?? 0)
         : ((saved.numEpisodesWatched as int?) ?? 0);
-    return CachedListStatus(status: status, score: score, progress: math.max(0, progress));
+    final repeating = category == 'manga'
+        ? ((saved.isRereading as bool?) ?? false)
+        : ((saved.isRewatching as bool?) ?? false);
+    return CachedListStatus(
+      status: status,
+      score: score,
+      progress: math.max(0, progress),
+      repeating: repeating,
+    );
   } catch (_) {
     return null;
   }

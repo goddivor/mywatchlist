@@ -9,6 +9,7 @@ import 'package:mywatchlist/widgets/user/cross_tracker_widget.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry_service.dart';
+import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -65,11 +66,8 @@ class _CountingClient extends FakeClient {
 
 const _fab = ValueKey('close-fab');
 
-/// The tonal delete button (a private `FilledButton` subclass).
-final _deleteButton = find.ancestor(
-  of: find.text('Delete from List'),
-  matching: find.byWidgetPredicate((w) => w is FilledButton),
-);
+/// The tonal icon-only delete button.
+final _deleteButton = find.byKey(const ValueKey('edit-delete'));
 
 /// The detail screen's layout: the panel floats 70 px above the bottom, the
 /// close FAB sits at the end, the phone has a gesture bar.
@@ -171,13 +169,14 @@ void main() {
     await _pump(tester, entries: _FakeEntries(), sync: _sync(client));
 
     expect(find.text('Completed'), findsOneWidget);
-    expect(find.text('Delete from List'), findsOneWidget);
+    expect(_deleteButton, findsOneWidget);
+    expect(find.byTooltip('Delete from List'), findsOneWidget);
     expect(find.text('Other trackers'), findsNothing);
     expect(find.byKey(const ValueKey('cross-tracker-card')), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(client.finds + client.reads, 0, reason: 'nothing loads on open');
 
-    await tester.tap(find.text('More options'));
+    await tester.tap(find.byKey(const ValueKey('edit-handle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('edit-other-trackers')), findsOneWidget);
     expect(client.finds + client.reads, 0,
@@ -205,24 +204,29 @@ void main() {
       (tester) async {
     await _pump(tester,
         entries: _FakeEntries(), sync: _sync(_CountingClient()));
-    _expectClearOfFab(
-        tester, _deleteButton);
-    _expectClearOfFab(tester, find.text('More options'));
+    _expectClearOfFab(tester, _deleteButton);
   });
 
   testWidgets(
-      'not on the list: trackers get their own collapsed card, clear of the FAB',
+      'not on the list: opens main edit sheet without delete, trackers inside More options',
       (tester) async {
     final client = _CountingClient();
     await _pump(tester,
         entries: _FakeEntries(onList: false), sync: _sync(client));
 
-    expect(find.text('Add to List'), findsOneWidget);
-    expect(find.byKey(const ValueKey('cross-tracker-card')), findsOneWidget);
+    expect(find.text('Add to List'), findsNothing);
+    expect(_deleteButton, findsNothing);
+    expect(find.byKey(const ValueKey('edit-save')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cross-tracker-card')), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(client.finds + client.reads, 0);
 
-    await tester.tap(find.text('Other trackers'));
+    await tester.tap(find.byKey(const ValueKey('edit-handle')));
+    await tester.pumpAndSettle();
+    final header = find.text('Other trackers');
+    await tester.ensureVisible(header);
+    await tester.pumpAndSettle();
+    await tester.tap(header);
     await tester.pumpAndSettle();
     expect(client.reads, 1);
     await _scrollToEnd(tester);
@@ -235,7 +239,7 @@ void main() {
         entries: _FakeEntries(),
         sync: _sync(_CountingClient()),
         locale: const Locale('fr', 'FR'));
-    await tester.tap(find.text('Plus d’options'));
+    await tester.tap(find.byKey(const ValueKey('edit-handle')));
     await tester.pumpAndSettle();
     final header = find.text('Autres services de suivi');
     await tester.ensureVisible(header);
@@ -243,9 +247,72 @@ void main() {
     await tester.tap(header);
     await tester.pumpAndSettle();
     expect(find.text('Synchroniser'), findsOneWidget);
-    expect(find.text('Supprimer de la liste'), findsOneWidget);
+    expect(find.byTooltip('Supprimer de la liste'), findsOneWidget);
     for (final english in ['Other trackers', 'Sync', 'Delete from List']) {
       expect(find.text(english), findsNothing, reason: english);
     }
+  });
+
+  testWidgets(
+      'draggable Quick Edit sheet doubles bottom gap when collapsed and tightens when expanded',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await S.load(const Locale('en'));
+    final isExpanded = ValueNotifier<bool>(false);
+    final scrollController = ScrollController();
+    addTearDown(isExpanded.dispose);
+    addTearDown(scrollController.dispose);
+
+    double? collapsedH;
+    double? expandedH;
+    final controls = QuickEditSheetControls(
+      dismiss: () {},
+      toggleSnap: () => isExpanded.value = !isExpanded.value,
+      onHeaderDragStart: () {},
+      onHeaderDragUpdate: (_) {},
+      onHeaderDragEnd: (_) {},
+      reportHeights: ({required double collapsedHeight, required double expandedHeight}) {
+        collapsedH = collapsedHeight;
+        expandedH = expandedHeight;
+      },
+      isExpanded: isExpanded,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          S.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: S.delegate.supportedLocales,
+        home: Scaffold(
+          body: SizedBox(
+            height: 700,
+            child: ContentEditWidget(
+              id: 5114,
+              category: 'anime',
+              service: _FakeEntries(),
+              scrollController: scrollController,
+              sheetControls: controls,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final spacerFinder = find.byKey(const ValueKey('edit-collapsed-bottom-spacer'));
+    expect(spacerFinder, findsOneWidget);
+    expect(tester.getSize(spacerFinder).height, closeTo(18.0, 0.5));
+    final initialCollapsedH = collapsedH!;
+    expect(expandedH!, greaterThan(initialCollapsedH));
+
+    // Expanding collapses the extra spacer back to 0 without changing reported collapsedHeight.
+    isExpanded.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.getSize(spacerFinder).height, closeTo(0.0, 0.5));
+    expect(collapsedH, closeTo(initialCollapsedH, 0.5));
   });
 }

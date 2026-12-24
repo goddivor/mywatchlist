@@ -57,6 +57,12 @@ class ContentPreferences extends Equatable {
   /// Hide the user's score everywhere it is shown.
   final bool hideScore;
 
+  /// Hide forums everywhere in the app.
+  final bool hideForums;
+
+  /// Hide clubs everywhere in the app.
+  final bool hideClubs;
+
   /// The seasonal page applies the same filter to every season.
   final bool globalSeasonalFilter;
   final TimezonePref timezone;
@@ -78,6 +84,8 @@ class ContentPreferences extends Equatable {
     this.showDetailBackground = true,
     this.showPrivateNotes = false,
     this.hideScore = false,
+    this.hideForums = false,
+    this.hideClubs = false,
     this.globalSeasonalFilter = false,
     this.timezone = TimezonePref.local,
     this.defaultAnimeAddStatus = 'watching',
@@ -137,6 +145,8 @@ class ContentPreferences extends Equatable {
     bool? showDetailBackground,
     bool? showPrivateNotes,
     bool? hideScore,
+    bool? hideForums,
+    bool? hideClubs,
     bool? globalSeasonalFilter,
     TimezonePref? timezone,
     String? defaultAnimeAddStatus,
@@ -150,6 +160,8 @@ class ContentPreferences extends Equatable {
       showDetailBackground: showDetailBackground ?? this.showDetailBackground,
       showPrivateNotes: showPrivateNotes ?? this.showPrivateNotes,
       hideScore: hideScore ?? this.hideScore,
+      hideForums: hideForums ?? this.hideForums,
+      hideClubs: hideClubs ?? this.hideClubs,
       globalSeasonalFilter: globalSeasonalFilter ?? this.globalSeasonalFilter,
       timezone: timezone ?? this.timezone,
       defaultAnimeAddStatus: defaultAnimeAddStatus ?? this.defaultAnimeAddStatus,
@@ -169,6 +181,8 @@ class ContentPreferences extends Equatable {
         'showDetailBackground': showDetailBackground,
         'showPrivateNotes': showPrivateNotes,
         'hideScore': hideScore,
+        'hideForums': hideForums,
+        'hideClubs': hideClubs,
         'globalSeasonalFilter': globalSeasonalFilter,
         'timezone': timezone.name,
         'defaultAnimeAddStatus': defaultAnimeAddStatus,
@@ -196,6 +210,8 @@ class ContentPreferences extends Equatable {
       showDetailBackground: readBool(json, 'showDetailBackground', d.showDetailBackground),
       showPrivateNotes: readBool(json, 'showPrivateNotes', d.showPrivateNotes),
       hideScore: readBool(json, 'hideScore', d.hideScore),
+      hideForums: readBool(json, 'hideForums', d.hideForums),
+      hideClubs: readBool(json, 'hideClubs', d.hideClubs),
       globalSeasonalFilter: readBool(json, 'globalSeasonalFilter', d.globalSeasonalFilter),
       timezone: readEnum(json, 'timezone', TimezonePref.values, d.timezone),
       defaultAnimeAddStatus: readString(json, 'defaultAnimeAddStatus', d.defaultAnimeAddStatus),
@@ -244,6 +260,8 @@ class ContentPreferences extends Equatable {
         showDetailBackground,
         showPrivateNotes,
         hideScore,
+        hideForums,
+        hideClubs,
         globalSeasonalFilter,
         timezone,
         defaultAnimeAddStatus,

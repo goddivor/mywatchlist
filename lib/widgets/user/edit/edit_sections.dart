@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_fields.dart';
 import 'package:mywatchlist/widgets/user/edit/edit_rules.dart';
@@ -51,16 +52,14 @@ class EditSection extends StatelessWidget {
             ),
           ),
         ),
-        AnimatedSize(
+        SmoothCollapse(
+          expanded: open,
           duration: const Duration(milliseconds: 240),
-          curve: editEaseOut,
-          alignment: Alignment.topCenter,
-          child: open
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  child: child,
-                )
-              : const SizedBox(width: double.infinity),
+          curve: Curves.easeInOutCubic,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: child,
+          ),
         ),
       ],
     );
@@ -94,23 +93,27 @@ class DateField extends StatelessWidget {
   final String label;
   final String? date;
   final bool busy;
+  final bool enabled;
   final ValueChanged<DateTime> onPicked;
+  final VoidCallback? onCleared;
 
   const DateField({
     super.key,
     required this.label,
     required this.date,
     required this.onPicked,
+    this.onCleared,
     this.busy = false,
+    this.enabled = true,
   });
 
-  /// Full dates in the app language; partial ones (`2024-03`) untouched.
+  /// Full dates in `d-MMM-yyyy` (e.g. `4-Oct-2026`); partial ones (`2024-03`) untouched.
   static String display(BuildContext context, String? date) {
     if (date == null) return S.current.Edit_Not_Set;
     final full = DateTime.tryParse(date);
     if (full == null) return date;
     try {
-      return DateFormat.yMMMd(Localizations.localeOf(context).toString())
+      return DateFormat('d-MMM-yyyy', Localizations.localeOf(context).toString())
           .format(full);
     } catch (_) {
       return date;
@@ -120,31 +123,70 @@ class DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final empty = date == null;
+    final interactive = enabled && !busy;
+    final canClearInline = !empty && onCleared != null && interactive;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FieldCaption(label),
-        SizedBox(
-          height: 48,
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              alignment: AlignmentDirectional.centerStart,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
-              foregroundColor: empty
-                  ? theme.colorScheme.onSurfaceVariant
-                  : theme.colorScheme.onSurface,
-            ),
-            onPressed: busy ? null : () => _pick(context),
-            icon: busy
-                ? const SmallSpinner()
-                : const Icon(Icons.event_outlined, size: 18),
-            label: Text(
-              display(context, date),
-              overflow: TextOverflow.ellipsis,
+        Material(
+          color: editControlFill(scheme),
+          shape: StadiumBorder(side: editControlBorder(scheme)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: interactive ? () => _pick(context) : null,
+            child: SizedBox(
+              height: 48,
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: 16,
+                  end: canClearInline ? 6 : 16,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (busy)
+                      const SmallSpinner()
+                    else
+                      Expanded(
+                        child: Text(
+                          display(context, date),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: canClearInline
+                              ? TextAlign.start
+                              : TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: empty
+                                ? scheme.onSurfaceVariant
+                                : scheme.onSurface,
+                            fontWeight:
+                                empty ? FontWeight.w400 : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    if (canClearInline)
+                      Tooltip(
+                        message: S.current.Clear,
+                        child: InkResponse(
+                          key: const ValueKey('edit-date-inline-clear'),
+                          onTap: onCleared,
+                          radius: 18,
+                          child: SizedBox.square(
+                            dimension: 34,
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -154,18 +196,143 @@ class DateField extends StatelessWidget {
 
   Future<void> _pick(BuildContext context) async {
     final now = DateTime.now();
+    final firstDate = DateTime(1900);
     final lastDate = DateTime(now.year + 1, 12, 31);
     var initial = parseApiDate(date) ?? now;
     if (initial.isAfter(lastDate)) initial = lastDate;
-    if (initial.isBefore(DateTime(1900))) initial = DateTime(1900);
-    final picked = await showDatePicker(
+    if (initial.isBefore(firstDate)) initial = firstDate;
+    final result = await showDialog<_DatePickResult>(
       context: context,
-      helpText: label,
-      initialDate: initial,
-      firstDate: DateTime(1900),
-      lastDate: lastDate,
+      builder: (_) => _EditDatePickerDialog(
+        helpText: label,
+        initialDate: initial,
+        firstDate: firstDate,
+        lastDate: lastDate,
+        canClear: date != null && onCleared != null,
+      ),
     );
-    if (picked != null) onPicked(picked);
+    switch (result) {
+      case _DatePickPicked(:final picked):
+        onPicked(picked);
+      case _DatePickCleared():
+        onCleared?.call();
+      case null:
+        break;
+    }
+  }
+}
+
+sealed class _DatePickResult {
+  const _DatePickResult();
+}
+
+final class _DatePickPicked extends _DatePickResult {
+  final DateTime picked;
+  const _DatePickPicked(this.picked);
+}
+
+final class _DatePickCleared extends _DatePickResult {
+  const _DatePickCleared();
+}
+
+class _EditDatePickerDialog extends StatefulWidget {
+  final String helpText;
+  final DateTime initialDate;
+  final DateTime firstDate;
+  final DateTime lastDate;
+  final bool canClear;
+
+  const _EditDatePickerDialog({
+    required this.helpText,
+    required this.initialDate,
+    required this.firstDate,
+    required this.lastDate,
+    required this.canClear,
+  });
+
+  @override
+  State<_EditDatePickerDialog> createState() => _EditDatePickerDialogState();
+}
+
+class _EditDatePickerDialogState extends State<_EditDatePickerDialog> {
+  late DateTime _selected = widget.initialDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final loc = MaterialLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toString();
+    final headline = DateFormat.yMMMEd(locale).format(_selected);
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.helpText,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      headline,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              CalendarDatePicker(
+                initialDate: _selected,
+                firstDate: widget.firstDate,
+                lastDate: widget.lastDate,
+                onDateChanged: (d) => setState(() => _selected = d),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Row(
+                  children: [
+                    if (widget.canClear)
+                      TextButton(
+                        key: const ValueKey('edit-date-clear'),
+                        onPressed: () =>
+                            Navigator.pop(context, const _DatePickCleared()),
+                        child: Text(S.current.Clear),
+                      ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(loc.cancelButtonLabel),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          Navigator.pop(context, _DatePickPicked(_selected)),
+                      child: Text(loc.okButtonLabel),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -177,6 +344,7 @@ class TextPreviewTile extends StatelessWidget {
   final String emptyText;
   final IconData icon;
   final bool busy;
+  final bool enabled;
   final VoidCallback onTap;
 
   const TextPreviewTile({
@@ -187,29 +355,33 @@ class TextPreviewTile extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.busy = false,
+    this.enabled = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final empty = text.trim().isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FieldCaption(label),
         Material(
-          color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(14),
+          color: editControlFill(scheme),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: editControlBorder(scheme),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: busy ? null : onTap,
+            onTap: (enabled && !busy) ? onTap : null,
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icon,
-                      size: 18, color: theme.colorScheme.onSurfaceVariant),
+                  Icon(icon, size: 18, color: scheme.onSurfaceVariant),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -217,7 +389,7 @@ class TextPreviewTile extends StatelessWidget {
                       maxLines: 4,
                       overflow: TextOverflow.ellipsis,
                       style: empty
-                          ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
+                          ? TextStyle(color: scheme.onSurfaceVariant)
                           : null,
                     ),
                   ),
@@ -225,7 +397,7 @@ class TextPreviewTile extends StatelessWidget {
                   busy
                       ? const SmallSpinner()
                       : Icon(Icons.edit_outlined,
-                          size: 18, color: theme.colorScheme.primary),
+                          size: 18, color: scheme.primary),
                 ],
               ),
             ),
@@ -317,14 +489,17 @@ class _TextEditorDialogState extends State<_TextEditorDialog> {
   }
 }
 
-/// Shape of the editor while the entry loads (shared shimmer, no spinner).
+/// Shape of the editor while the entry loads (matches Quick Edit layout).
 class EditSkeleton extends StatelessWidget {
-  const EditSkeleton({super.key});
+  final VoidCallback? onCancel;
+
+  const EditSkeleton({super.key, this.onCancel});
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
-    Widget box(double height, {double? width, double radius = 14}) => Container(
+    final scheme = Theme.of(context).colorScheme;
+    final color = editControlFill(scheme);
+    Widget box(double height, {double? width, double radius = 24}) => Container(
           height: height,
           width: width,
           decoration: BoxDecoration(
@@ -332,26 +507,82 @@ class EditSkeleton extends StatelessWidget {
             borderRadius: BorderRadius.circular(radius),
           ),
         );
-    return ShimmerColor(
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 24, 12, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    Widget stepperRow() => Row(
           children: [
-            Row(
+            Expanded(child: box(48)),
+            const SizedBox(width: 8),
+            box(46, width: 46, radius: 23),
+            const SizedBox(width: 8),
+            box(46, width: 46, radius: 23),
+          ],
+        );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 12, 16, 4),
+          child: Row(
+            children: [
+              TextButton(
+                onPressed: onCancel,
+                child: Text(
+                  S.current.Cancel,
+                  style: TextStyle(color: scheme.onSurface),
+                ),
+              ),
+              const Spacer(),
+              FilledButton(
+                onPressed: null,
+                style: FilledButton.styleFrom(
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                ),
+                child: Text(S.current.Edit_Save),
+              ),
+            ],
+          ),
+        ),
+        ShimmerColor(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: box(48)),
-                const SizedBox(width: 12),
-                Expanded(child: box(48)),
+                Row(
+                  children: [
+                    box(14, width: 54, radius: 7),
+                    const Spacer(),
+                    box(22, width: 84, radius: 11),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (var i = 0; i < 5; i++) box(52, width: 52, radius: 26),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                box(14, width: 110, radius: 7),
+                const SizedBox(height: 8),
+                stepperRow(),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    box(14, width: 54, radius: 7),
+                    const Spacer(),
+                    box(22, width: 88, radius: 11),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                stepperRow(),
               ],
             ),
-            const SizedBox(height: 16),
-            box(14, width: 120, radius: 7),
-            const SizedBox(height: 10),
-            box(44, radius: 22),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

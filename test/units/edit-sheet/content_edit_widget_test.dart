@@ -53,8 +53,8 @@ class _FakeService implements ListEntryService {
       timesRepeated: patch.timesRepeated ?? p.timesRepeated,
       repeatValue: patch.repeatValue ?? p.repeatValue,
       priority: patch.priority ?? p.priority,
-      startDate: patch.startDate ?? p.startDate,
-      finishDate: patch.finishDate ?? p.finishDate,
+      startDate: patch.clearStartDate ? null : (patch.startDate ?? p.startDate),
+      finishDate: patch.clearFinishDate ? null : (patch.finishDate ?? p.finishDate),
       tags: patch.tags?.split(',') ?? p.tags,
       comments: patch.comments ?? p.comments,
     );
@@ -110,7 +110,7 @@ Future<PreferencesBloc> _prefsBloc(
 }
 
 Future<void> _openAdvanced(WidgetTester tester) async {
-  await tester.tap(find.text('More options'));
+  await tester.tap(find.byKey(const ValueKey('edit-handle')));
   await tester.pumpAndSettle();
 }
 
@@ -127,13 +127,14 @@ void main() {
     await _pump(tester, service);
 
     expect(find.text('Completed'), findsOneWidget);
-    expect(find.text('10 · Masterpiece'), findsNothing);
-    expect(find.text('of 64'), findsNothing);
-    final bar = find.byKey(const ValueKey('edit-episode-bar'));
-    expect(bar, findsOneWidget);
+    expect(find.text('Masterpiece'), findsOneWidget);
+    expect(find.text('/64'), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-progress')), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-score')), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-delete')), findsOneWidget);
 
     await _openAdvanced(tester);
-    expect(find.text('Jan 5, 2019'), findsOneWidget);
+    expect(find.text('5-Jan-2019'), findsOneWidget);
     expect(find.text('2019-03'), findsOneWidget,
         reason: 'partial date as on MAL');
     expect(find.text('High'), findsWidgets);
@@ -174,9 +175,15 @@ void main() {
     final service = _FakeService(json, isAnime: true);
     await _pump(tester, service);
 
-    await tester.tap(find.byTooltip('Type a number'));
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('edit-progress')),
+      matching: find.byTooltip('Increase'),
+    ));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Increase'));
+    expect(service.patches, isEmpty, reason: 'edits are staged until Save');
+    expect(find.text('Completed'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
     await tester.pumpAndSettle();
 
     final patch = service.patches.single;
@@ -197,15 +204,19 @@ void main() {
     final service = _FakeService(json, isAnime: true);
     await _pump(tester, service, prefs: prefs);
 
-    await tester.tap(find.text('Watching'));
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('edit-status-row')),
+      matching: find.byTooltip('Completed'),
+    ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Completed').last);
+    expect(service.patches, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
     await tester.pumpAndSettle();
     expect(service.patches.single.status, 'completed');
     expect(service.patches.single.finishDate, isNull);
   });
 
-  testWidgets('adding uses the default status of the preferences',
+  testWidgets('unlisted title opens full sheet with default status ready to Save',
       (tester) async {
     final prefs = await _prefsBloc((p) => p.copyWith(
         content: p.content.copyWith(defaultAnimeAddStatus: 'plan_to_watch')));
@@ -213,10 +224,72 @@ void main() {
     final service = _FakeService(json, isAnime: true);
     await _pump(tester, service, prefs: prefs);
 
-    await tester.tap(find.text('Add to List'));
+    expect(find.text('Add to List'), findsNothing);
+    expect(find.byKey(const ValueKey('edit-delete')), findsNothing);
+    expect(find.text('Plan to watch'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
     await tester.pumpAndSettle();
     expect(service.patches.single.status, 'plan_to_watch');
     expect(find.text('Plan to watch'), findsOneWidget);
+  });
+
+  testWidgets('score can be typed directly and Cancel discards edits',
+      (tester) async {
+    final service = _FakeService(completedAnimeJson(), isAnime: true);
+    await _pump(tester, service);
+
+    final scoreField = find.descendant(
+      of: find.byKey(const ValueKey('edit-score')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(scoreField, '8');
+    await tester.pumpAndSettle();
+    expect(find.text('Very Good'), findsOneWidget);
+    expect(service.patches, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('edit-cancel')));
+    await tester.pumpAndSettle();
+    expect(service.patches, isEmpty);
+  });
+
+  testWidgets('rewatch section is hidden for non-Completed statuses',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final watchingJson = completedAnimeJson();
+    (watchingJson['my_list_status'] as Map)['status'] = 'watching';
+    final watchingService = _FakeService(watchingJson, isAnime: true);
+    await _pump(tester, watchingService);
+    await _openAdvanced(tester);
+    expect(find.byKey(const ValueKey('edit-rewatch-section')), findsNothing);
+  });
+
+  testWidgets('rewatch section is visible for Completed and clears on status change',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final completedJson = completedAnimeJson();
+    (completedJson['my_list_status'] as Map)['is_rewatching'] = true;
+    final completedService = _FakeService(completedJson, isAnime: true);
+    await _pump(tester, completedService);
+    await _openAdvanced(tester);
+    expect(find.byKey(const ValueKey('edit-rewatch-section')), findsOneWidget);
+
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('edit-status-row')),
+      matching: find.byTooltip('Watching'),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('edit-rewatch-section')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
+    expect(completedService.patches.single.status, 'watching');
+    expect(completedService.patches.single.isRepeating, isFalse);
   });
 
   testWidgets('a load error shows a retry, never an endless spinner',
@@ -247,7 +320,12 @@ void main() {
     final service = _FakeService(completedAnimeJson(), isAnime: true);
     await _pump(tester, service);
     service.updateError = const MalSessionExpired();
-    await tester.tap(find.bySemanticsLabel('5, Average'));
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('edit-score')),
+      matching: find.byTooltip('Decrease'),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
     await tester.pumpAndSettle();
     expect(find.textContaining('session has expired'), findsWidgets);
   });
@@ -286,10 +364,54 @@ void main() {
     expect(find.byKey(const ValueKey('edit-private-note')), findsNothing);
   });
 
+  testWidgets('inline clear date icon clears date directly from pill',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final service = _FakeService(completedAnimeJson(), isAnime: true);
+    await _pump(tester, service);
+
+    await _openAdvanced(tester);
+    final inlineClear = find.descendant(
+      of: find.byKey(const ValueKey('edit-start-date')),
+      matching: find.byKey(const ValueKey('edit-date-inline-clear')),
+    );
+    expect(inlineClear, findsOneWidget);
+    await tester.tap(inlineClear);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
+
+    expect(service.patches.single.clearStartDate, isTrue);
+  });
+
+  testWidgets('date picker dialog has Clear button inside and clears date',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final service = _FakeService(completedAnimeJson(), isAnime: true);
+    await _pump(tester, service);
+
+    await _openAdvanced(tester);
+    await tester.tap(find.text('5-Jan-2019'));
+    await tester.pumpAndSettle();
+
+    final clearBtn = find.byKey(const ValueKey('edit-date-clear'));
+    expect(clearBtn, findsOneWidget);
+    await tester.tap(clearBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-save')));
+    await tester.pumpAndSettle();
+
+    expect(service.patches.single.clearStartDate, isTrue);
+  });
+
   testWidgets('the sheet is fully French in French', (tester) async {
     final service = _FakeService(completedAnimeJson(), isAnime: true);
     await _pump(tester, service, locale: const Locale('fr', 'FR'));
-    await tester.tap(find.text('Plus d’options'));
+    await tester.tap(find.byKey(const ValueKey('edit-handle')));
     await tester.pumpAndSettle();
     expect(find.text('Terminé'), findsOneWidget);
     expect(find.text('sur 64'), findsNothing);

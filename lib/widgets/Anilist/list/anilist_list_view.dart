@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mywatchlist/constants/constants.dart' show AccountType, DisplaySubType;
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
@@ -12,12 +12,13 @@ import 'package:mywatchlist/widgets/Anilist/list/anilist_bulk_edit.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_list_tab.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_sections.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
-import 'package:mywatchlist/widgets/common/select/select_option.dart';
-import 'package:mywatchlist/widgets/user/list/card_layout_editor.dart';
+import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
+import 'package:mywatchlist/widgets/common/smooth_collapse.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/list_query.dart';
 import 'package:mywatchlist/widgets/user/list/list_view_store.dart';
+import 'package:mywatchlist/widgets/user/list/rapid_step_controller.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_controller.dart';
 
@@ -60,6 +61,8 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   final ValueNotifier<Set<int>> _busy = ValueNotifier(const {});
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  final ScrollChromeController _scrollChrome = ScrollChromeController();
+  ValueNotifier<bool>? _shellNav;
   TabController? _tabs;
   Timer? _searchDebounce;
   bool _searching = false;
@@ -83,7 +86,21 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   @override
   void initState() {
     super.initState();
+    _scrollChrome.addListener(_syncShellNav);
     _init();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shellNav = ShellNavVisibilityScope.maybeOf(context);
+  }
+
+  void _syncShellNav() {
+    final nav = _shellNav;
+    if (nav != null && nav.value != _scrollChrome.visible) {
+      nav.value = _scrollChrome.visible;
+    }
   }
 
   Future<void> _init() async {
@@ -186,6 +203,7 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   void _onTabChanged() {
     final tabs = _tabs;
     if (tabs == null || tabs.indexIsChanging) return;
+    _scrollChrome.show();
     final section = _visibleSection;
     if (section == null) return;
     _tabFor(_category, section).controller.activate();
@@ -319,13 +337,10 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
       options: ListSortFilterOptions(
         sorts: _adapter.sortOptions(_category),
         facets: facetsFor(visible?.loaded ?? const [], isAnime: _isAnime),
-        cardProfiles: () => [
-          for (final p in Preferences.list.cardProfiles)
-            SelectOption(
-                p.id, p.profileName.isEmpty ? S.current.UserList_Untitled_Card : p.profileName),
-        ],
-        onManageCards: (context) => openCardLayouts(context,
-            sample: visible == null || visible.entries.isEmpty ? null : visible.entries.first),
+        matchCount: visible == null
+            ? null
+            : (f) => filterEntries(visible.loaded, f, query: _search.text).length,
+        hasMorePages: visible?.hasMore ?? false,
       ),
     );
     if (result != null && mounted && result != _current) _applySettings(result);
@@ -359,13 +374,47 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
     busy: _busy,
   );
 
+  late final RapidStepController _stepper = RapidStepController(
+    autoCompleteOnTotal: false,
+    onCommit: (confirmed, delta) => _adapter.step(confirmed, delta, complete: false),
+    onOptimistic: (optimistic, {required old}) {
+      if (mounted) _applyChange(optimistic);
+    },
+    onCommitted: (saved, {required old}) {
+      if (mounted) _applyChange(saved);
+    },
+    onRollback: (reverted, {required from}) {
+      if (mounted) _applyChange(reverted);
+    },
+    onError: _showStepError,
+  );
+
+  void _showStepError(Object e) {
+    if (!mounted) return;
+    final expired = _adapter.isSessionExpired(e);
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(expired
+            ? S.current.UserList_Session_Expired
+            : S.current.Upv2_Update_Progress_Failed),
+        action: expired
+            ? SnackBarAction(
+                label: S.current.UserList_Sign_In_Again,
+                onPressed: () => _adapter.signInAgain(context))
+            : null,
+      ));
+  }
+
   Future<void> _edit(ListEntryView entry) async {
     final result = await _adapter.edit(context, entry);
     if (!mounted) return;
     switch (result) {
       case ListEditUpdated(entry: final saved):
+        _stepper.clearEntry(entry.id);
         _applyChange(saved);
       case ListEditRemoved():
+        _stepper.clearEntry(entry.id);
         _removeEverywhere(entry);
       case ListEditUnchanged():
         break;
@@ -373,33 +422,27 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   }
 
   Future<void> _step(ListEntryView entry, int delta) async {
-    if (_busy.value.contains(entry.id)) return;
-    var complete = true;
     if (_adapter.completesOnStep(entry, delta)) {
       final answer = await _askComplete(entry);
       if (answer == null || !mounted) return;
-      complete = answer;
+      _stepper.clearEntry(entry.id);
+      final optimistic = entry.copyWith(
+        progress: entry.total > 0 ? entry.total : entry.progress + delta,
+        status: answer ? ListEntryStatus.completed : entry.status,
+      );
+      _applyChange(optimistic);
+      try {
+        final saved = await _adapter.step(entry, delta, complete: answer);
+        if (mounted) _applyChange(saved);
+      } catch (e) {
+        if (mounted) {
+          _applyChange(entry);
+          _showStepError(e);
+        }
+      }
+      return;
     }
-    if (_busy.value.contains(entry.id)) return;
-    _busy.value = {..._busy.value, entry.id};
-    try {
-      final saved = await _adapter.step(entry, delta, complete: complete);
-      if (mounted) _applyChange(saved);
-    } catch (e) {
-      if (!mounted) return;
-      final expired = _adapter.isSessionExpired(e);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        content: Text(
-            expired ? S.current.UserList_Session_Expired : S.current.UserList_Update_Failed),
-        action: expired
-            ? SnackBarAction(
-                label: S.current.UserList_Sign_In_Again,
-                onPressed: () => _adapter.signInAgain(context))
-            : null,
-      ));
-    } finally {
-      _busy.value = {..._busy.value}..remove(entry.id);
-    }
+    _stepper.step(entry, delta);
   }
 
   /// The +1 reaches the last episode: completed (true), only the progress (false), or
@@ -461,11 +504,15 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
 
   @override
   void dispose() {
+    _scrollChrome.removeListener(_syncShellNav);
+    _scrollChrome.dispose();
+    if (_shellNav != null) _shellNav!.value = true;
     _tabs?.removeListener(_onTabChanged);
     _tabs?.dispose();
     _searchDebounce?.cancel();
     _search.dispose();
     _searchFocus.dispose();
+    _stepper.dispose();
     _busy.dispose();
     for (final map in _tabsOf.values) {
       for (final t in map.values) {
@@ -479,23 +526,20 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
 
   EntryCardStyle _style(BuildContext context, {required bool showStatus}) {
     GeneralPreferences general;
+    bool newComfortableGrid;
     try {
       general = context.select((PreferencesBloc b) => b.state.general);
+      newComfortableGrid =
+          context.select((PreferencesBloc b) => b.state.list.newComfortableGrid);
     } on ProviderNotFoundException {
       general = Preferences.general;
+      newComfortableGrid = Preferences.list.newComfortableGrid;
     }
-    return EntryCardStyle.fromPreferences(general, showStatus: showStatus);
-  }
-
-  ContentCardProps? _cardProfile(BuildContext context, String? id) {
-    if (id == null) return null;
-    ListPreferences list;
-    try {
-      list = context.select((PreferencesBloc b) => b.state.list);
-    } on ProviderNotFoundException {
-      list = Preferences.list;
-    }
-    return list.cardProfile(id);
+    return EntryCardStyle.fromPreferences(
+      general,
+      showStatus: showStatus,
+      newComfortableGrid: newComfortableGrid,
+    );
   }
 
   Widget _categorySwitch() => SegmentedButton<String>(
@@ -519,32 +563,85 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final headerBg = theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface;
     final sections = _sections[_category];
     final tabs = _tabs;
     final ready = _ready && sections != null && tabs != null;
-    return NestedScrollView(
-      floatHeaderSlivers: true,
-      headerSliverBuilder: (context, innerBoxIsScrolled) => [
-        SliverAppBar(
-          automaticallyImplyLeading: false,
-          pinned: true,
-          floating: true,
-          forceElevated: innerBoxIsScrolled,
-          titleSpacing: 0,
-          toolbarHeight: kToolbarHeight + 8,
-          title: widget.titleBuilder(context, _ready ? _categorySwitch() : const SizedBox.shrink()),
-          // The home shell's sidebar is an end drawer: without a non-empty
-          // actions list Flutter adds its own ☰ next to the header's avatar.
-          actions: const [SizedBox.shrink()],
-          bottom: PreferredSize(
-            preferredSize: Size.fromHeight(46 + 48 + (_showsTime ? _timeLineHeight : 0)),
+    final topInset = MediaQuery.paddingOf(context).top;
+    final expandedHeaderHeight = topInset +
+        (kToolbarHeight + 8) +
+        46 +
+        48 +
+        (_showsTime ? _timeLineHeight : 0) +
+        1;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _scrollChrome.handleNotification,
             child: ready
-                ? _header(theme, sections, tabs)
-                : SizedBox(height: 94 + (_showsTime ? _timeLineHeight : 0)),
+                ? _body(context, sections, tabs, topPadding: expandedHeaderHeight)
+                : Padding(
+                    padding: EdgeInsets.only(top: expandedHeaderHeight),
+                    child: _pending(context),
+                  ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Material(
+            color: headerBg,
+            child: SafeArea(
+              bottom: false,
+              child: ListenableBuilder(
+                listenable: _scrollChrome,
+                builder: (context, _) {
+                  final showChrome = _scrollChrome.visible;
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SmoothCollapse(
+                        expanded: showChrome,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: SizedBox(
+                          height: kToolbarHeight + 8,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: widget.titleBuilder(
+                              context,
+                              _ready ? _categorySwitch() : const SizedBox.shrink(),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Status/section tabs stay pinned while scrolling down.
+                      ready ? _tabBar(sections, tabs) : const SizedBox(height: 46),
+                      if (ready)
+                        SmoothCollapse(
+                          expanded: showChrome || _searching,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: _collapsibleTools(theme, sections, tabs),
+                        )
+                      else
+                        SizedBox(height: 48 + (_showsTime ? _timeLineHeight : 0)),
+                      Divider(
+                        height: 1,
+                        thickness: 0.5,
+                        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ],
-      body: ready ? _body(context, sections, tabs) : _pending(context),
     );
   }
 
@@ -580,12 +677,14 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
     );
   }
 
-  Widget _body(BuildContext context, List<AnilistSection> sections, TabController tabs) {
+  Widget _body(
+    BuildContext context,
+    List<AnilistSection> sections,
+    TabController tabs, {
+    double topPadding = 0,
+  }) {
     final settings = _current;
     final display = settings.display;
-    final profile = display.subType == DisplaySubType.custom
-        ? _cardProfile(context, display.cardProfileId)
-        : null;
     return TabBarView(
       key: ValueKey('al-tabs-$_category-${sections.length}'),
       controller: tabs,
@@ -596,11 +695,11 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
             controller: _tabFor(_category, section).controller,
             adapter: _tabFor(_category, section).adapter,
             display: display,
-            cardProfile: profile,
             actions: _actions,
             style: _style(context, showStatus: !section.isStatus),
             dataOf: _rowData,
             onClearFilters: _clearFilters,
+            topPadding: topPadding,
           ),
       ],
     );
@@ -609,34 +708,41 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
   AnilistRowData _rowData(ListEntryView e) =>
       (detail: _lists.detailOf(e.category, e.id), format: _adapter.scoreFormatOf(e.category));
 
-  Widget _header(ThemeData theme, List<AnilistSection> sections, TabController tabs) {
+  Widget _tabBar(List<AnilistSection> sections, TabController tabs) {
     final counts = _counts[_category] ?? const {};
+    return SizedBox(
+      height: 46,
+      child: TabBar(
+        key: ValueKey('al-bar-$_category-${sections.length}'),
+        controller: tabs,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        tabs: [
+          for (final section in sections)
+            Tab(
+              child: _SectionLabel(
+                key: ValueKey('al-label-$_category-${section.key}'),
+                controller: _tabFor(_category, section).controller,
+                label: section.label(isAnime: _isAnime),
+                count: counts[section],
+                icon: section.kind == AnilistSectionKind.custom
+                    ? Icons.bookmarks_outlined
+                    : null,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _collapsibleTools(
+    ThemeData theme,
+    List<AnilistSection> sections,
+    TabController tabs,
+  ) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          height: 46,
-          child: TabBar(
-            key: ValueKey('al-bar-$_category-${sections.length}'),
-            controller: tabs,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [
-              for (final section in sections)
-                Tab(
-                  child: _SectionLabel(
-                    key: ValueKey('al-label-$_category-${section.key}'),
-                    controller: _tabFor(_category, section).controller,
-                    label: section.label(isAnime: _isAnime),
-                    count: counts[section],
-                    icon: section.kind == AnilistSectionKind.custom
-                        ? Icons.bookmarks_outlined
-                        : null,
-                  ),
-                ),
-            ],
-          ),
-        ),
         SizedBox(height: 48, child: _toolbar(theme)),
         // AniList gives each anime's episode length: "time left" as on My List.
         if (_showsTime)
@@ -654,10 +760,7 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
 
   Widget _toolbar(ThemeData theme) {
     final settings = _current;
-    final sort =
-        _adapter.sortOptions(_category).where((o) => o.key == settings.sortKey).firstOrNull;
     final filterCount = settings.filter.activeCount;
-    final asc = settings.direction == SortDirection.ascending;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
@@ -685,19 +788,7 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
                         border: InputBorder.none,
                       ),
                     )
-                  : Align(
-                      key: const ValueKey('sort'),
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ActionChip(
-                        avatar: Icon(
-                            asc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                            size: 16),
-                        label: Text(sort?.label ?? S.current.UserList_Sort,
-                            overflow: TextOverflow.ellipsis),
-                        tooltip: S.current.UserList_Sort,
-                        onPressed: () => _openSheet(ListSortFilterTab.sort),
-                      ),
-                    ),
+                  : const SizedBox.shrink(key: ValueKey('idle')),
             ),
           ),
           IconButton(
@@ -713,12 +804,6 @@ class _AnilistListViewState extends State<AnilistListView> with TickerProviderSt
               label: Text('$filterCount'),
               child: Icon(filterCount > 0 ? Icons.filter_alt_rounded : Icons.filter_alt_outlined),
             ),
-          ),
-          IconButton(
-            tooltip: S.current.UserList_Display,
-            onPressed: () => _openSheet(ListSortFilterTab.display),
-            icon: Icon(
-                settings.display.isGrid ? Icons.grid_view_rounded : Icons.view_agenda_outlined),
           ),
         ],
       ),

@@ -76,7 +76,7 @@ Future<void> _pumpGrid(
       entry: entries[i],
       subType: subType,
       actions: rec.actions,
-      style: const EntryCardStyle(),
+      style: const EntryCardStyle(newComfortableGrid: false),
       now: DateTime(2026, 10, 27),
     ),
   );
@@ -107,7 +107,7 @@ void main() {
 
     expect(find.text('8.10'), findsOneWidget);
     expect(find.text('CW'), findsOneWidget);
-    expect(find.byIcon(Icons.edit), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     final title = tester.widget<Text>(find.text('Frieren'));
     expect(title.maxLines, 1);
     // DailyAL shows the first three genres.
@@ -237,7 +237,7 @@ void main() {
                 entry: _entry(1, progress: 4),
                 subType: DisplaySubType.comfortable,
                 actions: rec.actions,
-                style: const EntryCardStyle(),
+                style: const EntryCardStyle(newComfortableGrid: false),
                 now: DateTime(2026, 10, 27),
                 locale: 'en',
               ),
@@ -246,7 +246,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('4 / 12 ep.'), findsOneWidget);
+      expect(find.text('4/12 ep.'), findsOneWidget);
       expect(find.text('+8'), findsOneWidget);
       expect(find.text('12'), findsNothing);
     });

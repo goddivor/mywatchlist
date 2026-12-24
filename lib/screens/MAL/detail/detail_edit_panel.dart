@@ -7,6 +7,7 @@ import 'package:mywatchlist/services/api/MAL/models/my_manga_list_status.dart'
 import 'package:mywatchlist/widgets/user/contenteditwidget.dart';
 import 'package:mywatchlist/widgets/user/cross_tracker_widget.dart';
 import 'package:mywatchlist/widgets/user/edit/list_entry.dart' show EditableContent;
+import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
 
 /// MAL list status the user just saved, so the cross-tracker panel follows
 /// an edit at once (before the details reload).
@@ -51,6 +52,11 @@ class DetailEditPanel extends StatelessWidget {
   /// Closes the panel (a swipe down on the editor's handle).
   final VoidCallback? onClose;
 
+  /// Optional [DraggableScrollableSheet] controller + header drag callbacks
+  /// passed from [showQuickEditModalSheet].
+  final ScrollController? scrollController;
+  final QuickEditSheetControls? sheetControls;
+
   const DetailEditPanel({
     super.key,
     required this.data,
@@ -60,49 +66,66 @@ class DetailEditPanel extends StatelessWidget {
     required this.onLiveStatus,
     required this.onDelete,
     this.onClose,
+    this.scrollController,
+    this.sheetControls,
   });
 
   @override
   Widget build(BuildContext context) {
     final content = data.content;
     final saved = content?.myListStatus;
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.6,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ContentEditWidget(
-              id: data.id,
-              contentDetailed: content,
+    final editor = ContentEditWidget(
+      id: data.id,
+      contentDetailed: content,
+      category: data.category,
+      onUpdate: onUpdate,
+      onListStatusChange: (status) {
+        final value = LiveListStatus.from(status);
+        if (value != null) onLiveStatus(value);
+      },
+      onDelete: onDelete,
+      onDismiss: onClose,
+      scrollController: scrollController,
+      sheetControls: sheetControls,
+      // The page already holds the whole list entry: no wait when opening.
+      initial: content == null
+          ? null
+          : EditableContent.fromMalJson(content.toJson(), isAnime: data.isAnime),
+    );
+    if (scrollController != null) {
+      return Column(
+        children: [
+          Expanded(child: editor),
+          if (showCrossTracker)
+            CrossTrackerWidget(
+              malId: data.id,
+              title: content?.title ?? '',
               category: data.category,
-              onUpdate: onUpdate,
-              onListStatusChange: (status) {
-                final value = LiveListStatus.from(status);
-                if (value != null) onLiveStatus(value);
-              },
-              onDelete: onDelete,
-              onDismiss: onClose,
-              // The page already holds the whole list entry: no wait when opening.
-              initial: content == null
-                  ? null
-                  : EditableContent.fromMalJson(content.toJson(), isAnime: data.isAnime),
+              malStatus: live?.status ?? saved?.status,
+              malScore: live?.score ?? saved?.score,
+              malProgress: live?.progress ??
+                  (data.isAnime ? saved?.numEpisodesWatched : null),
             ),
-            if (showCrossTracker)
-              CrossTrackerWidget(
-                malId: data.id,
-                title: content?.title ?? '',
-                category: data.category,
-                malStatus: live?.status ?? saved?.status,
-                malScore: live?.score ?? saved?.score,
-                // The MAL manga list status has no parsed chapter count yet.
-                malProgress: live?.progress ??
-                    (data.isAnime ? saved?.numEpisodesWatched : null),
-              ),
-          ],
-        ),
+        ],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (constraints.hasBoundedHeight) Flexible(child: editor) else editor,
+          if (showCrossTracker)
+            CrossTrackerWidget(
+              malId: data.id,
+              title: content?.title ?? '',
+              category: data.category,
+              malStatus: live?.status ?? saved?.status,
+              malScore: live?.score ?? saved?.score,
+              // The MAL manga list status has no parsed chapter count yet.
+              malProgress: live?.progress ??
+                  (data.isAnime ? saved?.numEpisodesWatched : null),
+            ),
+        ],
       ),
     );
   }

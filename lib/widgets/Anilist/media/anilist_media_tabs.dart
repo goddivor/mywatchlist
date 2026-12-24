@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart' show AnilistForumPage;
 import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart' show AnilistRecommendationVote;
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_thread_tile.dart';
 import 'package:mywatchlist/widgets/Anilist/media/anilist_media_cards.dart';
@@ -167,22 +169,48 @@ class AnilistLanguageBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
-          Text(s.Amp_Voice_Language, style: Theme.of(context).textTheme.labelLarge),
+          Text(s.Amp_Voice_Language, style: theme.textTheme.labelLarge),
           const Spacer(),
-          DropdownButton<String>(
-            value: language,
-            underline: const SizedBox.shrink(),
-            items: [
-              for (final l in anilistVoiceLanguages)
-                DropdownMenuItem(value: l, child: Text(anilistLanguageLabel(l))),
-            ],
-            onChanged: (v) {
-              if (v != null && v != language) onChanged(v);
-            },
+          Material(
+            color: scheme.surfaceContainerHigh,
+            shape: StadiumBorder(
+              side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: AppPopupMenu<String>(
+              tooltip: s.Amp_Voice_Language,
+              onSelected: (v) {
+                if (v != language) onChanged(v);
+              },
+              itemBuilder: (_) => [
+                for (final l in anilistVoiceLanguages)
+                  AppMenuItem(
+                    value: l,
+                    label: anilistLanguageLabel(l),
+                    selected: l == language,
+                  ),
+              ],
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 8, 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      anilistLanguageLabel(language),
+                      style: theme.textTheme.labelLarge?.copyWith(color: scheme.onSurface),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: scheme.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -512,17 +540,19 @@ class AnilistSocialTab extends StatelessWidget {
                 onTap: () => openAnilistUser(context, f.user.name),
               ),
         ],
-        AnilistSectionTitle(
-          s.Amp_Forum_Threads,
-          trailing: TextButton(
-            onPressed: () => AppRoutes.push<void>(
-              context,
-              AnilistForumPage(mediaId: d.id, standalone: true),
+        if (!Preferences.content.hideForums) ...[
+          AnilistSectionTitle(
+            s.Amp_Forum_Threads,
+            trailing: TextButton(
+              onPressed: () => AppRoutes.push<void>(
+                context,
+                AnilistForumPage(mediaId: d.id, standalone: true),
+              ),
+              child: Text(s.Amp_All_Threads),
             ),
-            child: Text(s.Amp_All_Threads),
           ),
-        ),
-        for (final t in d.threads) AnilistThreadTile(thread: t),
+          for (final t in d.threads) AnilistThreadTile(thread: t),
+        ],
         ListTile(
           leading: const Icon(Icons.dynamic_feed_outlined),
           title: Text(s.Als_Activity),
