@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/pages/Simkl/simkl_home_settings_page.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
@@ -14,8 +15,8 @@ import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 
 /// The settings of the Simkl app: the Simkl account and what Simkl itself keeps (title
 /// language, notifications and the rest of the account on simkl.com), the tab the app opens on
-/// (Simkl's own start page; MyAnimeList's is not read), then the settings of MyWatchList as a whole (theme, language, notifications,
-/// backup, storage, about). MyAnimeList's own settings (its home sections, anime and manga
+/// (Simkl's own start page; MyAnimeList's is not read), Simkl's own home sections, then the settings of MyWatchList as a whole (theme, language, notifications,
+/// backup, storage, about). MyAnimeList's own settings (its home layout, anime and manga
 /// pages, dubs, data sources) are not here.
 class SimklSettingsPage extends StatelessWidget {
   const SimklSettingsPage({super.key});
@@ -26,7 +27,6 @@ class SimklSettingsPage extends StatelessWidget {
   static const List<SettingsSection> appSections = [
     SettingsSection.theme,
     SettingsSection.language,
-    SettingsSection.homePage,
     SettingsSection.notifications,
     SettingsSection.listPreferences,
     SettingsSection.backup,
@@ -88,6 +88,15 @@ class SimklSettingsPage extends StatelessWidget {
                 );
                 if (picked != null) SimklStartTab.instance.pick(picked);
               },
+            ),
+          ),
+          ListTile(
+            key: const ValueKey('simkl-home-settings'),
+            leading: const Icon(Icons.home_outlined),
+            title: Text(s.Hw_Set_Title),
+            subtitle: Text(s.Skh_Settings_Desc),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const SimklHomeSettingsPage()),
             ),
           ),
           ListTile(
