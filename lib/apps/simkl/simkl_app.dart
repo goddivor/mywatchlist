@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_explore_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_home_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_search_all_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_user_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_user_profile_page.dart';
 import 'package:mywatchlist/screens/home_screen.dart' show HomeShell, ShellBackScope;
-import 'package:mywatchlist/widgets/Simkl/simkl_app_bar.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_start_tab.dart';
 import 'package:mywatchlist/widgets/common/bottomnavbar.dart';
 import 'package:mywatchlist/widgets/common/scroll_chrome.dart';
@@ -104,17 +102,11 @@ class _SimklAppState extends State<SimklApp> {
   }
 }
 
-/// The profile of the Simkl app (its own TV shows / Anime / Movies switch inside), under the
-/// Simkl header.
+/// The profile of the Simkl app. Like MAL's Profile tab it carries its own pinned app bar
+/// (name, menu, settings, tab strip), so no Simkl header sits above it.
 class SimklProfileTab extends StatelessWidget {
   const SimklProfileTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: SimklAppBar(title: S.of(context).Skm_Profile),
-      body: const SimklUserProfilePage(isSelf: true),
-    );
-  }
+  Widget build(BuildContext context) => const SimklUserProfilePage(isSelf: true);
 }
