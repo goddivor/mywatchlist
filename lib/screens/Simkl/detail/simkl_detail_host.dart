@@ -33,7 +33,7 @@ abstract interface class SimklDetailHost {
   void openSeasons();
   void openSeason(int number);
 
-  /// Step 7 builds the watch order page; the section only shows its entry point.
+  /// The watch order of the title (relations, collection or franchise).
   void openWatchOrder();
 
   void openEpisodes();

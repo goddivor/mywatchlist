@@ -18,6 +18,7 @@ import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_parts.dart';
 import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_sections.dart';
 import 'package:mywatchlist/screens/Simkl/detail/simkl_section_prefs.dart';
 import 'package:mywatchlist/screens/Simkl/person/simkl_person_routes.dart';
+import 'package:mywatchlist/screens/Simkl/relations/simkl_relations_routes.dart';
 import 'package:mywatchlist/screens/Simkl/seasons/simkl_seasons_routes.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
@@ -336,11 +337,8 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
         tmdbTvId: target.id, seasonNumber: number, simklId: widget.simklId, title: _title, kind: widget.kind));
   }
 
-  /// TODO(simkl-step-7): the watch order page (movie collections, anime relations walk and
-  /// graph) is built by step 7; until then the entry point opens the title's relations on
-  /// simkl.com.
   @override
-  void openWatchOrder() => openUrl(_data.pageUrl);
+  void openWatchOrder() => unawaited(openSimklWatchOrder(context, simklId: widget.simklId, kind: _kind, title: _title));
 
   @override
   void openUrl(String url, {bool external = false}) =>

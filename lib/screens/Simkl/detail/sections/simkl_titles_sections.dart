@@ -3,6 +3,8 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_data.dart';
 import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_host.dart';
 import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_sections.dart';
+import 'package:mywatchlist/screens/Simkl/relations/simkl_relations_routes.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_relations_model.dart' show simklRelationWord;
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_title.dart';
 import 'package:mywatchlist/widgets/Simkl/detail/simkl_detail_widgets.dart';
@@ -91,10 +93,29 @@ SimklDetailSection? simklRelatedSection(SimklDetailData data, SimklDetailHost ho
       entries = [for (final r in recs) simklTmdbEntry(r)];
       open = (i) => host.openTmdbTitle(recs[i].id, isTv: recs[i].isTv);
   }
-  final watchOrder = source != SimklRelatedSource.tmdbRecommendations;
+  final watchOrder = source != SimklRelatedSource.tmdbRecommendations ||
+      t.franchises.any((f) => f.items.any((i) => i.simklId != t.simklId));
   return SimklDetailSection(
     SimklSectionType.related,
     SimklEntryCardRow(entries: entries, onOpen: open, onEdit: edit, horizPadding: simklDetailPadding),
+    onViewAll: source == SimklRelatedSource.relations
+        ? (context) => openSimklRelatedGrid(
+              context,
+              simklId: t.simklId,
+              kind: data.kind,
+              title: t.title,
+              items: [
+                for (final r in t.relations)
+                  SimklRelatedGridItem(
+                    relation: simklRelationWord(r.relationType),
+                    label: SimklFormat.relation(r.relationType),
+                    view: simklLinkedEntry(data, r),
+                    onOpen: () => host.openTitle(r),
+                    onEdit: () => host.editLinked(r),
+                  ),
+              ],
+            )
+        : null,
     trailing: watchOrder
         ? IconButton(
             tooltip: S.current.Skd_Watch_Order,
