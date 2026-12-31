@@ -3,10 +3,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:mywatchlist/widgets/Simkl/media/simkl_media_header.dart' show SimklTitleBlock;
 import 'package:mywatchlist/pages/Simkl/simkl_feed_browse_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_home_page.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_media_page.dart';
+import 'package:http/http.dart' as http;
+import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_screen.dart';
+import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
@@ -51,41 +52,45 @@ void main() {
   double y(WidgetTester tester, String text) => tester.getTopLeft(find.text(text).first).dy;
 
   group('title page', () {
-    testWidgets('ratings strip, next-episode card, synopsis first, community and information last', (tester) async {
+    SimklTmdbClient noTmdb() => SimklTmdbClient(language: () => 'en', fetch: (_) async => http.Response('{}', 404));
+
+    double yLast(WidgetTester tester, String text) => tester.getTopLeft(find.text(text).last).dy;
+
+    testWidgets('header facts, next-episode card in the synopsis, sections in order, scores', (tester) async {
       final site = titleSite();
-      await pumpPage(tester, SimklMediaPage(simklId: 831411, service: site.details()), height: 6000);
+      await pumpPage(
+        tester,
+        SimklDetailScreen(simklId: 831411, service: site.details(), tmdbClient: noTmdb(), readTitleLanguage: false),
+        height: 9000,
+      );
 
       expect(find.text('Kimetsu no Yaiba'), findsWidgets);
-      expect(find.text('Demon Slayer: Kimetsu no Yaiba'), findsWidgets, reason: 'the other form of the title');
-      // One detail per line beside the poster.
-      for (final detail in ['2019 – 2024', 'Fuji TV', '22h 55m', '55 eps', 'TV', 'TV-MA']) {
-        expect(find.descendant(of: find.byType(SimklTitleBlock), matching: find.text(detail)),
-            findsOneWidget,
-            reason: detail);
-      }
+      expect(find.text('# 14'), findsOneWidget);
+      expect(find.text('8.70'), findsOneWidget, reason: 'Simkl score in the header');
       expect(find.text('Simkl'), findsOneWidget);
-      expect(find.text('8.7'), findsOneWidget);
-      expect(find.text('MAL'), findsWidgets);
+      expect(find.text('MyAnimeList'), findsWidgets, reason: "Simkl's MAL rating figure");
       expect(find.text('8.6'), findsOneWidget);
-      expect(find.text('#14'), findsOneWidget);
-      expect(find.text('0.8%'), findsOneWidget);
       expect(find.text('Last aired'), findsOneWidget);
       expect(find.text('Ep. 2 · Trainer Sakonji Urokodaki'), findsOneWidget);
-      expect(find.text('Add to list'), findsNothing, reason: 'signed out: no status bar');
+      expect(find.byType(FloatingActionButton), findsNothing, reason: 'signed out: no list button');
 
-      final order = ['8.7', 'Last aired', 'Synopsis', 'Episodes', 'Watchers', 'Related', 'Recommendations', 'Community', 'Information'];
+      final order = ['Last aired', 'Related', 'Cruelty', 'Recommendations', 'Stats', 'Score Stats', 'More Info'];
       for (var i = 1; i < order.length; i++) {
-        expect(y(tester, order[i - 1]), lessThan(y(tester, order[i])), reason: '${order[i - 1]} before ${order[i]}');
+        expect(yLast(tester, order[i - 1]), lessThan(yLast(tester, order[i])), reason: '${order[i - 1]} before ${order[i]}');
       }
-      expect(y(tester, 'Community'), lessThan(y(tester, '245 reactions')));
+      expect(yLast(tester, 'Stats'), lessThan(y(tester, '245 reactions')));
       expect(site.writes(), isEmpty);
     });
 
     testWidgets('French', (tester) async {
-      await pumpPage(tester, SimklMediaPage(simklId: 831411, service: titleSite().details()), locale: 'fr_FR', height: 6000);
+      await pumpPage(
+        tester,
+        SimklDetailScreen(simklId: 831411, service: titleSite().details(), tmdbClient: noTmdb(), readTitleLanguage: false),
+        locale: 'fr_FR',
+        height: 9000,
+      );
       expect(find.text('Dernière diffusion'), findsOneWidget);
-      expect(find.text('Communauté'), findsOneWidget);
-      expect(find.text('Taux d’abandon'), findsWidgets);
+      expect(find.textContaining('Taux d’abandon'), findsWidgets);
       expect(find.text('Last aired'), findsNothing);
     });
 

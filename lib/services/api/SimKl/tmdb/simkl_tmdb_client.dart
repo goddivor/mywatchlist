@@ -4,9 +4,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_models.dart';
-import 'package:mywatchlist/services/api/meta/meta_api.dart' show MetaApi;
+import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_title.dart';
+import 'package:mywatchlist/services/api/meta/meta_api.dart' show MetaApi, MetaArt;
 
 export 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_models.dart';
+export 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_title.dart';
 
 /// One GET of the metadata API; tests pass a fake.
 typedef SimklTmdbFetch = Future<http.Response> Function(Uri uri);
@@ -38,6 +40,8 @@ class SimklTmdbClient {
   final Map<String, Object> _done = {};
   final Map<String, Future<Object?>> _running = {};
   final Map<String, SimklTmdbPerson> _people = {};
+  final Map<String, SimklTmdbTitle> _titles = {};
+  final Map<int, MetaArt> _art = {};
 
   /// Number of network requests made (tests).
   @visibleForTesting
@@ -80,10 +84,42 @@ class SimklTmdbClient {
     return json == null ? null : SimklTmdbCredits.fromJson(json);
   }
 
+  /// The TMDB movie or show of a title page (the whole bundle, parsed once per language);
+  /// null when the API does not answer or TMDB has no such entry.
+  Future<SimklTmdbTitle?> title(SimklTmdbTarget target) async {
+    final key = '${target.path}:$language';
+    final known = _titles[key];
+    if (known != null) return known;
+    final json = await _map(target.path);
+    final parsed = SimklTmdbTitle.fromJson(json, isTv: target.isTv);
+    if (parsed != null) _titles[key] = parsed;
+    return parsed;
+  }
+
+  /// The title when it is already loaded this session (no request).
+  SimklTmdbTitle? peekTitle(SimklTmdbTarget target) => _titles['${target.path}:$language'];
+
+  /// Logos and banner of the Simkl title [simklId] (`/art/simkl/{id}`); empty when the API has
+  /// none or does not answer (a failure is asked again next time).
+  Future<MetaArt> art(int simklId) async {
+    final known = _art[simklId];
+    if (known != null) return known;
+    final json = await _map('/art/simkl/$simklId');
+    if (json == null) return MetaArt.empty;
+    final art = MetaArt.fromJson(json);
+    _art[simklId] = art;
+    return art;
+  }
+
+  /// The art when it is already loaded this session (no request).
+  MetaArt? peekArt(int simklId) => _art[simklId];
+
   /// Forgets every answer (sign-out, memory pressure, tests).
   void clear() {
     _done.clear();
     _people.clear();
+    _titles.clear();
+    _art.clear();
   }
 
   Future<Map<String, Object?>?> _map(String path) async {
