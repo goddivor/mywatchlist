@@ -187,8 +187,8 @@ String _key(String title, int? year) => '${title.trim().toLowerCase()}|${year ??
 
 String? _recCaption(SimklLinkedTitle r) {
   final parts = [
-    if (r.usersPercent != null) SimklFormat.percent(r.usersPercent!),
-    if (r.usersCount != null) '${SimklFormat.count(r.usersCount!)} ♥',
+    if ((r.usersPercent ?? 0) > 0) SimklFormat.percent(r.usersPercent!),
+    if ((r.usersCount ?? 0) > 0) '${SimklFormat.count(r.usersCount!)} ♥',
   ];
   return parts.isEmpty ? null : parts.join(' · ');
 }

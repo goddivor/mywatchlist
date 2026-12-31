@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_models.dart';
@@ -84,32 +85,15 @@ class SimklPersonMessage extends StatelessWidget {
   }
 }
 
-/// A person without a picture: a person icon on a quiet circle (or rounded box).
+/// A person without a picture: the app's "no picture" kaomoji (circle or rounded box).
 class SimklPersonPlaceholder extends StatelessWidget {
   final BorderRadius? radius;
 
   const SimklPersonPlaceholder({super.key, this.radius});
 
+  /// The app's "no picture" kaomoji, as on the MAL pages.
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        shape: radius == null ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: radius,
-      ),
-      child: LayoutBuilder(
-        builder: (context, c) => Center(
-          child: Icon(
-            Icons.person_rounded,
-            size: (c.biggest.shortestSide.isFinite ? c.biggest.shortestSide : 48) * 0.55,
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => PersonPlaceholder(radius: radius);
 }
 
 /// A title without a poster.
