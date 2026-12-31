@@ -1,21 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/web_launcher.dart' show launchWebView;
-import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
+import 'package:mywatchlist/widgets/Simkl/simkl_start_tab.dart';
 import 'package:mywatchlist/widgets/common/tracker_youtube_player.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/widgets/common/tracker_add_status.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 
 /// The settings of the Simkl app: the Simkl account and what Simkl itself keeps (title
-/// language, notifications and the rest of the account on simkl.com), the catalogue the app
-/// opens on, then the settings of MyWatchList as a whole (theme, language, notifications,
+/// language, notifications and the rest of the account on simkl.com), the tab the app opens on
+/// (Simkl's own start page; MyAnimeList's is not read), then the settings of MyWatchList as a whole (theme, language, notifications,
 /// backup, storage, about). MyAnimeList's own settings (its home sections, anime and manga
 /// pages, dubs, data sources) are not here.
 class SimklSettingsPage extends StatelessWidget {
@@ -64,29 +63,30 @@ class SimklSettingsPage extends StatelessWidget {
             onTap: () => AppRoutes.openManageAccounts(context),
           ),
           header('Simkl'),
-          ValueListenableBuilder<SimklKind>(
-            valueListenable: SimklCatalogue.instance,
-            builder: (context, kind, _) => ListTile(
-              leading: Icon(simklKindIcon(kind)),
-              title: Text(s.Skm_Settings_Start_Catalogue),
-              subtitle: Text(simklKindLabel(kind)),
+          ValueListenableBuilder<SimklTab>(
+            valueListenable: SimklStartTab.instance,
+            builder: (context, tab, _) => ListTile(
+              key: const ValueKey('simkl-start-tab'),
+              leading: Icon(simklTabIcon(tab)),
+              title: Text(s.Prefs_Startup),
+              subtitle: Text(simklTabLabel(tab)),
               onTap: () async {
-                final picked = await showDialog<SimklKind>(
+                final picked = await showDialog<SimklTab>(
                   context: context,
                   builder: (context) => SimpleDialog(
-                    title: Text(s.Skm_Settings_Start_Catalogue),
+                    title: Text(s.Prefs_Startup),
                     children: [
-                      for (final k in SimklKind.values)
+                      for (final t in SimklTab.values)
                         ListTile(
-                          leading: Icon(simklKindIcon(k)),
-                          title: Text(simklKindLabel(k)),
-                          trailing: k == kind ? const Icon(Icons.check_rounded) : null,
-                          onTap: () => Navigator.of(context).pop(k),
+                          leading: Icon(simklTabIcon(t)),
+                          title: Text(simklTabLabel(t)),
+                          trailing: t == tab ? const Icon(Icons.check_rounded) : null,
+                          onTap: () => Navigator.of(context).pop(t),
                         ),
                     ],
                   ),
                 );
-                if (picked != null) SimklCatalogue.instance.pick(picked);
+                if (picked != null) SimklStartTab.instance.pick(picked);
               },
             ),
           ),
