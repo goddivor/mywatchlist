@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_explore_page.dart';
+import 'package:mywatchlist/pages/Simkl/simkl_feed_browse_page.dart';
+import 'package:mywatchlist/widgets/Simkl/simkl_feeds.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_home_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_user_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_user_profile_page.dart';
@@ -102,34 +103,22 @@ void main() {
     expect(find.text('Try again'), findsWidgets);
   });
 
-  testWidgets('explore shows the trending grid, switches feed and searches', (tester) async {
-    await pump(tester, const SimklExplorePage());
+  testWidgets('the whole list of an explore section shows the trending grid and switches feed', (tester) async {
+    await pump(tester, const SimklFeedBrowsePage(initial: SimklFeedQuery(SimklFeed.trending, kind: SimklKind.anime)));
     expect(find.text('Trending show'), findsOneWidget);
     expect(find.text('★ 8.0'), findsOneWidget);
 
     await tester.tap(find.text('New premieres'));
     await tester.pumpAndSettle();
     expect(find.text('Premiere show'), findsOneWidget);
-
-    await tester.enterText(find.byType(SearchBar), 'naruto');
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pumpAndSettle();
-    expect(find.text('Found naruto'), findsOneWidget);
-    expect(find.text('New premieres'), findsNothing, reason: 'feeds are replaced by results');
-
-    await tester.enterText(find.byType(SearchBar), 'zzz');
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('No anime found'), findsOneWidget);
   });
 
-  testWidgets('explore speaks French', (tester) async {
+  testWidgets('the whole list speaks French', (tester) async {
     await LanguageBloc.apply('fr_FR');
     addTearDown(() => LanguageBloc.apply('en'));
-    await pump(tester, const SimklExplorePage(), locale: const Locale('fr', 'FR'));
+    await pump(tester, const SimklFeedBrowsePage(initial: SimklFeedQuery(SimklFeed.trending, kind: SimklKind.anime)), locale: const Locale('fr', 'FR'));
     expect(find.text('Tendances'), findsOneWidget);
     expect(find.text('Nouvelles sorties'), findsOneWidget);
-    expect(find.text('Rechercher un animé sur Simkl'), findsOneWidget);
   });
 
   testWidgets('list and profile ask to sign in when Simkl is not connected', (tester) async {

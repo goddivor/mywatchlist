@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Simkl/simkl_explore_page.dart';
+import 'package:mywatchlist/pages/Simkl/simkl_feed_browse_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_home_page.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
@@ -93,7 +93,7 @@ void main() {
   }
 
   testWidgets('explore: trending periods come from the CDN', (tester) async {
-    await pump(tester, const SimklExplorePage());
+    await pump(tester, const SimklFeedBrowsePage(initial: SimklFeedQuery(SimklFeed.trending, kind: SimklKind.anime)));
     expect(find.text('Trend today 1'), findsOneWidget);
     await tester.tap(find.text('This week'));
     await tester.pumpAndSettle();
@@ -110,7 +110,7 @@ void main() {
   });
 
   testWidgets('explore: the schedule lists the picked day from the calendar', (tester) async {
-    await pump(tester, const SimklExplorePage());
+    await pump(tester, const SimklFeedBrowsePage(initial: SimklFeedQuery(SimklFeed.trending, kind: SimklKind.anime)));
     await tester.tap(find.text('Schedule'));
     await tester.pumpAndSettle();
     expect(find.text('Show 7'), findsOneWidget);
@@ -123,7 +123,7 @@ void main() {
   });
 
   testWidgets('explore: coming soon and best anime with its bucket and format', (tester) async {
-    await pump(tester, const SimklExplorePage());
+    await pump(tester, const SimklFeedBrowsePage(initial: SimklFeedQuery(SimklFeed.trending, kind: SimklKind.anime)));
     await tester.tap(find.text('Coming soon'));
     await tester.pumpAndSettle();
     expect(find.text('Soon #1'), findsOneWidget);
@@ -148,7 +148,7 @@ void main() {
   });
 
   testWidgets('explore: genre browse picks a genre and loads the next page at the end', (tester) async {
-    await pump(tester, const SimklExplorePage());
+    await pump(tester, const SimklFeedBrowsePage(initial: SimklFeedQuery(SimklFeed.trending, kind: SimklKind.anime)));
     await tester.tap(find.text('Genres'));
     await tester.pumpAndSettle();
     expect(find.text('Genre all p1 #1'), findsOneWidget);
@@ -168,7 +168,7 @@ void main() {
   testWidgets('explore speaks French', (tester) async {
     await LanguageBloc.apply('fr_FR');
     addTearDown(() => LanguageBloc.apply('en'));
-    await pump(tester, const SimklExplorePage(), locale: const Locale('fr', 'FR'));
+    await pump(tester, const SimklFeedBrowsePage(initial: SimklFeedQuery(SimklFeed.trending, kind: SimklKind.anime)), locale: const Locale('fr', 'FR'));
     for (final text in ['Tendances', 'Programme', 'Bientôt', 'Meilleurs animés', 'Genres', 'Cette semaine', 'Ce mois-ci']) {
       expect(find.text(text), findsOneWidget, reason: text);
     }

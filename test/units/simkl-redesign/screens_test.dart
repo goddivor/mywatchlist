@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_header.dart' show SimklTitleBlock;
-import 'package:mywatchlist/pages/Simkl/simkl_explore_page.dart';
+import 'package:mywatchlist/pages/Simkl/simkl_feed_browse_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_home_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_media_page.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
@@ -169,7 +169,7 @@ void main() {
     });
 
     testWidgets('the explore schedule lists calendar rows with a Premiere badge and opens the calendar', (tester) async {
-      await pumpPage(tester, const SimklExplorePage());
+      await pumpPage(tester, const SimklFeedBrowsePage(initial: SimklFeedQuery(SimklFeed.trending, kind: SimklKind.anime)));
       await tester.tap(find.text('Schedule'));
       await tester.pumpAndSettle();
       expect(find.text('Show 7'), findsOneWidget);
