@@ -39,6 +39,7 @@ void main() {
     HomeSectionCache.clear();
     // These screens were written for the anime catalogue (the app opens on TV shows).
     SimklCatalogue.instance.reset(SimklKind.anime);
+    SimklProfileView.resetLastTab();
   });
 
   FakeSimkl titleSite() => FakeSimkl(
@@ -250,7 +251,11 @@ void main() {
     expect(find.text('3d 4h'), findsOneWidget);
     expect(find.text('24 episodes left'), findsOneWidget);
     expect(find.text('2h 10m'), findsOneWidget);
-    expect(find.text('12 eps'), findsOneWidget);
+    // The list chart counts entries, or the episodes watched per status (MAL's Entries / Days).
+    expect(find.text('Completed · 1'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(SegmentedButton<bool>), matching: find.text('Episodes')));
+    await tester.pumpAndSettle();
+    expect(find.text('Completed · 12 eps'), findsOneWidget);
     expect(y(tester, 'Now watching'), lessThan(y(tester, 'Watch time')));
     expect(y(tester, 'Watch time'), lessThan(y(tester, 'Anime list')));
   });
