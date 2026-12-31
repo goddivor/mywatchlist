@@ -12,6 +12,7 @@ import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/Simkl/simkl_home_preferences_cubit.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_feeds.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,6 +34,7 @@ void main() {
     // These pages were written for the anime catalogue (the app opens on TV shows).
     SimklCatalogue.instance.reset(SimklKind.anime);
     SharedPreferences.setMockInitialValues({});
+    SimklHomePreferencesCubit.resetInstance();
     HomeSectionCache.clear();
     final now = DateTime.now();
     cdn = FakeCdn((path) {
@@ -180,12 +182,13 @@ void main() {
 
   testWidgets('home rows read the CDN and their header opens the whole list', (tester) async {
     await pump(tester, const SimklHomePage());
-    expect(find.text('Trending'), findsOneWidget);
-    expect(find.text('Trend today 1'), findsOneWidget);
-    await tester.tap(find.text('Trending'));
+    expect(find.text('Trending anime'), findsOneWidget);
+    expect(find.text('Trend today 1'), findsWidgets);
+    await tester.tap(find.text('Trending anime'));
     await tester.pumpAndSettle();
     expect(find.byType(SimklFeedPage), findsOneWidget);
     expect(find.text('Trend today 2'), findsOneWidget);
-    expect(cdn.seen.where((s) => s.url.path.contains('today_100')), hasLength(1), reason: 'the row answer is reused');
+    expect(cdn.seen.where((s) => s.url.path.contains('anime/today_100')), hasLength(1),
+        reason: 'the row answer is reused');
   });
 }

@@ -157,13 +157,12 @@ void main() {
       SimklDetailService.instance = fake.details();
     });
 
-    testWidgets('trending is a ranked carousel titled for Simkl', (tester) async {
+    testWidgets('trending is a row of cards titled for Simkl', (tester) async {
       await pumpPage(tester, const SimklHomePage());
-      expect(find.text('Trending'), findsOneWidget);
+      expect(find.text('Trending anime'), findsOneWidget);
       expect(find.text('on Simkl'), findsWidgets);
-      expect(find.text('#1'), findsOneWidget);
       expect(find.text('Trend 1'), findsOneWidget);
-      await tester.tap(find.text('Trending'));
+      await tester.tap(find.text('Trending anime'));
       await tester.pumpAndSettle();
       expect(find.byType(SimklFeedPage), findsOneWidget);
     });

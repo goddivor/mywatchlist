@@ -14,6 +14,7 @@ import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/Simkl/simkl_home_preferences_cubit.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,6 +29,7 @@ void main() {
     // These pages were written for the anime catalogue (the app opens on TV shows).
     SimklCatalogue.instance.reset(SimklKind.anime);
     SharedPreferences.setMockInitialValues({});
+    SimklHomePreferencesCubit.resetInstance();
     HomeSectionCache.clear();
     // No poster on purpose: a test never loads a picture over the network.
     fake = FakeSimkl((r) {
@@ -84,15 +86,15 @@ void main() {
     await initializeDateFormatting();
   });
 
-  testWidgets('home shows the rows of the default home preferences, "Continue watching" only signed in',
-      (tester) async {
+  testWidgets('home shows the rows of Simkl\'s default home, the user\'s rows only signed in', (tester) async {
     await pump(tester, const SimklHomePage());
-    expect(find.text('Trending'), findsOneWidget);
-    expect(find.text('New premieres'), findsOneWidget);
+    expect(find.text('Airing today'), findsOneWidget);
+    expect(find.text('Trending anime'), findsOneWidget);
+    expect(find.text('New anime'), findsOneWidget);
     expect(find.text('Trending show'), findsOneWidget);
     expect(find.text('Premiere show'), findsOneWidget);
-    expect(find.text('Airing today'), findsNothing, reason: 'not among the default sections');
-    expect(find.text('Continue watching'), findsNothing);
+    expect(find.text('Up next'), findsNothing);
+    expect(find.text('Movies to watch'), findsNothing);
   });
 
   testWidgets('home shows a retry when Simkl is unreachable', (tester) async {

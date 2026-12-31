@@ -26,6 +26,7 @@ import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/Simkl/simkl_home_preferences_cubit.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_app_bar.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
@@ -55,6 +56,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    SimklHomePreferencesCubit.resetInstance();
     HomeSectionCache.clear();
     SimklCatalogue.instance.reset(SimklKind.anime);
     SimklStartTab.instance.reset();
@@ -127,8 +129,11 @@ void main() {
     expect(find.byType(SimklUserProfilePage), findsOneWidget);
   });
 
-  testWidgets('home and Explore switch Movies / TV shows / Anime in that order', (tester) async {
+  testWidgets('Explore switches Movies / TV shows / Anime in that order; home mixes them', (tester) async {
     await pumpApp(tester);
+    expect(find.byType(SimklKindToggle), findsNothing, reason: 'the home stacks every catalogue');
+    await tester.tap(tab('Explore'));
+    await tester.pumpAndSettle();
     final labels = find.descendant(of: find.byType(SimklKindToggle), matching: find.byType(Text));
     expect([for (final t in tester.widgetList<Text>(labels)) t.data], ['Movies', 'TV shows', 'Anime']);
     await tester.tap(find.descendant(of: find.byType(SimklKindToggle), matching: find.text('Movies')));
