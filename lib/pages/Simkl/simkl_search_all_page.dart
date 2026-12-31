@@ -9,7 +9,7 @@ import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart';
 
 /// One search over every Simkl catalogue: TV shows, anime and movies at once, one row of
-/// posters per catalogue. "See all" opens that catalogue's own search page.
+/// posters per catalogue. The Search tab of the Simkl app, and the page of its search buttons. "See all" opens that catalogue's own search page.
 class SimklSearchAllPage extends StatefulWidget {
   const SimklSearchAllPage({super.key, this.service, this.initialQuery = ''});
 
@@ -100,7 +100,8 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> {
       body: _text.isEmpty
           ? const SizedBox.shrink()
           : ListView(
-              padding: const EdgeInsets.only(bottom: 24),
+              // Clears the Simkl app's bottom bar when this page is its Search tab.
+              padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
               children: [for (final kind in SimklKind.values) _section(context, kind)],
             ),
     );

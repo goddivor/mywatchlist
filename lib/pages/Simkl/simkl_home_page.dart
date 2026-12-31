@@ -11,8 +11,8 @@ import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 import 'package:mywatchlist/user/MAL/mal_home_preferences_bloc.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
-import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
+import 'package:mywatchlist/widgets/Simkl/simkl_app_bar.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_format.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_sections.dart' show SimklBlockSkeleton;
 import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
@@ -25,21 +25,15 @@ import 'package:mywatchlist/widgets/Simkl/simkl_states.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-/// Home tab for Simkl, progress and schedule first like Simkl's own apps. The TV shows / Anime /
-/// Movies switch (shared with Explore) picks the catalogue; the rows come from the shared home
-/// preferences (`simklHomePlan`): the user's "Continue watching" and "Up next" (movies: the
+/// Home tab for Simkl, progress and schedule first like Simkl's own apps, under the Simkl app
+/// bar. The Movies / TV shows / Anime toggle (shared with Explore) picks the catalogue; the rows
+/// come from the shared home preferences (`simklHomePlan`): the user's "Continue watching" and "Up next" (movies: the
 /// movies planned), and the catalogue: trending as a fanart carousel and airing today by exact
 /// time (movies: today's releases) from Simkl's free CDN files, new premieres and best titles
 /// from the API (none for movies). Each catalogue header opens the whole list. Simkl has no
 /// manga, news or forum, so those MyAnimeList sections are skipped.
 class SimklHomePage extends StatefulWidget {
-  /// A fixed catalogue (the Simkl app's catalogue tabs): no switch; null = the shared one.
-  final SimklKind? kind;
-
-  /// Inside the Simkl app's catalogue tab, which has its own app bar.
-  final bool embedded;
-
-  const SimklHomePage({super.key, this.kind, this.embedded = false});
+  const SimklHomePage({super.key});
 
   @override
   State<SimklHomePage> createState() => _SimklHomePageState();
@@ -49,7 +43,7 @@ class _SimklHomePageState extends State<SimklHomePage> {
   /// Bumped by a pull to refresh: every section reloads when it changes.
   int _refresh = 0;
 
-  SimklKind get _kind => widget.kind ?? SimklCatalogue.instance.value;
+  SimklKind get _kind => SimklCatalogue.instance.value;
 
   void _onCatalogue() {
     if (mounted) setState(() {});
@@ -94,23 +88,25 @@ class _SimklHomePageState extends State<SimklHomePage> {
         onRefresh: _onRefresh,
         child: CustomScrollView(
           slivers: [
-            if (!widget.embedded)
-              SliverAppBar(
-                automaticallyImplyLeading: false,
-                // Empty list does not suppress the automatic endDrawer button; a placeholder does.
-                actions: const [SizedBox.shrink()],
-                floating: true,
-                snap: true,
-                titleSpacing: 0,
-                toolbarHeight: kToolbarHeight,
-                title: const AppBarHome(transparent: true, showSettings: true),
+            SliverAppBar(
+              automaticallyImplyLeading: false,
+              // Empty list does not suppress the automatic endDrawer button; a placeholder does.
+              actions: const [SizedBox.shrink()],
+              floating: true,
+              snap: true,
+              titleSpacing: 0,
+              toolbarHeight: kToolbarHeight,
+              title: const SimklAppBar(transparent: true),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SimklKindToggle(value: _kind, onChanged: SimklCatalogue.instance.pick),
+                ),
               ),
-            if (widget.kind == null)
-              SliverToBoxAdapter(
-                child: SimklKindSwitch(value: _kind, onChanged: SimklCatalogue.instance.pick),
-              )
-            else
-              const SliverToBoxAdapter(child: SizedBox(height: 4)),
+            ),
             BlocBuilder<HomePreferencesBloc, HomePreferencesState>(
               buildWhen: (a, b) => a.isLoading != b.isLoading || a.preferences != b.preferences,
               builder: (context, state) {

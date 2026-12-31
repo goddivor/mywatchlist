@@ -5,8 +5,8 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_search_all_page.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
-import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
+import 'package:mywatchlist/widgets/Simkl/simkl_app_bar.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_feeds.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart';
@@ -14,7 +14,7 @@ import 'package:mywatchlist/widgets/Simkl/simkl_states.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-/// Explore tab for Simkl: the TV shows / Anime / Movies switch (shared with the home tab), a
+/// Explore tab for Simkl: the Movies / TV shows / Anime toggle (shared with the home tab), a
 /// search bar over that catalogue, then one list at a time (a poster grid, or Simkl's calendar
 /// rows for the schedule): trending (today, week, month) and the airing schedule (movies: the
 /// releases) from Simkl's CDN, new premieres, coming soon, best titles and the genre browse from
@@ -269,10 +269,16 @@ class _SimklExplorePageState extends State<SimklExplorePage> {
                 snap: true,
                 titleSpacing: 0,
                 toolbarHeight: kToolbarHeight,
-                title: AppBarHome(title: s.Hw_Tab_Explore, transparent: true, showSettings: true),
+                title: SimklAppBar(title: s.Hw_Tab_Explore, transparent: true),
               ),
               SliverToBoxAdapter(
-                child: SimklKindSwitch(value: _kind, onChanged: SimklCatalogue.instance.pick),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SimklKindToggle(value: _kind, onChanged: SimklCatalogue.instance.pick),
+                  ),
+                ),
               ),
             ],
             SliverToBoxAdapter(
