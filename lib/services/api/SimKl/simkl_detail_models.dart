@@ -168,6 +168,9 @@ class SimklTitle {
   final String? slug;
   final int? malId;
   final String title;
+
+  /// Simkl's own `title` before the profile's title language was applied (null: [title]).
+  final String? defaultTitle;
   final String? enTitle;
   final int? year;
   final String? animeType;
@@ -216,6 +219,7 @@ class SimklTitle {
     this.kind = SimklKind.anime,
     required this.simklId,
     required this.title,
+    this.defaultTitle,
     this.slug,
     this.malId,
     this.enTitle,
@@ -284,6 +288,7 @@ class SimklTitle {
         romaji: romaji,
         original: altNames.isEmpty ? null : altNames.first,
       ),
+      defaultTitle: title,
       titleRomaji: romaji,
       externalIds: {
         for (final e in ids.entries)
