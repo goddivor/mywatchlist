@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_models.dart';
@@ -85,15 +84,22 @@ class SimklPersonMessage extends StatelessWidget {
   }
 }
 
-/// A person without a picture: the app's "no picture" kaomoji (circle or rounded box).
+/// A person without a picture: simkl.com's own "guest" silhouette (circle or rounded box).
 class SimklPersonPlaceholder extends StatelessWidget {
   final BorderRadius? radius;
 
   const SimklPersonPlaceholder({super.key, this.radius});
 
-  /// The app's "no picture" kaomoji, as on the MAL pages.
+  /// simkl.com's default profile picture (`img_tv/ico_profile_guest.png`), bundled.
+  static const String asset = 'assets/images/simkl-no-person.png';
+
   @override
-  Widget build(BuildContext context) => PersonPlaceholder(radius: radius);
+  Widget build(BuildContext context) {
+    final image = Image.asset(asset, fit: BoxFit.cover, cacheWidth: 256);
+    return radius == null
+        ? ClipOval(child: SizedBox.expand(child: image))
+        : ClipRRect(borderRadius: radius!, child: SizedBox.expand(child: image));
+  }
 }
 
 /// A title without a poster.
