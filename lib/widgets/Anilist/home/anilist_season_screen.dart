@@ -207,7 +207,7 @@ class _SeasonGridState extends State<_SeasonGrid> with AutomaticKeepAliveClientM
               itemCount: _items.length,
               itemBuilder: (context, i) => RepaintBoundary(
                 child: LayoutBuilder(
-                  builder: (context, c) => AnilistHomeCard(
+                  builder: (context, c) => AnilistCoverCard(
                     media: _items[i],
                     width: c.maxWidth,
                     height: c.maxHeight,

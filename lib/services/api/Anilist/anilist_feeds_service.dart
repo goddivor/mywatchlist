@@ -109,6 +109,21 @@ class AnilistFeed {
     return out;
   }
 
+  /// `Page.airingSchedules` rows as cards carrying the episode, every episode (a title airing
+  /// twice is there twice), soonest first as AniList sorted them.
+  List<AnilistMedia>? schedule(String alias) {
+    final rows = _rows(alias, 'airingSchedules');
+    if (rows == null) return null;
+    return [
+      for (final r in rows)
+        if (r['media'] case final Map<String, dynamic> m when m['id'] is num && r['airingAt'] is num && _allowed(m))
+          AnilistMedia.fromJson(m, titleLang: titleLang).withEpisode(
+            (r['episode'] as num?)?.toInt() ?? 0,
+            DateTime.fromMillisecondsSinceEpoch((r['airingAt'] as num).toInt() * 1000, isUtc: true),
+          ),
+    ];
+  }
+
   /// `Page.mediaTrends` rows, one per title (its strongest day), of [category] only.
   List<AnilistTrend>? trends(String alias, {String category = 'anime'}) {
     final rows = _rows(alias, 'mediaTrends');
@@ -246,21 +261,30 @@ abstract final class AnilistExploreRows {
   static const String topStaff = 'topStaff';
 }
 
-/// The aliases of the fixed parts of [AnilistFeedsService.home].
+/// The alias of the one part of a feed answered by [AnilistFeedsService.homePart].
 abstract final class AnilistHomeParts {
-  static const String recommended = 'recommended';
-  static const String following = 'following';
-  static const String forum = 'forum';
-  static const String birthdayCharacters = 'birthdayCharacters';
-  static const String birthdayStaff = 'birthdayStaff';
+  static const String one = 'part';
+}
 
-  /// Alias of the media row [i] of the home.
-  static String row(int i) => 'row$i';
+/// A home part waiting for the next batch of [AnilistFeedsService.homePart].
+class _PendingPart {
+  _PendingPart(this.key, this.build, this.auth, this.epoch);
+
+  final String key;
+  final String Function(bool adult) build;
+  final bool auth;
+  final int epoch;
+  final Completer<AnilistFeed> completer = Completer<AnilistFeed>();
+
+  /// What [AnilistFeedsService.homePart] handed out for it.
+  Future<AnilistFeed>? future;
 }
 
 /// The AniList home and Explore feeds: every row of a screen in one request
 /// ([AnilistGraphql.batch], one rate-limit token instead of one per row), kept in memory for
-/// a while so coming back to the tab asks nothing.
+/// a while so coming back to the tab asks nothing. The home asks part by part as its sections
+/// come near the screen ([homePart]): the parts asked within [batchWindow] of each other go out
+/// together, so a screenful of sections is one request.
 ///
 /// Arguments are written into the request (GraphQL literals, see [inlineArguments]) because
 /// the rows of one batch cannot share variables.
@@ -273,6 +297,7 @@ class AnilistFeedsService {
     String Function()? titleLang,
     int maxCacheEntries = defaultMaxCacheEntries,
     DateTime Function()? clock,
+    this.batchWindow = const Duration(milliseconds: 50),
   })  : _client = client,
         _discover = discover,
         _signedIn = signedIn,
@@ -284,6 +309,12 @@ class AnilistFeedsService {
   }
 
   static const int defaultMaxCacheEntries = 24;
+
+  /// At most this many home parts in one request (AniList limits the cost of a query).
+  static const int maxPartsPerRequest = 10;
+
+  /// How long [homePart] waits for other parts to send with.
+  final Duration batchWindow;
 
   /// The service the AniList home and Explore use; tests replace it.
   static AnilistFeedsService instance = AnilistFeedsService();
@@ -318,10 +349,17 @@ class AnilistFeedsService {
   final Map<String, Future<AnilistFeed>> _loading = {};
   int _epoch = 0;
 
+  final Map<String, ({AnilistFeed feed, DateTime at})> _parts = {};
+  final Map<String, Future<AnilistFeed>> _partsLoading = {};
+  final List<_PendingPart> _pending = [];
+  Timer? _flush;
+
   /// Forgets every kept feed (pull to refresh, account change).
   void clear() {
     _epoch++;
     _kept.clear();
+    _parts.clear();
+    _partsLoading.clear();
   }
 
   // ------------------------------------------------------------------ parts
@@ -366,11 +404,13 @@ class AnilistFeedsService {
       _page(perPage, 'media', inlineArguments(q.variables(adultAllowed: adult)), AnilistMedia.fields,
           info: info);
 
-  /// The episodes airing between [from] and [to], soonest first.
-  static String airingPart(DateTime from, DateTime to, {int perPage = 50}) => _page(
+  /// The episodes airing between [from] and [to], soonest first; of the titles [mediaIds]
+  /// only when given.
+  static String airingPart(DateTime from, DateTime to, {int perPage = 50, List<int>? mediaIds}) => _page(
         perPage,
         'airingSchedules',
-        'airingAt_greater: ${from.millisecondsSinceEpoch ~/ 1000}, '
+        '${mediaIds == null ? '' : 'mediaId_in: [${mediaIds.join(', ')}], '}'
+            'airingAt_greater: ${from.millisecondsSinceEpoch ~/ 1000}, '
             'airingAt_lesser: ${to.millisecondsSinceEpoch ~/ 1000}, sort: [TIME]',
         'episode airingAt media { ${AnilistMedia.fields} }',
       );
@@ -531,39 +571,90 @@ class AnilistFeedsService {
     return AnilistFeed(batch, at: _clock(), titleLang: lang, adult: adult);
   }
 
-  /// The home: [rows] (media rows, alias [AnilistHomeParts.row] by index), plus what is
-  /// asked: the recommendations of the user's list, the following feed (both signed in), the
-  /// forum and today's birthdays. One request.
-  Future<AnilistFeed> home({
-    required List<AnilistRowRequest> rows,
-    bool recommended = false,
-    bool following = true,
-    bool forum = false,
-    bool birthdays = true,
-    Duration maxAge = const Duration(hours: 2),
+  /// The key a home part is kept under: [key] for the current account and title language.
+  String _partKey(String key) => '$key|${_resolveUserScope()}|${_titleLang()}';
+
+  /// The kept answer of the home part [key] when it is younger than [maxAge], without asking.
+  AnilistFeed? peekHomePart(String key, {required Duration maxAge}) {
+    final kept = _parts[_partKey(key)];
+    if (kept == null || _clock().difference(kept.at) >= maxAge) return null;
+    return kept.feed;
+  }
+
+  /// One part of the home ([build] writes it for whether adult titles are allowed), read
+  /// under the alias [AnilistHomeParts.one] of the answer. The parts asked within
+  /// [batchWindow] go out in one request (at most [maxPartsPerRequest] a request); [auth]
+  /// parts only signed in (else their alias fails). Kept under [key] for [maxAge]; the same
+  /// part asked twice is asked once.
+  Future<AnilistFeed> homePart(
+    String key,
+    String Function(bool adult) build, {
+    bool auth = false,
+    Duration maxAge = const Duration(minutes: 30),
     bool force = false,
-  }) async {
-    final adult = await discover.adultAllowed();
-    final user = _resolveUserScope();
-    final lang = _titleLang();
-    final parts = <String, String>{
-      for (var i = 0; i < rows.length; i++)
-        AnilistHomeParts.row(i): mediaPart(rows[i].query, rows[i].count, adult: adult),
-      if (forum) AnilistHomeParts.forum: threadsPart(),
-      if (birthdays) ...{
-        AnilistHomeParts.birthdayCharacters: peoplePart(staff: false, birthday: true),
-        AnilistHomeParts.birthdayStaff: peoplePart(staff: true, birthday: true, perPage: 12),
-      },
-    };
-    final authParts = <String, String>{
-      if (recommended) AnilistHomeParts.recommended: recommendationsPart(fromMyList: true, perPage: 50),
-      if (following) AnilistHomeParts.following: followingPart(),
-    };
-    final key = [
-      'home', user, adult, lang, signedIn, recommended, following, forum, birthdays,
-      for (final r in rows) r.key,
-    ].join('|');
-    return load(key, parts, authParts: authParts, maxAge: maxAge, force: force);
+  }) {
+    final full = _partKey(key);
+    if (!force) {
+      final kept = _parts[full];
+      if (kept != null && _clock().difference(kept.at) < maxAge) return Future.value(kept.feed);
+    }
+    final running = _partsLoading[full];
+    if (running != null) return running;
+    final pending = _PendingPart(full, build, auth, _epoch);
+    _pending.add(pending);
+    _flush ??= Timer(batchWindow, _sendPending);
+    final future = pending.completer.future.whenComplete(() {
+      if (identical(_partsLoading[full], pending.future)) _partsLoading.remove(full);
+    });
+    pending.future = future;
+    return _partsLoading[full] = future;
+  }
+
+  void _sendPending() {
+    _flush = null;
+    final all = List.of(_pending);
+    _pending.clear();
+    for (var i = 0; i < all.length; i += maxPartsPerRequest) {
+      _sendParts(all.sublist(i, (i + maxPartsPerRequest).clamp(0, all.length)));
+    }
+  }
+
+  Future<void> _sendParts(List<_PendingPart> group) async {
+    try {
+      final adult = await discover.adultAllowed();
+      final parts = <String, String>{};
+      final authParts = <String, String>{};
+      for (var i = 0; i < group.length; i++) {
+        (group[i].auth ? authParts : parts)['p$i'] = group[i].build(adult);
+      }
+      final answer = await _fetch(parts, authParts);
+      for (var i = 0; i < group.length; i++) {
+        final p = group[i];
+        final error = answer.batch.errors['p$i'];
+        final feed = AnilistFeed(
+          AnilistBatch(
+            {AnilistHomeParts.one: answer.batch.data['p$i']},
+            {if (error != null) AnilistHomeParts.one: error},
+          ),
+          at: answer.at,
+          titleLang: answer.titleLang,
+          adult: answer.adult,
+        );
+        if (p.epoch == _epoch) {
+          _ensureRegistered();
+          _parts.remove(p.key);
+          _parts[p.key] = (feed: feed, at: _clock());
+          while (_parts.length > _maxCacheEntries * 4) {
+            _parts.remove(_parts.keys.first);
+          }
+        }
+        p.completer.complete(feed);
+      }
+    } catch (e, st) {
+      for (final p in group) {
+        if (!p.completer.isCompleted) p.completer.completeError(e, st);
+      }
+    }
   }
 
   /// The Explore tab of [category] (`anime` | `manga`): trends with their episode (anime),
