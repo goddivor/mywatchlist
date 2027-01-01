@@ -53,11 +53,6 @@ Map<String, dynamic> animeAnswer({void Function(Map<String, dynamic> root)? edit
       {
         'role': 'MAIN',
         'character': {'id': '1', 'slug': 'frieren', 'names': {'canonical': 'Frieren'}},
-        'voices': {
-          'nodes': [
-            {'person': {'id': '9', 'slug': 'atsumi-tanezaki', 'name': 'Atsumi Tanezaki'}}
-          ]
-        },
       }
     ],
   };
@@ -87,6 +82,67 @@ Map<String, dynamic> animeAnswer({void Function(Map<String, dynamic> root)? edit
 }
 
 Map<String, dynamic> mangaAnswer() => withoutPictures(fixture('title_manga')) as Map<String, dynamic>;
+
+/// The JSON:API characters of a title (`/anime/46474/characters?include=character,voices.person`):
+/// Frieren with her Japanese and English voices. Kitsu's GraphQL has no voices for characters.
+Map<String, dynamic> castDocument() => {
+      'data': [
+        {
+          'id': '500',
+          'type': 'mediaCharacters',
+          'attributes': {'role': 'main'},
+          'relationships': {
+            'character': {
+              'data': {'type': 'characters', 'id': '1'}
+            },
+            'voices': {
+              'data': [
+                {'type': 'characterVoices', 'id': '71'},
+                {'type': 'characterVoices', 'id': '70'},
+              ]
+            },
+          },
+        }
+      ],
+      'included': [
+        {
+          'id': '1',
+          'type': 'characters',
+          'attributes': {'canonicalName': 'Frieren', 'slug': 'frieren'},
+        },
+        {
+          'id': '70',
+          'type': 'characterVoices',
+          'attributes': {'locale': 'ja_jp'},
+          'relationships': {
+            'person': {
+              'data': {'type': 'people', 'id': '9'}
+            }
+          },
+        },
+        {
+          'id': '71',
+          'type': 'characterVoices',
+          'attributes': {'locale': 'en'},
+          'relationships': {
+            'person': {
+              'data': {'type': 'people', 'id': '10'}
+            }
+          },
+        },
+        {
+          'id': '9',
+          'type': 'people',
+          'attributes': {'name': 'Atsumi Tanezaki'},
+        },
+        {
+          'id': '10',
+          'type': 'people',
+          'attributes': {'name': 'Mallorie Rodak'},
+        },
+      ],
+      'meta': {'count': 1},
+    };
 
 /// The JSON:API rating histogram of a title.
 Map<String, dynamic> ratingsDocument() => {

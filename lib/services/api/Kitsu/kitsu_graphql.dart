@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cast_jsonapi.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_transport.dart' show kitsuGraphqlFields;
 
@@ -547,6 +548,9 @@ class KitsuVoiceActor {
   final String? locale;
   const KitsuVoiceActor({required this.id, required this.name, this.slug, this.image, this.locale});
 
+  /// A Japanese voice (`ja_jp`; no locale counts as Japanese).
+  bool get isJapanese => locale == null || locale!.toLowerCase().startsWith('ja');
+
   static KitsuVoiceActor? parse(Map<String, dynamic> v) {
     final p = _map(v['person']);
     final id = _str(p?['id']);
@@ -571,10 +575,10 @@ class KitsuCharacterRole {
   /// `MAIN`, `RECURRING`, `BACKGROUND`, `CAMEO`.
   final String role;
 
-  /// The voice actor for the language asked (Japanese by default), when Kitsu has one.
+  /// The Japanese voice actor, when Kitsu has one (the title page's rows).
   final KitsuVoiceActor? voice;
 
-  /// Every voice actor the query asked for (the full cast: every language).
+  /// Every voice actor with their language, Japanese first (the full cast).
   final List<KitsuVoiceActor> voices;
   const KitsuCharacterRole({
     required this.characterId,
@@ -591,14 +595,16 @@ class KitsuCharacterRole {
     final id = _str(c?['id']);
     final name = _str(_map(c?['names'])?['canonical']);
     if (c == null || id == null || name == null) return null;
-    final voices = _mapNodes(m['voices'], KitsuVoiceActor.parse);
+    final all = _mapNodes(m['voices'], KitsuVoiceActor.parse);
+    // The Japanese voices first, the others in Kitsu's order.
+    final voices = [...all.where((v) => v.isJapanese), ...all.where((v) => !v.isJapanese)];
     return KitsuCharacterRole(
       characterId: id,
       characterSlug: _str(c['slug']),
       name: name,
       image: KitsuImage.parse(c['image']),
       role: _str(m['role']) ?? 'BACKGROUND',
-      voice: voices.isEmpty ? null : voices.firstWhere((v) => v.locale == null || v.locale == 'ja_jp', orElse: () => voices.first),
+      voice: voices.isEmpty || !voices.first.isJapanese ? null : voices.first,
       voices: voices,
     );
   }
@@ -1549,17 +1555,11 @@ id reaction progress createdAt
 author { $_author }
 likes(first: 1) { totalCount }''';
 
-  /// A character with its Japanese voice actor (the title page's rows).
+  /// A character of a title, without its voices: Kitsu's GraphQL answers an empty `voices` list
+  /// for every character, so the voices come from JSON:API (`kitsu_cast_jsonapi.dart`).
   static const String _characterFields = '''
 role
-character { id slug names { canonical } image { $_image } }
-voices(first: 1, locale: "ja_jp") { nodes { person { id slug name image { $_image } } } }''';
-
-  /// A character with every voice actor and their language (the full cast).
-  static const String _castFields = '''
-role
-character { id slug names { canonical } image { $_image } }
-voices(first: 20) { nodes { locale person { id slug name image { $_image } } } }''';
+character { id slug names { canonical } image { $_image } }''';
 
   /// Main characters first: Kitsu sorts the roles MAIN, then the others, when descending.
   static const String _characterSort = 'sort: [{ on: ROLE, direction: DESCENDING }]';
@@ -1589,9 +1589,11 @@ nextUnit { id number titles { canonical } thumbnail { $_image } }''';
   ///
   /// Everything the first screen of the title page shows, in one request: the header, the
   /// synopsis and categories, the trailer and streaming links, the related titles, the first
-  /// episodes (or chapters and volumes), the first characters and staff, the top reactions,
-  /// the latest posts, the quotes and the companies. Only the rating histogram is asked apart
-  /// (GraphQL has no `ratingFrequencies`), when its section comes near.
+  /// episodes (or chapters and volumes), the first staff, the top reactions, the latest posts,
+  /// the quotes and the companies. Of the characters only the first and their count (whether
+  /// the section shows, its height): the characters with their voices are one JSON:API request
+  /// when the section comes near ([mediaCastJson]; GraphQL's voices are empty), like the rating
+  /// histogram (GraphQL has no `ratingFrequencies`).
   @visibleForTesting
   static String mediaDetailDocument(KitsuMediaKind kind, {required bool bySlug, bool mine = false}) {
     final anime = kind == KitsuMediaKind.anime;
@@ -1626,7 +1628,7 @@ query MediaDetail(\$key: $keyType, \$units: Int!) {
     posts(first: 3, sort: [{ on: CREATED_AT, direction: DESCENDING }]) {
       $_total nodes { $_postFields }
     }
-    characters(first: 12, $_characterSort) {
+    characters(first: 1, $_characterSort) {
       $_total $_pageInfo nodes { $_characterFields }
     }
     staff(first: 12) { $_total $_pageInfo nodes { $_staffFields } }
@@ -1650,7 +1652,6 @@ query MediaConnection(\$id: ID!, \$type: MediaTypeEnum!, \$first: Int!, \$after:
       'reactions', ', sort: [{ on: UP_VOTES_COUNT, direction: DESCENDING }]', _reactionFields);
   static final String mediaPostsDocument = _mediaConnection(
       'posts', ', sort: [{ on: CREATED_AT, direction: DESCENDING }]', _postFields);
-  static final String mediaCharactersDocument = _mediaConnection('characters', ', $_characterSort', _castFields);
   static final String mediaStaffDocument = _mediaConnection('staff', '', _staffFields);
 
   @visibleForTesting
@@ -1844,12 +1845,22 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
       KitsuConnection.parse(
           (await mediaRootJson(mediaPostsDocument, kind, id, page))?['posts'], KitsuPost.parse);
 
-  /// Characters with every voice actor and their language.
+  /// Characters with every voice actor and their language, main ones first (JSON:API: see
+  /// [mediaCastJson]).
   Future<KitsuConnection<KitsuCharacterRole>> mediaCharacters(KitsuMediaKind kind, String id,
           [KitsuPageArgs page = const KitsuPageArgs()]) async =>
-      KitsuConnection.parse(
-          (await mediaRootJson(mediaCharactersDocument, kind, id, page))?['characters'],
-          KitsuCharacterRole.parse);
+      KitsuConnection.parse(await mediaCastJson(kind, id, page), KitsuCharacterRole.parse);
+
+  /// One page of a title's characters with every voice, from ONE JSON:API request
+  /// (`/{anime|manga}/{id}/characters?include=character,voices.person&sort=role`), in the shape
+  /// of a GraphQL `characters` connection. GraphQL's `voices` of a character are always empty.
+  /// [page] gives the size (at most 20, JSON:API's page) and the offset (its cursor).
+  Future<Map<String, dynamic>> mediaCastJson(KitsuMediaKind kind, String id, KitsuPageArgs page) async {
+    final offset = kitsuOffsetOf(page.after);
+    final json = await _rest.getJson('/${kind.path}/$id/characters',
+        query: kitsuCastQuery(offset: offset, limit: page.first));
+    return kitsuCastFromJsonApi(json, offset: offset);
+  }
 
   Future<KitsuConnection<KitsuStaffMember>> mediaStaff(KitsuMediaKind kind, String id,
           [KitsuPageArgs page = const KitsuPageArgs()]) async =>

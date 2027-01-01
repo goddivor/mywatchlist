@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
@@ -33,9 +31,8 @@ void main() {
                   }
                 }
               : animeAnswer(root: 'findAnimeById'),
-          'findMediaByIdAndType': (_) => fixture('cast'),
         },
-        rest: {'/anime/46474': (_) => ratingsDocument()},
+        rest: {'/anime/12/characters': (_) => castDocument(), '/anime/46474': (_) => ratingsDocument()},
       );
 
   group('with the device cache', () {
@@ -157,13 +154,18 @@ void main() {
     expect(missing.count, 2);
   });
 
-  test('the full cast carries every voice actor with its language', () async {
+  test('the full cast carries every voice actor with its language, Japanese first', () async {
     final fake = site();
     final cast = await fake.service().characters(KitsuMediaKind.anime, '12', const KitsuPageArgs(first: 5));
-    expect(fake.bodies.single, contains('voices(first: 20)'));
-    expect(fake.bodies.single, isNot(contains('locale: "ja_jp"')));
-    expect(jsonEncode(fixture('cast')), contains('characters'));
-    expect(cast.nodes.first.name, isNotEmpty);
+    // JSON:API, not GraphQL (whose voices of a character are empty); always pages of 20.
+    expect(fake.graphqlCount, 0);
+    final q = fake.requests.single.url.queryParameters;
+    expect(q['include'], 'character,voices.person');
+    expect(q['sort'], 'role');
+    expect(q['page[limit]'], '20');
+    expect(cast.nodes.single.name, 'Frieren');
+    expect(cast.nodes.single.voices.map((v) => v.locale), ['ja_jp', 'en']);
+    expect(cast.nodes.single.voice!.name, 'Atsumi Tanezaki');
   });
 
   test('a page can start anywhere: the cursor is the offset in base64', () {

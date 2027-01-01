@@ -166,12 +166,10 @@ void main() {
       expect(d.units.hasNextPage, isTrue);
     });
 
-    test('anime with a cast: characters with the Japanese voice actor, staff, quotes', () async {
+    test('anime with a cast: characters (their voices come from JSON:API), staff, quotes', () async {
       final d = (await _one('media_anime_cast').mediaDetail(KitsuMediaKind.anime, id: '1'))!;
       expect(d.characters.nodes, isNotEmpty);
-      final withVoice = d.characters.nodes.firstWhere((c) => c.voice != null);
-      expect(withVoice.voice!.name, isNotEmpty);
-      expect(withVoice.role, anyOf('MAIN', 'RECURRING', 'BACKGROUND', 'CAMEO'));
+      expect(d.characters.nodes.first.role, anyOf('MAIN', 'RECURRING', 'BACKGROUND', 'CAMEO'));
       expect(d.staff.nodes.first.role, isNotEmpty);
       expect(d.quotes.nodes.first.lines.first.text, isNotEmpty);
       expect(d.streamingLinks, isNotEmpty);
@@ -212,8 +210,12 @@ void main() {
       expect(reactions.hasNextPage, isTrue);
       final posts = await _one('media_posts').mediaPosts(KitsuMediaKind.anime, '46474');
       expect(posts.nodes.first.id, isNotEmpty);
-      final chars = await _one('media_characters').mediaCharacters(KitsuMediaKind.anime, '1');
-      expect(chars.nodes.first.name, isNotEmpty);
+      // JSON:API (GraphQL's voices of a character are empty): the real answer of kitsu-fix-voices.
+      final cast = _Fake({'/anime/1/characters': '../../kitsu-fix-voices/fixtures/bebop_characters'});
+      final chars = await cast.gql.mediaCharacters(KitsuMediaKind.anime, '1');
+      expect(chars.nodes.first.name, 'Spike Spiegel');
+      expect(chars.nodes.first.voice!.name, 'Kouichi Yamadera');
+      expect(cast.requests.single.method, 'GET');
       final staff = await _one('media_staff').mediaStaff(KitsuMediaKind.anime, '1');
       expect(staff.nodes.first.name, isNotEmpty);
       final eps = await _one('media_episodes').mediaUnits(KitsuMediaKind.anime, '46474');

@@ -33,6 +33,13 @@ abstract interface class KitsuDetailHost {
   /// The titles a ranking counts, in its order.
   void openRanking(KitsuRanking ranking);
 
+  /// The first characters with their voices (JSON:API), read when the Characters section comes
+  /// near; a pull to refresh reads them again.
+  Future<KitsuConnection<KitsuCharacterRole>?> cast();
+
+  /// Those characters when they are kept and fresh: the section opens filled, nothing sent.
+  KitsuConnection<KitsuCharacterRole>? get keptCast;
+
   /// The rating histogram, read when the Score stats section comes near.
   Future<KitsuRatingFrequencies?> ratings();
 
