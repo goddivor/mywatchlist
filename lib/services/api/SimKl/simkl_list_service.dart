@@ -482,42 +482,165 @@ class SimklListService {
   /// Sets the status and/or the score (1-10, 0 = remove the score) of a title, creating the
   /// entry when it is not on the list. Returns the list entry as it is now.
   Future<ListEntryView> save(ListEntryView entry, {ListEntryStatus? status, int? score}) async {
-    var nextStatus = status ?? entry.status ?? ListEntryStatus.planned;
-    // A movie is planned, completed or dropped.
-    if (!kind.hasEpisodes && !simklMovieStatuses.contains(nextStatus)) nextStatus = ListEntryStatus.completed;
-    final item = <String, dynamic>{
-      'ids': _ids(entry),
-      'to': SimklStatus.api(nextStatus),
-      // Same body as the cross-tracker sync: the rating travels with the status.
-      if (score != null && score > 0) 'rating': score,
-    };
+    final nextStatus = _statusFor(entry, status);
     await _client.postAuth('/sync/add-to-list', {
-      kind.syncKey: [item],
+      kind.syncKey: [_listItem(entry, nextStatus, score)],
     });
     if (score == 0 && entry.score > 0) {
       await _client.postAuth('/sync/ratings/remove', {
-        (kind == SimklKind.movie ? 'movies' : 'shows'): [
-          {'ids': _ids(entry)},
-        ],
+        _ratingsKey: [_idItem(entry)],
       });
     }
     _wrote();
-    return _scored(entry.copyWith(
-      status: nextStatus,
-      score: score ?? entry.score,
-      progress: !kind.hasEpisodes ? (nextStatus == ListEntryStatus.completed ? 1 : 0) : null,
-      updatedAt: _clock().toUtc(),
-    ));
+    return _savedEntry(entry, nextStatus, score);
+  }
+
+  /// The status [entry] gets from [status] (its own when null, planned when it has none); a
+  /// movie is planned, completed or dropped.
+  ListEntryStatus _statusFor(ListEntryView entry, ListEntryStatus? status) {
+    final next = status ?? entry.status ?? ListEntryStatus.planned;
+    return !kind.hasEpisodes && !simklMovieStatuses.contains(next) ? ListEntryStatus.completed : next;
+  }
+
+  /// One item of `POST /sync/add-to-list`: same body as the cross-tracker sync, the rating
+  /// travels with the status.
+  Map<String, dynamic> _listItem(ListEntryView entry, ListEntryStatus status, int? score) => {
+        'ids': _ids(entry),
+        'to': SimklStatus.api(status),
+        if (score != null && score > 0) 'rating': score,
+      };
+
+  Map<String, dynamic> _idItem(ListEntryView entry) => {'ids': _ids(entry)};
+
+  /// Ratings are filed under `shows` for anime and shows, `movies` for movies.
+  String get _ratingsKey => kind == SimklKind.movie ? 'movies' : 'shows';
+
+  /// [entry] as a write of [status] and [score] left it.
+  ListEntryView _savedEntry(ListEntryView entry, ListEntryStatus status, int? score) => _scored(entry.copyWith(
+        status: status,
+        score: score ?? entry.score,
+        progress: !kind.hasEpisodes ? (status == ListEntryStatus.completed ? 1 : 0) : null,
+        updatedAt: _clock().toUtc(),
+      ));
+
+  /// [save] for many titles of this list at once: one `POST /sync/add-to-list` with every item
+  /// (the status, [entries]' own when [status] is null, and the score), then, to clear the score
+  /// ([score] 0), one `POST /sync/ratings/remove` with the rated ones. [score] null keeps each
+  /// score; both null change nothing.
+  ///
+  /// A title Simkl did not find is in [SimklBatchResult.failed], and so are the scores to clear
+  /// when that second request fails; [SimklBatchResult.saved] has every changed title as Simkl
+  /// now has it (a title whose status was saved but whose score stayed is in both). A request
+  /// that fails before anything was written is thrown. The write counts as one of ours for the
+  /// next read, like [save].
+  Future<SimklBatchResult> saveMany(List<ListEntryView> entries, {ListEntryStatus? status, int? score}) async {
+    if (entries.isEmpty || (status == null && score == null)) return const SimklBatchResult();
+    final saved = <int, ListEntryView>{};
+    final failed = <int>{};
+    var wrote = false;
+    try {
+      // Only clearing the scores leaves the statuses as they are: no list write then.
+      if (status != null || (score != null && score > 0)) {
+        final next = {for (final e in entries) e.id: _statusFor(e, status)};
+        final answer = await _client.postAuth('/sync/add-to-list', {
+          kind.syncKey: [for (final e in entries) _listItem(e, next[e.id]!, score)],
+        });
+        wrote = true;
+        final missing = _notFound(answer);
+        for (final e in entries) {
+          if (missing(e)) {
+            failed.add(e.id);
+          } else {
+            // A score to clear is set below, once Simkl has taken it off.
+            saved[e.id] = _savedEntry(e, next[e.id]!, score == 0 ? null : score);
+          }
+        }
+      }
+      if (score == 0) {
+        final rated = [
+          for (final e in entries)
+            if (!failed.contains(e.id) && e.score > 0) e,
+        ];
+        if (rated.isNotEmpty) {
+          try {
+            final answer = await _client.postAuth('/sync/ratings/remove', {
+              _ratingsKey: [for (final e in rated) _idItem(e)],
+            });
+            wrote = true;
+            final missing = _notFound(answer);
+            for (final e in rated) {
+              if (missing(e)) {
+                failed.add(e.id);
+              } else {
+                saved[e.id] = _scored((saved[e.id] ?? e).copyWith(score: 0, updatedAt: _clock().toUtc()));
+              }
+            }
+          } catch (_) {
+            // Nothing written yet: the caller hears why; else the statuses stay saved.
+            if (!wrote) rethrow;
+            failed.addAll([for (final e in rated) e.id]);
+          }
+        }
+      }
+    } finally {
+      if (wrote) _wrote();
+    }
+    return SimklBatchResult(
+      saved: [
+        for (final e in entries)
+          if (saved[e.id] case final s?) s,
+      ],
+      failed: [
+        for (final e in entries)
+          if (failed.contains(e.id)) e,
+      ],
+    );
   }
 
   /// Takes the title off the list.
   Future<void> remove(ListEntryView entry) async {
     await _client.postAuth('/sync/remove-from-list', {
-      kind.syncKey: [
-        {'ids': _ids(entry)},
-      ],
+      kind.syncKey: [_idItem(entry)],
     });
     _wrote(removal: true);
+  }
+
+  /// [remove] for many titles of this list: one `POST /sync/remove-from-list` with every item.
+  /// A title Simkl did not find is in [SimklBatchResult.failed], the others in
+  /// [SimklBatchResult.saved]; a failed request throws (nothing was removed).
+  Future<SimklBatchResult> removeMany(List<ListEntryView> entries) async {
+    if (entries.isEmpty) return const SimklBatchResult();
+    final answer = await _client.postAuth('/sync/remove-from-list', {
+      kind.syncKey: [for (final e in entries) _idItem(e)],
+    });
+    _wrote(removal: true);
+    final missing = _notFound(answer);
+    return SimklBatchResult(
+      saved: [for (final e in entries) if (!missing(e)) e],
+      failed: [for (final e in entries) if (missing(e)) e],
+    );
+  }
+
+  /// Whether an entry is in the `not_found` part of a sync write's answer (Simkl echoes the
+  /// items it could not match, under any catalogue key).
+  static bool Function(ListEntryView e) _notFound(Object? answer) {
+    final block = answer is Map ? answer['not_found'] : null;
+    if (block is! Map) return (_) => false;
+    final simkl = <int>{};
+    final mal = <int>{};
+    for (final list in block.values) {
+      if (list is! List) continue;
+      for (final raw in list) {
+        final ids = raw is Map && raw['ids'] is Map ? raw['ids'] as Map : null;
+        if (ids == null) continue;
+        final s = SimklPlayback._int(ids['simkl']);
+        final m = SimklPlayback._int(ids['mal']);
+        if (s != null) simkl.add(s);
+        if (m != null) mal.add(m);
+      }
+    }
+    if (simkl.isEmpty && mal.isEmpty) return (_) => false;
+    return (e) => simkl.contains(e.id) || (e.malId != null && mal.contains(e.malId));
   }
 
   static const Duration checkInLock = Duration(seconds: 20);
@@ -697,6 +820,15 @@ class SimklListService {
           ),
     ];
   }
+}
+
+/// What a write for many titles did: the titles as Simkl now has them, and the ones it did not
+/// take.
+class SimklBatchResult {
+  final List<ListEntryView> saved;
+  final List<ListEntryView> failed;
+
+  const SimklBatchResult({this.saved = const [], this.failed = const []});
 }
 
 /// The statuses a movie can have on Simkl.
