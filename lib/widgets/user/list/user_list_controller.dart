@@ -162,6 +162,13 @@ class UserListTabController extends ChangeNotifier {
     s.write(_sessionKey, entries: _raw, hasMore: _hasMore, loadedAt: _loadedAt!);
   }
 
+  /// A pull to refresh: the adapter is told first ([UserListAdapter.pulledToRefresh]), so a
+  /// tracker that keeps its list asks the tracker again, then the tab reloads.
+  Future<void> pullToRefresh() {
+    adapter.pulledToRefresh(category, status);
+    return refresh();
+  }
+
   /// Reloads from the first page. [quiet]: the entries stay on screen while it loads, a
   /// failure keeps them, and a paged tab keeps the pages already loaded after the new first one.
   Future<void> refresh({bool quiet = false}) async {

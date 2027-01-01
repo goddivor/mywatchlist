@@ -261,14 +261,12 @@ class AnilistUserListAdapter extends UserListAdapter {
     required int limit,
     String? apiSort,
   }) async {
-    // A tab loads once when shown and again only on a pull to refresh: asking for the first
-    // page of a status a second time is that refresh, so AniList is asked again then. A read
-    // after the saved list was brought up to date in the background ([listChanges]) is not.
-    final key = '$category/${status?.name}';
-    final revision = lists.revision.value;
-    final first = offset == 0 && _firstPages[key] == revision;
-    if (offset == 0) _firstPages[key] = revision;
-    final all = await lists.all(category, force: first);
+    // Only a pull to refresh ([pulledToRefresh]) reads the whole list again. Any other read
+    // (a tab shown again, the list page opened again, a quiet reload) takes the kept list:
+    // from memory, else the saved copy, brought up to date with one small request when older
+    // than the service's `keepFor`.
+    final force = offset == 0 && _pulled.remove(category);
+    final all = await lists.all(category, force: force);
     // As on anilist.co, an entry hidden from the status lists is only in "All" (and its
     // custom lists, the filter).
     final inStatus = status == null
@@ -279,8 +277,12 @@ class AnilistUserListAdapter extends UserListAdapter {
     return ListPage(inStatus.sublist(from, end), hasMore: end < inStatus.length);
   }
 
-  /// The service's [AnilistListService.revision] when each tab last read its first page.
-  final Map<String, int> _firstPages = {};
+  /// The categories pulled to refresh whose first page was not read yet.
+  final Set<String> _pulled = {};
+
+  /// The next first page of [category] reads the whole list from AniList.
+  @override
+  void pulledToRefresh(String category, ListEntryStatus? status) => _pulled.add(category);
 
   /// A saved list shown at a cold start was brought up to date: the tabs read it again.
   @override

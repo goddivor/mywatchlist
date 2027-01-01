@@ -100,6 +100,49 @@ class AnilistDiskCache {
     }
   }
 
+  /// The text kept under [key] as written (no decoding) and when it was written; null when
+  /// there is none. For a value kept over several rows, decoded by its owner.
+  Future<({String payload, DateTime at})?> readText(String key) async {
+    if (!available) return null;
+    final row = await _qc.readDiskRaw(_key(key), now: _clock());
+    return row == null ? null : (payload: row.payload, at: row.fetchedAt);
+  }
+
+  /// Keeps each of [rows] (key, already encoded text) in order, read at [at]: a value kept
+  /// over several rows writes its parts first and the row that points to them last, so a
+  /// stop half way leaves parts nothing points to, never a pointer to missing parts. Stops
+  /// at once when [since] (an [epoch] taken before the read) is older than the last wipe.
+  Future<void> writeTexts(
+    List<(String, String)> rows, {
+    required Duration maxAge,
+    DateTime? at,
+    int? since,
+  }) {
+    if (!available || (since != null && since != _epoch)) return Future.value();
+    final from = since ?? _epoch;
+    final future = () async {
+      for (final (key, payload) in rows) {
+        if (from != _epoch) return;
+        try {
+          await _qc.writeDiskRaw(
+            _key(key),
+            payload,
+            staleAfter: maxAge,
+            expireAfter: maxAge > keepOnDisk ? maxAge : keepOnDisk,
+            tags: const {tag},
+            tracker: AccountType.anilist,
+            fetchedAt: at ?? _clock(),
+          );
+        } catch (e) {
+          if (kDebugMode) debugPrint('AnilistDiskCache.writeTexts($key): ${e.runtimeType}');
+        }
+      }
+    }();
+    _pending.add(future);
+    future.whenComplete(() => _pending.remove(future)).ignore();
+    return future;
+  }
+
   /// Keeps [json] (AniList's answer as decoded) under [key], read at [at] (now by default).
   /// Dropped when [since] (an [epoch] taken before the read) is older than the last wipe.
   Future<void> write(
