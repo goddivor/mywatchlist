@@ -717,7 +717,10 @@ class SimklListService {
     String? stamp;
     if (who != null) {
       try {
-        stamp = _kindStamp(await _activities(who), 'playback');
+        // Simkl's activities carry no `playback` stamp per kind today: the kind's `all` stamp
+        // stands in (a scrobbler's pause comes with a watch activity that moves it).
+        final activities = await _activities(who);
+        stamp = _kindStamp(activities, 'playback') ?? _kindStamp(activities, 'all');
       } catch (_) {
         // the request below says what is wrong
       }
