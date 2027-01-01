@@ -13,6 +13,7 @@ import 'package:mywatchlist/screens/Kitsu/person/kitsu_character_screen.dart';
 import 'package:mywatchlist/screens/Kitsu/person/kitsu_company_screen.dart';
 import 'package:mywatchlist/screens/Kitsu/person/kitsu_person_screen.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cast_jsonapi.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_disk_cache.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
@@ -44,52 +45,83 @@ Map<String, dynamic> _media(String type, String id, String title, {String? start
       if (type == 'Anime') 'episodeCount': 12 else 'chapterCount': 100,
     };
 
-Map<String, dynamic> _voice(String locale, String id, String name) => {
-      'locale': locale,
-      'person': {'id': id, 'name': name, 'image': _img('https://media.kitsu.app/p$id')},
+Map<String, dynamic> _jsonApiImage(String url) => {'small': '$url/small.jpg', 'original': '$url/original.jpg'};
+
+Map<String, dynamic> _jsonApiMedia(String type, String id, String title, {String? start, double? rating, int? users}) => {
+      'id': id,
+      'type': type,
+      'attributes': {
+        'canonicalTitle': title,
+        'slug': 's$id',
+        'startDate': start,
+        'averageRating': rating?.toString(),
+        'userCount': users,
+        'posterImage': _jsonApiImage('https://media.kitsu.app/$id'),
+        'subtype': type == 'anime' ? 'TV' : 'manga',
+        if (type == 'anime') 'episodeCount': 12 else 'chapterCount': 100,
+      },
     };
 
+Map<String, dynamic> _ref(String type, String id) => {'type': type, 'id': id};
+
+/// `/characters/38507?include=mediaCharacters.media,mediaCharacters.voices.person` in Kitsu's
+/// JSON:API shape (the real answer for Spike Spiegel is in `test/units/kitsu-fix-voices`).
 Map<String, dynamic> get _character => {
-      'id': '38507',
-      'slug': 'eren-jager',
-      'names': {
-        'canonical': 'Eren Yeager',
-        'alternatives': ['Eren Jaeger'],
-        'original': 'エレン・イェーガー',
-        'romanized': null,
-        'localized': {'fr': 'Eren Jäger'},
+      'data': {
+        'id': '38507',
+        'type': 'characters',
+        'attributes': {
+          'canonicalName': 'Eren Yeager',
+          'slug': 'eren-jager',
+          'names': {'en': 'Eren Yeager', 'ja_jp': 'エレン・イェーガー', 'fr': 'Eren Jäger'},
+          'otherNames': ['Eren Jaeger'],
+          'description': 'The hero.\nHe fights <span class="spoiler">and dies</span>.',
+          'image': {'original': 'https://media.kitsu.app/characters/38507.jpg'},
+        },
+        'relationships': {
+          'mediaCharacters': {
+            'data': [_ref('mediaCharacters', '1'), _ref('mediaCharacters', '2'), _ref('mediaCharacters', '404'), _ref('mediaCharacters', '3')],
+          },
+        },
       },
-      'description': {'en': 'The hero.\nHe fights <span class="spoiler">and dies</span>.'},
-      'image': {'original': {'url': 'https://media.kitsu.app/characters/38507.jpg'}},
-      'media': {
-        'totalCount': 3,
-        'pageInfo': {'hasNextPage': false, 'endCursor': 'Mw'},
-        'nodes': [
+      'included': [
+        for (final (id, media, voices) in [
+          ('1', _ref('anime', '7442'), ['10', '11']),
+          ('2', _ref('anime', '8671'), ['12']),
+          ('3', _ref('manga', '20'), <String>[]),
+        ])
           {
-            'role': 'MAIN',
-            'media': _media('Anime', '7442', 'Attack on Titan', start: '2013-04-07', rating: 84, users: 500000),
-            'voices': {
-              'nodes': [
-                _voice('en', '164', 'Bryce Papenbrook'),
-                _voice('ja_jp', '6097', 'Yuki Kaji'),
-              ],
+            'id': id,
+            'type': 'mediaCharacters',
+            'attributes': {'role': 'main'},
+            'relationships': {
+              'media': {'data': media},
+              'voices': {'data': [for (final v in voices) _ref('characterVoices', v)]},
             },
           },
+        for (final (id, locale, person) in [('10', 'en', '164'), ('11', 'ja_jp', '6097'), ('12', 'ja_jp', '6097')])
           {
-            'role': 'MAIN',
-            'media': _media('Anime', '8671', 'Attack on Titan Season 2', start: '2017-04-01', rating: 83, users: 340000),
-            'voices': {
-              'nodes': [_voice('ja_jp', '6097', 'Yuki Kaji')],
+            'id': id,
+            'type': 'characterVoices',
+            'attributes': {'locale': locale},
+            'relationships': {
+              'person': {'data': _ref('people', person)},
             },
           },
-          null,
-          {
-            'role': 'MAIN',
-            'media': _media('Manga', '20', 'Shingeki no Kyojin', start: '2009-09-09', rating: 85, users: 90000),
-            'voices': {'nodes': []},
-          },
-        ],
-      },
+        {
+          'id': '164',
+          'type': 'people',
+          'attributes': {'name': 'Bryce Papenbrook', 'image': _jsonApiImage('https://media.kitsu.app/p164')},
+        },
+        {
+          'id': '6097',
+          'type': 'people',
+          'attributes': {'name': 'Yuki Kaji', 'image': _jsonApiImage('https://media.kitsu.app/p6097')},
+        },
+        _jsonApiMedia('anime', '7442', 'Attack on Titan', start: '2013-04-07', rating: 84, users: 500000),
+        _jsonApiMedia('anime', '8671', 'Attack on Titan Season 2', start: '2017-04-01', rating: 83, users: 340000),
+        _jsonApiMedia('manga', '20', 'Shingeki no Kyojin', start: '2009-09-09', rating: 85, users: 90000),
+      ],
     };
 
 Map<String, dynamic> get _person => {
@@ -205,6 +237,7 @@ class _FakeKitsu {
     requests.add(r);
     if (!r.url.path.endsWith('/graphql')) {
       if (r.url.path.endsWith('/producers/1')) return _json(_producer);
+      if (r.url.path.endsWith('/characters/38507')) return _json(_character);
       return http.Response('{"errors":[]}', 404);
     }
     final body = jsonDecode(r.body) as Map<String, dynamic>;
@@ -233,9 +266,6 @@ class _FakeKitsu {
           ],
         },
       };
-    }
-    if (query.contains('findCharacterById')) {
-      data['character'] = body['variables']['id'] == '38507' ? _character : null;
     }
     if (query.contains('findPersonById')) {
       data['person'] = query.contains(r'after: $after') ? {'voices': _moreVoices} : _person;
@@ -316,7 +346,8 @@ void main() {
       expect(person.favouriteId, 'fav1');
       final character = await service.characterPage('38507');
       expect(fake.requests, hasLength(2));
-      expect(fake.requests.last.body, isNot(contains('currentProfile')));
+      // The character is JSON:API (GraphQL has no voices for it); the favourites are kept.
+      expect(fake.requests.last.url.path, endsWith('/characters/38507'));
       expect(character.favouriteId, isNull);
       await service.characterPage('38507');
       await service.personPage('6097');
@@ -372,14 +403,15 @@ void main() {
       expect(removed, isNull);
       expect(jsonDecode(fake.requests.last.body)['variables'], {'id': 'fav1'});
       expect((await service.personPage('6097')).favouriteId, isNull);
-      // Page reads stayed cached: 2 pages + 2 writes.
-      expect(fake.requests, hasLength(4));
+      // Page reads stayed cached: the character (JSON:API) with the favourites beside it, the
+      // person, 2 writes.
+      expect(fake.requests, hasLength(5));
     });
   });
 
   group('parsing', () {
     test('appearances keep every voice, Japanese first; null nodes are skipped', () {
-      final page = KitsuCharacterPage.parse(_character)!;
+      final page = KitsuCharacterPage.parse(kitsuCharacterFromJsonApi(_character))!;
       expect(page.appearances.items, hasLength(3));
       expect(page.appearances.items.first.voices.map((v) => v.locale), ['ja_jp', 'en']);
       expect(page.detail.names.original, 'エレン・イェーガー');
@@ -494,7 +526,6 @@ void main() {
     final service = fake.service(cache: memory(), signedIn: true);
     await service.characterPage('38507');
     await service.personPage('6097');
-    await service.characterMedia('38507', 'MTAw');
     File(out).writeAsStringSync(jsonEncode([for (final r in fake.graphql) jsonDecode(r.body)]));
   });
 }

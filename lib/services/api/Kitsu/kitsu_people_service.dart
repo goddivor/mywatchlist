@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cast_jsonapi.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuDocument, kitsuAttrs;
@@ -621,9 +622,11 @@ class KitsuFavouriteError implements Exception {
 
 /// The reads of the Kitsu character, person and company pages, and the favourite toggle.
 ///
-/// - A page's first screen is ONE request: a GraphQL batch for a character (its appearances with
-///   every voice) or a person (voices with their characters and titles, staff credits), the
-///   user's favourite characters and people in the same request when they are not known yet;
+/// - A page's first screen is ONE request: JSON:API for a character (every appearance with every
+///   voice: Kitsu's GraphQL has no voices for a character; signed in, the favourites leave at
+///   the same time when they are not kept), a GraphQL batch for a person (voices with their
+///   characters and titles, staff credits; the user's favourite characters and people in the
+///   same request when they are not known yet);
 ///   the JSON:API producer with every production included for a company (GraphQL has no
 ///   company titles).
 /// - Every answer is kept in memory and on the device for [ttl] (`kitsuCached`), so reopening a
@@ -660,15 +663,8 @@ class KitsuPeopleService {
   bool get signedIn => _signedIn?.call() ?? UserManager.instance.isAuthenticated(AccountType.kitsu);
   String? get _user => signedIn ? (_owner?.call() ?? UserKitsuV2.instance.username) : null;
 
-  /// Titles of a first screen, and of each next page.
-  static const int appearancesPage = 100;
+  /// Voices and staff credits of a person's first screen, and of each next page.
   static const int rolesPage = 200;
-
-  /// The dub languages asked for (Kitsu answers voices only for the locales named).
-  static const List<String> voiceLocales = [
-    'ja_jp', 'en', 'ko', 'fr', 'de', 'it', 'es', 'es_mx', 'pt_br', 'pt', 'he', 'hu', //
-    'zh_cn', 'zh_tw', 'ru', 'pl', 'tl', 'th', 'id', 'ar', 'tr', 'vi',
-  ];
 
   static const String _image = 'views(names: ["small"]) { url } original { url }';
   static const String _pageInfo = 'totalCount pageInfo { hasNextPage endCursor }';
@@ -677,20 +673,11 @@ class KitsuPeopleService {
   static const String mediaFields = '__typename id slug titles { canonical } startDate averageRating userCount '
       'posterImage { $_image } ... on Anime { subtype episodeCount } ... on Manga { subtype chapterCount }';
 
-  static String _locales() => voiceLocales.map((l) => '"$l"').join(', ');
-
-  static String _appearances(String after) => 'media(first: $appearancesPage$after) { $_pageInfo nodes { role '
-      'media { $mediaFields } voices(first: 30, locale: [${_locales()}]) { nodes { locale person { id name image { $_image } } } } } }';
-
   static String _voices(String after) => 'voices(first: $rolesPage$after) { $_pageInfo nodes { locale mediaCharacter { role '
       'character { id names { canonical } image { $_image } } media { $mediaFields } } } }';
 
   static String _staff(String after) =>
       'mediaStaff(first: $rolesPage$after) { $_pageInfo nodes { role media { $mediaFields } } }';
-
-  @visibleForTesting
-  static final String characterFields = 'id slug names { canonical alternatives original romanized localized } '
-      'description(locales: ["en"]) image { original { url } } ${_appearances('')}';
 
   @visibleForTesting
   static final String personFields = 'id slug name names { alternatives original romanized localized } birthday '
@@ -699,7 +686,8 @@ class KitsuPeopleService {
   static const String _favouritesField = 'currentProfile { favorites(first: 2000) { nodes { id item { __typename '
       '... on Character { id } ... on Person { id } } } } }';
 
-  static String characterKey(String id) => 'people:character:$id';
+  /// `jsonapi`: the character pages kept before were GraphQL's, with no voices.
+  static String characterKey(String id) => 'people:character:jsonapi:$id';
   static String personKey(String id) => 'people:person:$id';
   static String companyKey(String id) => 'people:company:$id';
   static String favouritesKey(String user) => 'people:favs:$user';
@@ -760,47 +748,61 @@ class KitsuPeopleService {
     return batch[alias] ?? (throw batch.errors[alias] ?? const KitsuHttpError(404));
   }
 
-  Future<String?> _favouriteOf(String? favKey, KitsuFavouriteKind kind, String id) async {
+  Future<String?> _favouriteOf(String? favKey, KitsuFavouriteKind kind, String id, {bool force = false}) async {
     if (favKey == null) return null;
-    final favs = await _keptFavourites(favKey) ?? await favourites();
+    final KitsuPeopleFavourites favs;
+    try {
+      favs = (force ? null : await _keptFavourites(favKey)) ?? await favourites(force: force);
+    } catch (_) {
+      // A character's favourites are read apart from its page: a session that expired only
+      // loses the heart.
+      if (kind != KitsuFavouriteKind.character) rethrow;
+      return null;
+    }
     return (kind == KitsuFavouriteKind.character ? favs.characters : favs.people)[id];
   }
 
   // -- pages ------------------------------------------------------------------
 
-  /// The character [id] with its first appearances (each with every voice). Throws
-  /// [KitsuHttpError] 404 when Kitsu has no such character.
+  /// The character [id] with every appearance, each with every voice: ONE JSON:API request
+  /// (`/characters/{id}?include=mediaCharacters.media,mediaCharacters.voices.person`; Kitsu's
+  /// GraphQL has no voices for a character). Signed in, the user's favourites are read at the
+  /// same time when they are not kept. Throws [KitsuHttpError] 404 when Kitsu has no such
+  /// character.
   Future<KitsuCharacterPage> characterPage(String id, {bool force = false}) async {
     final user = _user;
     final favKey = user == null ? null : favouritesKey(user);
-    final favsKept = favKey == null || force ? null : await _keptFavourites(favKey);
+    // Started with the page, not after it: both requests leave together.
+    final favourite = _favouriteOf(favKey, KitsuFavouriteKind.character, id, force: force);
     final page = await kitsuCached<KitsuCharacterPage?>(
       characterKey(id),
       maxAge: ttl,
       force: force,
       cache: cache,
       large: true,
-      load: () => _pageRead('character', 'findCharacterById(id: \$id) { $characterFields }', id,
-          favKey: favKey, withFavourites: favsKept == null),
+      load: () async => kitsuCharacterFromJsonApi(await _rest.getJson('/characters/$id', query: kitsuCharacterQuery)),
       parse: KitsuCharacterPage.parse,
     );
     if (page == null) throw const KitsuHttpError(404);
-    return page.withFavourite(await _favouriteOf(favKey, KitsuFavouriteKind.character, id));
+    return page.withFavourite(await favourite);
   }
 
-  /// The next appearances of the character [id] after [cursor].
-  Future<KitsuPeopleChunk<KitsuAppearance>> characterMedia(String id, String cursor) => kitsuCached(
-        '${characterKey(id)}:media:$cursor',
-        maxAge: ttl,
-        cache: cache,
-        large: true,
-        load: () async => (await _gql.batch(
-          {'character': 'findCharacterById(id: \$id) { ${_appearances(', after: \$after')} }'},
-          variables: {'id': KitsuGqlVar('ID!', id), 'after': KitsuGqlVar('String', cursor)},
-        ))
-            .require('character')['media'],
-        parse: (json) => KitsuPeopleChunk.parse(json, KitsuAppearance.parse),
-      );
+  /// The appearances of the character [id] after [cursor] (an offset, see [kitsuOffsetOf]), each
+  /// with every voice (JSON:API). [characterPage] already holds every appearance: this is only
+  /// asked when an answer says there are more.
+  Future<KitsuPeopleChunk<KitsuAppearance>> characterMedia(String id, String cursor) {
+    final offset = kitsuOffsetOf(cursor);
+    return kitsuCached(
+      '${characterKey(id)}:media:$offset',
+      maxAge: ttl,
+      cache: cache,
+      large: true,
+      load: () async => kitsuAppearancesFromJsonApi(
+          await _rest.getJson('/media-characters', query: kitsuAppearancesQuery(id, offset: offset)),
+          offset: offset),
+      parse: (json) => KitsuPeopleChunk.parse(json, KitsuAppearance.parse),
+    );
+  }
 
   /// The person [id] with their first voices and staff credits.
   Future<KitsuPersonPage> personPage(String id, {bool force = false}) async {

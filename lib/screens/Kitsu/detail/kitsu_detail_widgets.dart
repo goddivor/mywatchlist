@@ -354,24 +354,27 @@ class _KitsuRowPagesState extends State<KitsuRowPages> {
 }
 
 /// Loads [load] once built (when the section comes near the screen); [builder] gets null while
-/// it runs and on a failure. Give it a new key to load again.
+/// it runs and on a failure. Give it a new key to load again. With [initial] (an answer already
+/// kept) it shows that at once and loads nothing.
 class KitsuLazyLoad<T> extends StatefulWidget {
   final Future<T?> Function() load;
   final Widget Function(BuildContext context, T? value, bool done) builder;
+  final T? initial;
 
-  const KitsuLazyLoad({super.key, required this.load, required this.builder});
+  const KitsuLazyLoad({super.key, required this.load, required this.builder, this.initial});
 
   @override
   State<KitsuLazyLoad<T>> createState() => _KitsuLazyLoadState<T>();
 }
 
 class _KitsuLazyLoadState<T> extends State<KitsuLazyLoad<T>> {
-  T? _value;
-  bool _done = false;
+  late T? _value = widget.initial;
+  late bool _done = widget.initial != null;
 
   @override
   void initState() {
     super.initState();
+    if (_done) return;
     unawaited(widget.load().then((v) {
       if (mounted) {
         setState(() {

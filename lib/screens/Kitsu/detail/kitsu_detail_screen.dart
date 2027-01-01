@@ -497,7 +497,8 @@ class KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProvide
       initialTab: characters ? tab : 0,
       hasCharacters: characters,
       hasStaff: d.staff.nodes.isNotEmpty,
-      // The rows carry only the Japanese voice actor: the full cast reads every language.
+      // The rows show only the Japanese voice actor: the full cast shows every language. Its
+      // first page is the one the section read.
       characters: (page) => _service.characters(d.kind, d.id, page),
       staff: (page) => _service.staff(d.kind, d.id, page),
       firstStaff: d.staff,
@@ -552,6 +553,24 @@ class KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProvide
           sort: ranking == KitsuRanking.rated ? 'ratingRank' : 'popularityRank',
         ),
       )));
+
+  /// The generation the characters were last read for: a pull to refresh reads them again.
+  int _castGeneration = 0;
+
+  @override
+  Future<KitsuConnection<KitsuCharacterRole>?> cast() async {
+    final d = _data.detail;
+    if (d == null) return null;
+    final force = _castGeneration != _generation;
+    _castGeneration = _generation;
+    return _service.characters(d.kind, d.id, const KitsuPageArgs(), force: force);
+  }
+
+  @override
+  KitsuConnection<KitsuCharacterRole>? get keptCast {
+    final d = _data.detail;
+    return d == null || _castGeneration != _generation ? null : _service.peekCast(d.kind, d.id);
+  }
 
   @override
   Future<KitsuRatingFrequencies?> ratings() async {

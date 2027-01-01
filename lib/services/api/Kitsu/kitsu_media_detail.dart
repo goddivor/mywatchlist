@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cast_jsonapi.dart' show kitsuOffsetOf;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart' show KitsuSessionExpired;
 
@@ -36,7 +37,9 @@ class KitsuFavouriteMark {
 ///   request carries the user's library entry (kept apart, under the user's key: the title
 ///   itself is the same for everyone).
 /// - [ratings]: the rating histogram, JSON:API (GraphQL has none), read when its section nears.
-/// - [units], [characters], [staff], [reactions]: the pages after the first, when asked.
+/// - [characters]: JSON:API (GraphQL's voices of a character are empty), pages of 20, the first
+///   one read when the Characters section nears and shared with the full cast.
+/// - [units], [staff], [reactions]: the pages after the first, when asked.
 ///
 /// Every answer goes through [kitsuCached]: memory, then the device (`query_cache`), then one
 /// request, each kept [ttl] (30 minutes). Reopening a title, or starting the app again within
@@ -245,15 +248,38 @@ class KitsuMediaDetailService {
       () async => (await _gql.mediaRootJson(KitsuGraphql.mediaReactionsDocument, kind, id, page))?['reactions'],
       KitsuReaction.parse);
 
-  /// Characters with every voice actor and their language (the full cast).
-  Future<KitsuConnection<KitsuCharacterRole>> characters(KitsuMediaKind kind, String id, KitsuPageArgs page) =>
-      _page(
-          'cast',
-          kind,
-          id,
-          page,
-          () async => (await _gql.mediaRootJson(KitsuGraphql.mediaCharactersDocument, kind, id, page))?['characters'],
-          KitsuCharacterRole.parse);
+  /// The characters of a JSON:API page (20): the title page's section and the full cast share
+  /// the first one.
+  static const int castPage = 20;
+
+  /// The key of the page of characters starting at [offset] (JSON:API's page: its size is fixed,
+  /// so the key is the offset alone).
+  static String castKey(KitsuMediaKind kind, String id, int offset) => 'title-cast:jsonapi:${kind.path}:$id:$offset';
+
+  static KitsuPageArgs _castArgs(KitsuPageArgs page) =>
+      KitsuPageArgs.afterOffset(kitsuOffsetOf(page.after), first: castPage);
+
+  /// The kept first page of characters while it is fresh (the section opens filled).
+  KitsuConnection<KitsuCharacterRole>? peekCast(KitsuMediaKind kind, String id) =>
+      cache.peek<KitsuConnection<KitsuCharacterRole>>(castKey(kind, id, 0), maxAge: ttl);
+
+  /// Characters, main ones first, with every voice actor and their language, Japanese first:
+  /// ONE JSON:API request per page of 20 (Kitsu's GraphQL has no voices for characters). The
+  /// title page's section reads the first page when it comes near; the full cast goes on from
+  /// there. [page]'s cursor is the offset; its size is always [castPage].
+  Future<KitsuConnection<KitsuCharacterRole>> characters(KitsuMediaKind kind, String id, KitsuPageArgs page,
+      {bool force = false}) {
+    final args = _castArgs(page);
+    return kitsuCached<KitsuConnection<KitsuCharacterRole>>(
+      castKey(kind, id, kitsuOffsetOf(args.after)),
+      maxAge: ttl,
+      force: force,
+      cache: cache,
+      keep: (json) => json is Map,
+      load: () => _gql.mediaCastJson(kind, id, args),
+      parse: (json) => KitsuConnection.parse(json, KitsuCharacterRole.parse),
+    );
+  }
 
   Future<KitsuConnection<KitsuStaffMember>> staff(KitsuMediaKind kind, String id, KitsuPageArgs page) => _page(
       'staff',

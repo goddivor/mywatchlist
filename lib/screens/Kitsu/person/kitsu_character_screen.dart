@@ -17,8 +17,8 @@ import 'package:mywatchlist/widgets/common/share_builder.dart';
 /// description with its spoilers behind a tap) and Details (every voice actor with the
 /// language, Japanese first; the anime and manga appearances with the role and the user's list
 /// corner, sortable, as a grid or a list). The heart adds the character to the user's Kitsu
-/// favourites. The first screen is one request (kept 30 min in memory and on the device); the
-/// next appearances load near the end.
+/// favourites. The first screen is one JSON:API request with every appearance and every voice
+/// (Kitsu's GraphQL has none for a character), kept 30 min in memory and on the device.
 class KitsuCharacterScreen extends StatefulWidget {
   const KitsuCharacterScreen({super.key, required this.characterId, this.service});
 

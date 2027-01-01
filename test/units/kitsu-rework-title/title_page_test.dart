@@ -24,7 +24,7 @@ void main() {
 
   FakeKitsu site({Map<String, dynamic>? anime}) => FakeKitsu(
         graphql: {'findAnimeBySlug': (_) => anime ?? animeAnswer(), 'findMangaBySlug': (_) => mangaAnswer()},
-        rest: {'/anime/46474': (_) => ratingsDocument()},
+        rest: {'/anime/46474/characters': (_) => castDocument(), '/anime/46474': (_) => ratingsDocument()},
       );
 
   KitsuMediaPage anime(KitsuMediaDetailService service, {bool signedIn = false, FakeKitsu? fake}) => KitsuMediaPage(
@@ -51,12 +51,14 @@ void main() {
     expect(find.textContaining('MyAnimeList'), findsNothing);
     expect(find.textContaining('AniList'), findsNothing);
 
-    // Scrolling down to Score stats reads the histogram, once.
+    // Scrolling down reads the characters with their voices (JSON:API: GraphQL's are empty)
+    // when their section nears, then the histogram: once each.
     await tester.scrollUntilVisible(find.text('Community approval'), 400,
         scrollable: find.byType(Scrollable).first, maxScrolls: 60);
     await tester.pumpAndSettle();
-    expect(fake.restCount, 1);
+    expect(fake.restCount, 2);
     expect(fake.graphqlCount, 1);
+    expect(fake.requests.where((r) => r.url.path.endsWith('/anime/46474/characters')), hasLength(1));
   });
 
   testWidgets('reopening a title sends nothing', (tester) async {

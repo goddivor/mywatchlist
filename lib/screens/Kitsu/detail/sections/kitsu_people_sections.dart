@@ -13,22 +13,42 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 /// MAL page's paged rows; the full cast behind the arrow has every voice actor with their
 /// language. A tap on either side opens the character or the actor. Hidden when Kitsu has no
 /// character for the title (recent titles often have none yet).
+///
+/// The title's first read only says whether there are characters and how many; the rows with
+/// their voices are ONE JSON:API request when the section comes near (GraphQL's voices of a
+/// character are empty), kept like every answer, shared with the full cast.
 KitsuDetailSection? kitsuCharactersSection(KitsuDetailData data, KitsuDetailHost host) {
   final d = data.detail;
   if (d == null || d.characters.nodes.isEmpty) return null;
-  final cast = d.characters.nodes;
+  // MAL's: a slice of the next page shows; manga rows (no voice actor) are narrower.
+  final fraction = d.isAnime ? .89 : .79;
+  final expected = (d.characters.totalCount ?? d.characters.nodes.length).clamp(1, kitsuCharacterRows);
+  Widget rows(List<KitsuCharacterRole> cast) => KitsuRowPages(
+        length: cast.length,
+        itemHeight: KitsuCharacterRow.height,
+        viewportFraction: fraction,
+        itemBuilder: (i) => KitsuCharacterRow(role: cast[i]),
+      );
   return KitsuDetailSection(
     KitsuSectionType.characters,
-    KitsuRowPages(
-      length: cast.length,
-      itemHeight: KitsuCharacterRow.height,
-      // MAL's: a slice of the next page shows; manga rows (no voice actor) are narrower.
-      viewportFraction: d.isAnime ? .89 : .79,
-      itemBuilder: (i) => KitsuCharacterRow(role: cast[i]),
+    KitsuLazyLoad<KitsuConnection<KitsuCharacterRole>>(
+      key: ValueKey(('kitsu-cast', d.id, host.generation)),
+      initial: host.keptCast,
+      load: host.cast,
+      builder: (context, cast, done) {
+        final nodes = cast?.nodes ?? const <KitsuCharacterRole>[];
+        if (nodes.isNotEmpty) return rows(nodes.take(kitsuCharacterRows).toList());
+        // A failure keeps the characters of the first read (without their voices).
+        if (done) return rows(d.characters.nodes);
+        return KitsuBlockSkeletonBox(height: expected.clamp(1, 3) * KitsuCharacterRow.height - 16);
+      },
     ),
     onViewAll: (_) => host.openAllCharacters(),
   );
 }
+
+/// The characters the title page shows (the full cast has them all).
+const int kitsuCharacterRows = 12;
 
 /// One character row, MyAnimeList's (DailyAL's) cast row copied: the character's portrait
 /// (100×120, rounded on the outer side), then the whole middle for the names (the character and
