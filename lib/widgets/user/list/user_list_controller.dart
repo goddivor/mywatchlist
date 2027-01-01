@@ -368,12 +368,13 @@ class UserListTabController extends ChangeNotifier {
   }
 
   void _recompute() {
-    final filtered = filterEntries(_raw, _settings.filter, query: _query, now: _clock());
+    final filtered = filterEntries(_raw, _settings.filter,
+        query: _query, now: _clock(), extraValues: adapter.facetValues);
     // A paged list keeps the tracker's order; a whole list is sorted here.
     _visible = isPaged && _hasMore
         ? List.unmodifiable(filtered)
-        : List.unmodifiable(
-            sortEntries(filtered, _settings.sortKey, _settings.direction, now: _clock()));
+        : List.unmodifiable(adapter.sortList(
+            filtered, category, _settings.sortKey, _settings.direction, now: _clock()));
     if (!_loading) _keep();
   }
 

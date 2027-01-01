@@ -3,6 +3,7 @@ import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_look.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/widgets/user/list/list_query.dart' show sortEntries;
 
 export 'package:mywatchlist/widgets/user/list/list_entry_look.dart';
 
@@ -137,6 +138,42 @@ abstract class UserListAdapter extends ListEntryLook {
 
   /// Opens the edit sheet of [entry] and reports what was saved.
   Future<ListEditResult> edit(BuildContext context, ListEntryView entry);
+
+  /// [entries] sorted by [key] in [direction]: the shared sort by default; a tracker with sort
+  /// keys of its own (from fields the shared row does not carry) sorts those itself.
+  List<ListEntryView> sortList(
+    List<ListEntryView> entries,
+    String category,
+    String key,
+    SortDirection direction, {
+    DateTime? now,
+  }) =>
+      sortEntries(entries, key, direction, now: now);
+
+  /// Filter facets of the tracker's own, shown before the shared ones ([facetsFor]); their
+  /// values come from [facetValues]. None by default.
+  List<ListFilterFacet> extraFacets(String category, List<ListEntryView> loaded) => const [];
+
+  /// The values [entry] has for the tracker facet [key] of [extraFacets], null for any other key.
+  Set<String>? facetValues(ListEntryView entry, String key) => null;
+
+  /// Whether titles can be picked and changed or removed at once through [bulkEdit] and
+  /// [bulkRemove] (MyAnimeList's own list has its own writer in the list view).
+  bool get selectable => false;
+
+  /// Edits [picked] at once; [onSaved] gets each entry as the tracker saved it.
+  Future<void> bulkEdit(
+    BuildContext context,
+    List<ListEntryView> picked, {
+    required void Function(ListEntryView old, ListEntryView saved) onSaved,
+  }) async {}
+
+  /// Removes [picked] from the list; [onRemoved] gets each removed entry.
+  Future<void> bulkRemove(
+    BuildContext context,
+    List<ListEntryView> picked, {
+    required void Function(ListEntryView removed) onRemoved,
+  }) async {}
 
   /// Whether this tracker's entries carry the episode length
   /// ([ListEntryView.episodeSeconds]), so the anime list shows its "time left / watched" line.
