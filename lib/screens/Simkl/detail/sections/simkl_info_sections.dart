@@ -22,7 +22,7 @@ List<String> simklGenres(SimklDetailData data) {
 }
 
 /// Synopsis: the next-episode card (or "Mark as watched" for a movie), the tagline, genres,
-/// the overview in the reader's language and TMDB's keywords.
+/// the overview in the reader's language (TMDB's keywords are in More info).
 SimklDetailSection? simklSynopsisSection(SimklDetailData data, SimklDetailHost host) {
   final t = data.title;
   if (t == null) return null;
@@ -31,8 +31,7 @@ SimklDetailSection? simklSynopsisSection(SimklDetailData data, SimklDetailHost h
   final movieButton = data.isMovie && data.signedIn && data.listKnown && data.entry?.status != ListEntryStatus.completed;
   final synopsis = data.synopsis;
   final genres = simklGenres(data);
-  final keywords = data.tmdb?.keywords ?? const <String>[];
-  if (next == null && !movieButton && synopsis == null && genres.isEmpty && data.tagline == null && keywords.isEmpty) {
+  if (next == null && !movieButton && synopsis == null && genres.isEmpty && data.tagline == null) {
     return null;
   }
   return SimklDetailSection(
@@ -70,7 +69,6 @@ SimklDetailSection? simklSynopsisSection(SimklDetailData data, SimklDetailHost h
           synopsis: synopsis,
           tagline: data.tagline,
           genres: genres,
-          keywords: keywords,
         ),
       ],
     ),
@@ -89,9 +87,8 @@ class _SynopsisBody extends StatelessWidget {
   final String? synopsis;
   final String? tagline;
   final List<String> genres;
-  final List<String> keywords;
 
-  const _SynopsisBody({this.synopsis, this.tagline, this.genres = const [], this.keywords = const []});
+  const _SynopsisBody({this.synopsis, this.tagline, this.genres = const []});
 
   static bool _autoTranslate(BuildContext context) {
     try {
@@ -144,17 +141,10 @@ class _SynopsisBody extends StatelessWidget {
                 child: Text(value, textAlign: TextAlign.justify, style: textStyle),
               ),
             ),
-          if (keywords.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(S.current.Skd_Keywords,
-                style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 6),
-            SimklChips(keywords),
-          ],
         ],
       ),
     );
-    return SimklFoldedBody(foldable: text.length > 300 || keywords.length > 8, child: body);
+    return SimklFoldedBody(foldable: text.length > 300, child: body);
   }
 }
 
@@ -171,7 +161,8 @@ String simklTypeLabel(SimklDetailData data) {
 }
 
 /// Every other field: Simkl's information table, then TMDB's companies, languages, countries,
-/// release dates and age ratings by country, alternative titles, money, and the other sites.
+/// release dates and age ratings by country, alternative titles, money, the other sites, then
+/// simkl.com's tags and TMDB's keywords.
 SimklDetailSection? simklMoreInfoSection(SimklDetailData data, SimklDetailHost host) {
   final t = data.title;
   if (t == null) return null;
@@ -243,6 +234,7 @@ class SimklMoreInfo extends StatelessWidget {
     ];
     final allIds = [...ids, ...tmdbExtra];
     final tags = page?.tags ?? const <String>[];
+    final keywords = simklKeywordsBesideTags(tm?.keywords ?? const <String>[], tags);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -263,7 +255,8 @@ class SimklMoreInfo extends StatelessWidget {
             s.Sdp_Other_Sites,
             SimklChips([for (final l in allIds) l.name], onTap: (i) => host.openUrl(allIds[i].url)),
           ),
-        if (tags.isNotEmpty) SimklTagsBlock(tags),
+        if (tags.isNotEmpty) SimklChipsBlock(s.Smp_Tags, tags, key: const ValueKey('simkl-tags')),
+        if (keywords.isNotEmpty) SimklChipsBlock(s.Skd_Keywords, keywords, key: const ValueKey('simkl-keywords')),
       ],
     );
   }
@@ -293,29 +286,42 @@ class SimklLabelled extends StatelessWidget {
   }
 }
 
-/// simkl.com's tags: the first 20, then all of them on Show more.
-class SimklTagsBlock extends StatefulWidget {
-  final List<String> tags;
-
-  const SimklTagsBlock(this.tags, {super.key});
-
-  @override
-  State<SimklTagsBlock> createState() => _SimklTagsBlockState();
+/// TMDB's keywords without the ones simkl.com's tags already show (case-insensitive) or twice.
+List<String> simklKeywordsBesideTags(List<String> keywords, List<String> tags) {
+  final seen = {for (final t in tags) t.trim().toLowerCase()};
+  return [
+    for (final k in keywords)
+      if (k.trim().isNotEmpty && seen.add(k.trim().toLowerCase())) k.trim(),
+  ];
 }
 
-class _SimklTagsBlockState extends State<SimklTagsBlock> {
-  static const _limit = 20;
+/// A labelled block of chips (simkl.com's tags, TMDB's keywords): the first [limit], then all
+/// of them on Show more.
+class SimklChipsBlock extends StatefulWidget {
+  static const int defaultLimit = 12;
+
+  final String label;
+  final List<String> items;
+  final int limit;
+
+  const SimklChipsBlock(this.label, this.items, {super.key, this.limit = defaultLimit});
+
+  @override
+  State<SimklChipsBlock> createState() => _SimklChipsBlockState();
+}
+
+class _SimklChipsBlockState extends State<SimklChipsBlock> {
   bool _all = false;
 
   @override
   Widget build(BuildContext context) {
-    final more = widget.tags.length > _limit;
+    final more = widget.items.length > widget.limit;
     return SimklLabelled(
-      S.current.Smp_Tags,
+      widget.label,
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SimklChips(widget.tags, limit: _all ? null : _limit),
+          SimklChips(widget.items, limit: _all ? null : widget.limit),
           if (more)
             TextButton(
               style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
