@@ -133,7 +133,7 @@ class _SimklHomePageState extends State<SimklHomePage> {
         itemBuilder: (context, i) {
           final section = sections[i];
           return RepaintBoundary(
-            key: ValueKey('$i:${section.type.name}:${section.kind.name}'),
+            key: ValueKey('$i:${section.type.name}:${section.tmdbFeed?.api ?? section.kind.name}'),
             child: SimklHomeSectionView(
               section: section,
               cardWidth: cardWidth,

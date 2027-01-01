@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show HomePageTileSize;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart' show SimklDiscoverService;
+import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_feeds.dart';
 import 'package:mywatchlist/user/Simkl/simkl_home_preferences.dart';
 import 'package:mywatchlist/user/Simkl/simkl_home_preferences_cubit.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
@@ -13,8 +14,8 @@ import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCac
 
 /// The Simkl home settings, built like MyAnimeList's home settings: the size of the cards, then
 /// the sections (add, edit, switch on or off, drag to reorder). Each section has a kind, a
-/// catalogue (TV shows, anime, movies or all, where Simkl has it), a custom title and a number
-/// of titles. Every change is saved at once.
+/// catalogue (TV shows, anime, movies or all, where Simkl has it) or, for a TMDB section, its
+/// TMDB list, a custom title and a number of titles. Every change is saved at once.
 class SimklHomeSettingsPage extends StatefulWidget {
   const SimklHomeSettingsPage({super.key, this.preferences});
 
@@ -213,13 +214,16 @@ class _SimklHomeSettingsPageState extends State<SimklHomeSettingsPage> {
 
   Widget _tile(ThemeData theme, SimklHomeSection section, int index) {
     return Card(
-      key: ValueKey('simkl-home-section-$index-${section.type.name}-${section.kind.name}'),
+      key: ValueKey('simkl-home-section-$index-${section.type.name}-${section.tmdbFeed?.api ?? section.kind.name}'),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            Icon(section.type.icon, color: theme.colorScheme.primary),
+            Icon(
+              section.type == SimklHomeSectionType.tmdb ? section.feed.icon : section.type.icon,
+              color: theme.colorScheme.primary,
+            ),
             const SizedBox(width: 12),
             Expanded(child: Text(section.displayTitle, style: theme.textTheme.titleMedium)),
             IconButton(
@@ -243,8 +247,8 @@ class _SimklHomeSettingsPageState extends State<SimklHomeSettingsPage> {
   }
 }
 
-/// Adds or edits one Simkl home section: its kind, its catalogue, a custom title and the
-/// number of titles.
+/// Adds or edits one Simkl home section: its kind, its catalogue (or its TMDB list, which
+/// decides what the section holds), a custom title and the number of titles.
 class SimklSectionEditDialog extends StatefulWidget {
   final SimklHomeSection? section;
   final bool canDelete;
@@ -266,6 +270,7 @@ class SimklSectionEditDialog extends StatefulWidget {
 class _SimklSectionEditDialogState extends State<SimklSectionEditDialog> {
   late SimklHomeSectionType _type;
   late SimklHomeKind _kind;
+  late SimklTmdbFeed _feed;
   late int _itemCount;
   late final TextEditingController _title;
 
@@ -281,6 +286,7 @@ class _SimklSectionEditDialogState extends State<SimklSectionEditDialog> {
   void _load(SimklHomeSection? section) {
     _type = section?.type ?? SimklHomeSectionType.trending;
     _kind = section?.kind ?? _type.kinds.first;
+    _feed = section?.tmdbFeed ?? SimklTmdbFeed.popularMovie;
     _itemCount = (section?.itemCount ?? 15).clamp(kSimklHomeMinItems, kSimklHomeMaxItems);
   }
 
@@ -296,6 +302,7 @@ class _SimklSectionEditDialogState extends State<SimklSectionEditDialog> {
         enabled: widget.section?.enabled ?? true,
         itemCount: _itemCount,
         customTitle: customTitle,
+        tmdbFeed: _type == SimklHomeSectionType.tmdb ? _feed : null,
       );
 
   void _save() {
@@ -321,35 +328,37 @@ class _SimklSectionEditDialogState extends State<SimklSectionEditDialog> {
         ),
       );
 
-  Widget _typePicker(ThemeData theme) {
+  /// A field that opens a menu, drawn like a dropdown.
+  Widget _menuField<T>(
+    ThemeData theme, {
+    required Key key,
+    required IconData icon,
+    required String label,
+    required List<AppMenuEntry<T>> Function(BuildContext) itemBuilder,
+    required ValueChanged<T> onSelected,
+  }) {
     final scheme = theme.colorScheme;
-    const types = SimklHomeSectionType.values;
     return Material(
+      key: key,
       color: scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: AppPopupMenu<int>(
+      child: AppPopupMenu<T>(
         matchAnchorWidth: true,
-        onSelected: (i) => setState(() {
-          _type = types[i];
-          if (!_type.kinds.contains(_kind)) _kind = _type.kinds.first;
-        }),
-        itemBuilder: (_) => [
-          for (var i = 0; i < types.length; i++)
-            AppMenuItem<int>(value: i, icon: types[i].icon, label: types[i].label, selected: types[i] == _type),
-        ],
+        onSelected: onSelected,
+        itemBuilder: itemBuilder,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Icon(_type.icon, size: 20, color: scheme.primary),
+              Icon(icon, size: 20, color: scheme.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  _type.label,
+                  label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
@@ -361,6 +370,41 @@ class _SimklSectionEditDialogState extends State<SimklSectionEditDialog> {
           ),
         ),
       ),
+    );
+  }
+
+  /// The TMDB list of the section, grouped: movies, shows, people, trending.
+  Widget _feedPicker(ThemeData theme) => _menuField<SimklTmdbFeed>(
+        theme,
+        key: const ValueKey('simkl-home-tmdb-feed'),
+        icon: _feed.icon,
+        label: _feed.label,
+        onSelected: (feed) => setState(() => _feed = feed),
+        itemBuilder: (_) => [
+          for (final group in SimklTmdbFeedGroup.values) ...[
+            if (group != SimklTmdbFeedGroup.values.first) const AppMenuDivider<SimklTmdbFeed>(),
+            AppMenuHeader<SimklTmdbFeed>(group.label),
+            for (final feed in group.feeds)
+              AppMenuItem<SimklTmdbFeed>(value: feed, icon: feed.icon, label: feed.label, selected: feed == _feed),
+          ],
+        ],
+      );
+
+  Widget _typePicker(ThemeData theme) {
+    const types = SimklHomeSectionType.values;
+    return _menuField<int>(
+      theme,
+      key: const ValueKey('simkl-home-type'),
+      icon: _type.icon,
+      label: _type.label,
+      onSelected: (i) => setState(() {
+        _type = types[i];
+        if (!_type.kinds.contains(_kind)) _kind = _type.kinds.first;
+      }),
+      itemBuilder: (_) => [
+        for (var i = 0; i < types.length; i++)
+          AppMenuItem<int>(value: i, icon: types[i].icon, label: types[i].label, selected: types[i] == _type),
+      ],
     );
   }
 
@@ -387,6 +431,7 @@ class _SimklSectionEditDialogState extends State<SimklSectionEditDialog> {
                 Text(_isEditing ? s.Hw_Set_Edit_Section : s.Hw_Set_Add_Section, style: theme.textTheme.titleLarge),
                 const SizedBox(height: 20),
                 _field(theme, s.Hw_Set_Section_Type, _typePicker(theme)),
+                if (_type == SimklHomeSectionType.tmdb) _field(theme, s.Sht_List, _feedPicker(theme)),
                 if (_type.kinds.length > 1)
                   _field(
                     theme,

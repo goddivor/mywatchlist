@@ -12,6 +12,7 @@ import 'package:mywatchlist/user/Simkl/simkl_home_preferences.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
 import 'package:mywatchlist/widgets/Simkl/home/simkl_home_card.dart';
+import 'package:mywatchlist/widgets/Simkl/home/simkl_home_tmdb.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_format.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_feeds.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart' show openSimklMedia;
@@ -42,7 +43,8 @@ List<SimklKind> simklHomeCataloguesOf(SimklHomeSection section) => switch ((sect
     };
 
 /// One section of the Simkl home, MyAnimeList's layout: the header (opening the whole list when
-/// there is one) over a row of compact cards. The user's sections show only when signed in.
+/// there is one) over a row of compact cards. The user's sections show only when signed in; the
+/// TMDB lists are drawn by [SimklHomeTmdbSection].
 class SimklHomeSectionView extends StatelessWidget {
   final SimklHomeSection section;
   final double cardWidth;
@@ -64,6 +66,9 @@ class SimklHomeSectionView extends StatelessWidget {
         listenable: UserSimklV2.instance,
         builder: (context, _) => simklSignedIn ? _personal() : const SizedBox.shrink(),
       );
+    }
+    if (section.type == SimklHomeSectionType.tmdb) {
+      return SimklHomeTmdbSection(section: section, cardWidth: cardWidth, cardHeight: cardHeight, refresh: refresh);
     }
     if (section.type == SimklHomeSectionType.airing) {
       return _AiringSection(section: section, cardWidth: cardWidth, cardHeight: cardHeight, refresh: refresh);
