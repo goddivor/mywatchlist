@@ -12,24 +12,26 @@ import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart' as
 import 'package:mywatchlist/widgets/Anilist/people/anilist_people_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/people/anilist_person_widgets.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 
 /// The full cast and staff of an AniList title, laid out like MAL's "Characters & staff"
 /// page: Characters / Staff chips, each character's portrait, name, role and favourites on the
-/// left and the voice actor of the chosen language on the right (several: a tap opens them),
-/// the staff as portrait, name and every role. Pages load near the end of the list.
+/// left and its voice actor with the language on the right; several (every language AniList
+/// has, Japanese first): a tap opens them, each with its language. No language filter, like
+/// MAL. The staff as portrait, name and every role. Pages load near the end of the list.
 ///
 /// The title page hands over the rows it already read ([firstCast], [firstStaff]): the page
 /// only asks for the next ones, each starting where the last one ended
 /// ([AnilistMediaDetailService.alignedPage]), and every page is kept with the title's.
-/// A manga has no voice actors: no language picker.
+/// An anime's title page rows carry only the Japanese voice actor, so the characters are read
+/// again from the first page without a language (every voice actor in the one request); that
+/// page is kept in the session ([AnilistMediaDetailService.characters]), so reopening the
+/// full cast sends nothing. A manga has no voice actors: its title page rows are reused.
 class AnilistFullCastScreen extends StatefulWidget {
   const AnilistFullCastScreen({
     super.key,
     required this.mediaId,
     this.title,
     this.initialTab = 0,
-    this.language = 'JAPANESE',
     this.isAnime = true,
     this.firstCast,
     this.firstStaff,
@@ -44,13 +46,11 @@ class AnilistFullCastScreen extends StatefulWidget {
   /// Characters (0) or staff (1).
   final int initialTab;
 
-  /// The voice actors' language (`StaffLanguage`).
-  final String language;
-
-  /// Anime (voice actors and their language picker) or manga.
+  /// Anime (voice actors) or manga.
   final bool isAnime;
 
-  /// The first rows, read with the title page (characters in [language]).
+  /// The first rows, read with the title page. An anime's characters are used only by the
+  /// manga (their Japanese voice actor alone is not the full cast): see the class doc.
   final AnilistPeoplePage<AnilistCastEdge>? firstCast;
   final AnilistPeoplePage<AnilistStaffEdge>? firstStaff;
   final AnilistMediaDetailService? service;
@@ -61,12 +61,16 @@ class AnilistFullCastScreen extends StatefulWidget {
 
 class _AnilistFullCastScreenState extends State<AnilistFullCastScreen> {
   late int _tab = widget.initialTab.clamp(0, 1);
-  late String _language = widget.language;
-  late int _castRows = widget.firstCast?.items.length ?? 0;
+  /// The first characters: a manga's from the title page, an anime's full first page when this
+  /// session read it already (reopening shows it at once, no request), else none (read now).
+  late final AnilistPeoplePage<AnilistCastEdge>? _firstCast = widget.isAnime
+      ? _service.peekCharacters(widget.mediaId, perPage: AnilistMediaDetailService.alignedPage(0).perPage)
+      : widget.firstCast;
+  late int _castRows = _firstCast?.items.length ?? 0;
   late int _crewRows = widget.firstStaff?.items.length ?? 0;
   late final AnilistPersonPager<AnilistCastMember> _cast = AnilistPersonPager(
     _castLoader(),
-    first: _castPage(widget.firstCast),
+    first: _castPage(_firstCast),
   )..addListener(_changed);
   late final AnilistPersonPager<AnilistCrewMember> _crew = AnilistPersonPager(
     _crewLoader(),
@@ -136,16 +140,12 @@ class _AnilistFullCastScreenState extends State<AnilistFullCastScreen> {
     }
   }
 
-  Future<people.AnilistPeoplePage<AnilistCastMember>> Function(int) _castLoader() {
-    final language = _language;
-    return (_) async {
-      final at = AnilistMediaDetailService.alignedPage(_castRows);
-      final page = await _service.characters(widget.mediaId,
-          page: at.page, perPage: at.perPage, language: widget.isAnime ? language : 'JAPANESE');
-      if (language == _language) _castRows += at.perPage;
-      return _castPage(page) ?? people.AnilistPeoplePage(const [], hasNext: page.hasNext);
-    };
-  }
+  Future<people.AnilistPeoplePage<AnilistCastMember>> Function(int) _castLoader() => (_) async {
+        final at = AnilistMediaDetailService.alignedPage(_castRows);
+        final page = await _service.characters(widget.mediaId, page: at.page, perPage: at.perPage);
+        _castRows += at.perPage;
+        return _castPage(page) ?? people.AnilistPeoplePage(const [], hasNext: page.hasNext);
+      };
 
   Future<people.AnilistPeoplePage<AnilistCrewMember>> Function(int) _crewLoader() => (_) async {
         final at = AnilistMediaDetailService.alignedPage(_crewRows);
@@ -158,15 +158,6 @@ class _AnilistFullCastScreenState extends State<AnilistFullCastScreen> {
     if (tab == _tab) return;
     setState(() => _tab = tab);
     if (_shown.items.isEmpty && _shown.canLoadMore) unawaited(_shown.loadMore());
-  }
-
-  void _setLanguage(String language) {
-    if (language == _language) return;
-    setState(() {
-      _language = language;
-      _castRows = 0;
-    });
-    _cast.reload(_castLoader());
   }
 
   @override
@@ -197,7 +188,6 @@ class _AnilistFullCastScreenState extends State<AnilistFullCastScreen> {
               children: [
                 AnilistChoiceChip(label: S.current.Dh_Tab_Characters, selected: _tab == 0, onTap: () => _setTab(0)),
                 AnilistChoiceChip(label: S.current.Dh_Tab_Staff, selected: _tab == 1, onTap: () => _setTab(1)),
-                if (_tab == 0 && widget.isAnime) _languageButton(),
               ],
             ),
           ),
@@ -219,27 +209,6 @@ class _AnilistFullCastScreenState extends State<AnilistFullCastScreen> {
       ),
     );
   }
-
-  Widget _languageButton() => AppPopupMenu<String>(
-        tooltip: S.current.Alp_Language,
-        onSelected: _setLanguage,
-        itemBuilder: (_) => [
-          for (final l in anilistVoiceLanguages)
-            AppMenuItem<String>(value: l, label: anilistLanguageLabel(l), selected: l == _language),
-        ],
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.record_voice_over_outlined, size: 18),
-              const SizedBox(width: 6),
-              Text(anilistLanguageLabel(_language)),
-              const Icon(Icons.arrow_drop_down),
-            ],
-          ),
-        ),
-      );
 }
 
 /// The 60 x 80 rounded portrait of the MAL cast page.
@@ -423,7 +392,7 @@ class _CastRowState extends State<_CastRow> {
           alignment: Alignment.topCenter,
           child: _open
               ? SizedBox(
-                  height: 110,
+                  height: 124,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -452,6 +421,14 @@ class _CastRowState extends State<_CastRow> {
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
                               ),
+                              if (va.language != null)
+                                Text(
+                                  anilistLanguageLabel(va.language!),
+                                  style: TextStyle(fontSize: 10, color: scheme.onSurface.withValues(alpha: 0.6)),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                ),
                             ],
                           ),
                         ),

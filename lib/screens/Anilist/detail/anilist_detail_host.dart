@@ -14,11 +14,9 @@ abstract interface class AnilistDetailHost {
   /// Bumped by a pull to refresh: the lazy blocks (recent activity) load again.
   int get generation;
 
-  /// The voice actor language of the Characters section (`JAPANESE`…) and its characters
-  /// (null while they load; the page's first rows for Japanese).
-  String get voiceLanguage;
+  /// The characters of the Characters section, each with its Japanese voice actor like
+  /// MAL's title page (null while the page loads).
   List<AnilistCastEdge>? get characters;
-  void setVoiceLanguage(String language);
 
   void openTitle(AnilistTitleRef ref);
 

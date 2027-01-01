@@ -35,20 +35,8 @@ String? anilistRoleLabel(String? role) {
   return null;
 }
 
-/// The voice actor languages AniList stores (`StaffLanguage`) the language picker offers.
-const List<String> anilistVoiceLanguages = [
-  'JAPANESE',
-  'ENGLISH',
-  'KOREAN',
-  'FRENCH',
-  'GERMAN',
-  'ITALIAN',
-  'SPANISH',
-  'PORTUGUESE',
-  'HEBREW',
-  'HUNGARIAN',
-];
-
+/// A voice actor's language (`languageV2`, e.g. `Japanese`) in the app's language; an
+/// unknown one as AniList names it.
 String anilistLanguageLabel(String language) {
   final s = S.current;
   switch (language.toUpperCase()) {
