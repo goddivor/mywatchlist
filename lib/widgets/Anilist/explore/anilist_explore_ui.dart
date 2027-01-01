@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/widgets/Anilist/cards/anilist_quick_add_flow.dart' show AnilistCardTitle;
+import 'package:mywatchlist/widgets/Anilist/cards/anilist_title_card.dart' show AnilistCardCorner;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart' show AnilistPersonCard;
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
@@ -152,14 +154,32 @@ class AnilistPosterCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AppImage(
-                url: media.coverUrl,
-                width: width,
-                height: width * aspect,
-                borderRadius: BorderRadius.circular(10),
-                placeholderColor: scheme.surfaceContainerHighest,
-                semanticLabel: media.title,
-              ),
+              // MyAnimeList's card corner: "+" off the list, the status once listed.
+              Stack(children: [
+                AppImage(
+                  url: media.coverUrl,
+                  width: width,
+                  height: width * aspect,
+                  borderRadius: BorderRadius.circular(10),
+                  placeholderColor: scheme.surfaceContainerHighest,
+                  semanticLabel: media.title,
+                ),
+                PositionedDirectional(
+                  end: 0,
+                  bottom: 0,
+                  child: AnilistCardCorner(
+                    title: AnilistCardTitle(
+                      id: media.id,
+                      category: media.category,
+                      title: media.title,
+                      coverUrl: media.coverUrl,
+                      format: media.format,
+                      total: media.isAnime ? media.episodes : media.chapters,
+                    ),
+                    radius: 10,
+                  ),
+                ),
+              ]),
               const SizedBox(height: 6),
               Text(media.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelLarge),
               if (detail != null)
