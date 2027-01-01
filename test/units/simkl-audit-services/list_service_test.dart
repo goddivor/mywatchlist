@@ -160,4 +160,19 @@ void main() {
       expect(server.seen, isEmpty);
     });
   });
+
+  group('S9 list parsed off the UI isolate', () {
+    test('a large list answer is decoded and parsed in one step', () async {
+      final items = [for (var i = 1; i <= 400; i++) listItem(i, i.isEven ? 'watching' : 'plantowatch', watched: 1)];
+      final server = FakeSimklServer((r) {
+        if (r.path == '/sync/activities') return _activities('t1');
+        if (r.path == '/sync/all-items/anime') return {'anime': items};
+        return null;
+      });
+      final service = SimklListService(client: server.client, owner: () => 'me');
+      final list = await service.anime();
+      expect(list, hasLength(400));
+      expect(list.where((e) => e.status == ListEntryStatus.current), hasLength(200));
+    });
+  });
 }

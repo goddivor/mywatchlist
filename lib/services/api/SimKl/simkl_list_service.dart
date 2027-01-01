@@ -7,6 +7,9 @@ import 'package:mywatchlist/services/notifications/notification_models.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
+/// A list answer, parsed: the entries and Simkl's next episode of the watching ones.
+typedef SimklListAnswer = ({List<ListEntryView> items, Map<int, SimklNextToWatch> next});
+
 /// A paused viewing session reported by a scrobbler (`GET /sync/playback/anime`): the title, the
 /// episode and how far the viewer got.
 class SimklPlayback {
@@ -321,20 +324,22 @@ class SimklListService {
       list = kept; // nothing changed
     } else if (kept != null && _stamp != null && stamp != null && removed == _removedStamp) {
       deltaPulls++;
-      final data = await _client.getAuth('/sync/all-items/${kind.syncKey}', query: {'date_from': _stamp!, ..._nextQuery});
-      final changed = parseSimklList(data, kind);
+      final answer = await _client.getAuthParsed('/sync/all-items/${kind.syncKey}', _parserFor(kind),
+          query: {'date_from': _stamp!, ..._nextQuery});
+      final changed = answer.items;
+      final ids = {for (final c in changed) c.id};
       // A changed item is read again: the one it had no longer holds.
       _next = {
         for (final e in _next.entries)
-          if (!changed.any((c) => c.id == e.key)) e.key: e.value,
-        ...SimklNextToWatch.parseAll(data, kind),
+          if (!ids.contains(e.key)) e.key: e.value,
+        ...answer.next,
       };
       list = _merge(kept, changed);
     } else {
       fullPulls++;
-      final data = await _client.getAuth('/sync/all-items/${kind.syncKey}', query: _nextQuery);
-      _next = SimklNextToWatch.parseAll(data, kind);
-      list = parseSimklList(data, kind);
+      final answer = await _client.getAuthParsed('/sync/all-items/${kind.syncKey}', _parserFor(kind), query: _nextQuery);
+      _next = answer.next;
+      list = answer.items;
     }
     _cachedFor = who;
     list = await _withCommunity(list);
@@ -397,6 +402,11 @@ class SimklListService {
     }
   }
 
+  /// Parses a list answer (run off the UI isolate for a large one): static, so the closure
+  /// carries only [kind].
+  static SimklListAnswer Function(Object? data) _parserFor(SimklKind kind) =>
+      (data) => (items: parseSimklList(data, kind), next: SimklNextToWatch.parseAll(data, kind));
+
   Map<String, String> get _nextQuery => kind.hasEpisodes ? const {'next_watch_info': 'yes'} : const {};
 
   /// Simkl's own "next to watch" of [simklId] from the last list pull; null when it has none (not
@@ -413,8 +423,9 @@ class SimklListService {
   List<ListEntryView> _merge(List<ListEntryView> kept, List<ListEntryView> changed) {
     if (changed.isEmpty) return kept;
     final byId = {for (final e in changed) e.id: e};
+    final keptIds = {for (final k in kept) k.id};
     return [
-      ...changed.where((e) => !kept.any((k) => k.id == e.id)),
+      ...changed.where((e) => !keptIds.contains(e.id)),
       for (final e in kept) byId[e.id] ?? e,
     ];
   }

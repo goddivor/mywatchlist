@@ -168,6 +168,22 @@ class SimklClient {
     return _decode(response);
   }
 
+  /// GET with the signed-in session, decoded and turned into [parse]'s result in one go: off the
+  /// UI isolate for a large answer (a whole list). [parse] must not capture an instance (a
+  /// top-level or static function, or a closure made in one).
+  Future<R> getAuthParsed<R>(String path, R Function(Object? data) parse, {Map<String, String>? query}) async {
+    await _prepare();
+    final target = uri(path, query);
+    final response = await _auth(
+      (c, t) => c.get(target, headers: _headers(t)),
+      idempotent: true,
+      timeout: authGetTimeout,
+    );
+    final body = _checked(response);
+    if (body.trim().isEmpty) return parse(null);
+    return body.length > 32 * 1024 ? compute(_decodeAndParse<R>, (body: body, parse: parse)) : parse(_decodeJson(body));
+  }
+
   /// POST with the signed-in session; the decoded JSON body (null for an empty one).
   /// Simkl's list and history writes are idempotent (add-to-list, history), so a lost answer may
   /// be replayed; a call that is not (a check-in) passes [idempotent] false.
@@ -214,6 +230,14 @@ class SimklClient {
   }
 
   Future<dynamic> _decode(http.Response? response) async {
+    final body = _checked(response);
+    if (body.trim().isEmpty) return null;
+    // A whole anime list can be several MB: decode it off the UI isolate.
+    return body.length > 32 * 1024 ? compute(_decodeJson, body) : _decodeJson(body);
+  }
+
+  /// The body of a 2xx answer; the errors (session, 429, status) are thrown.
+  String _checked(http.Response? response) {
     if (response == null) throw const SimklSessionExpired();
     _readRateLimit(response);
     if (response.statusCode == 401) throw const SimklSessionExpired();
@@ -223,11 +247,10 @@ class SimklClient {
       final text = response.body;
       throw SimklHttpError(response.statusCode, text.isEmpty ? null : text.substring(0, text.length.clamp(0, 500)));
     }
-    final body = response.body;
-    if (body.trim().isEmpty) return null;
-    // A whole anime list can be several MB: decode it off the UI isolate.
-    return body.length > 32 * 1024 ? compute(_decodeJson, body) : _decodeJson(body);
+    return response.body;
   }
 }
 
 dynamic _decodeJson(String body) => json.decode(body);
+
+R _decodeAndParse<R>(({String body, R Function(Object? data) parse}) input) => input.parse(_decodeJson(input.body));
