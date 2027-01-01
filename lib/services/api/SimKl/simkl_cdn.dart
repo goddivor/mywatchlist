@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart' show SimklClient, SimklHttpError;
+import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
@@ -77,7 +78,7 @@ class SimklCdn {
   }
 
   static Future<http.Response> _defaultGet(Uri uri, Map<String, String> headers) =>
-      http.get(uri, headers: headers).timeout(const Duration(seconds: 25));
+      SimklHttp.get(uri, headers, timeout: const Duration(seconds: 25));
 
   /// The URL of [path] with the identification Simkl asks for on every request (the CDN does
   /// not check it, but the docs list it).

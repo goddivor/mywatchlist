@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
 import 'package:mywatchlist/services/auth/simkl_auth.dart';
 import 'package:mywatchlist/services/auth/simkl_authresp.dart';
 import 'package:mywatchlist/user/base_user.dart';
@@ -20,7 +21,11 @@ class UserSimklV2 extends BaseUser<SimklAuthResponse> {
     return _instance;
   }
 
-  UserSimklV2._internal();
+  UserSimklV2._internal() {
+    // Connections are kept between calls; each attempt of the retry policy still aborts its own
+    // timed-out request when closed.
+    clientFactory = SimklHttp.session;
+  }
 
   static UserSimklV2 get instance => _instance;
 

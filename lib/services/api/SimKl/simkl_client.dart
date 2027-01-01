@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -124,7 +125,7 @@ class SimklClient {
   }
 
   static Future<http.Response> _defaultGet(Uri uri, Map<String, String> headers) =>
-      http.get(uri, headers: headers).timeout(const Duration(seconds: 25));
+      SimklHttp.get(uri, headers, timeout: const Duration(seconds: 25));
 
   /// The URL of [path] with [query] plus `app-name` and `app-version`. The version is read from
   /// the package info on the first call of the client; before that it is `0.0.0`.

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
 import 'simkl_browser_page.dart';
 
 /// simkl.com answered something other than a page (403 Cloudflare challenge, 404, 5xx).
@@ -66,7 +67,8 @@ class SimklWebClient {
   /// When the next request may start; requests queue behind each other.
   DateTime? _nextSlot;
 
-  static Future<http.Response> _defaultGet(Uri uri, Map<String, String> headers) => http.get(uri, headers: headers);
+  static Future<http.Response> _defaultGet(Uri uri, Map<String, String> headers) =>
+      SimklHttp.get(uri, headers, timeout: const Duration(seconds: 25));
 
   Future<void> _waitTurn() async {
     final now = _now();
