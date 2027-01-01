@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/pages/Kitsu/kitsu_home_settings_page.dart' show openKitsuHomeSettings;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/apps/kitsu/kitsu_account_settings_page.dart';
 import 'package:mywatchlist/apps/kitsu/kitsu_preferences_page.dart';
@@ -24,19 +25,15 @@ class KitsuAppSettingsPage extends StatelessWidget {
 
   static const String kitsuSettingsUrl = 'https://kitsu.app/settings';
 
-  // TODO(kitsu-rework merge): set to true once the home unit adds `openKitsuHomeSettings`
-  // (lib/pages/Kitsu/kitsu_home_settings_page.dart), make [openHomeSettings] call it, and drop
-  // SettingsSection.homePage from [appGroups].
-  /// Shows the Kitsu home settings tile (hidden until the Kitsu home settings page exists).
-  static const bool showHomeSettings = false;
+  /// Shows the Kitsu home settings tile (the Kitsu home has its own layout).
+  static const bool showHomeSettings = true;
 
   /// The MyWatchList pages that apply whatever the tracker, grouped as on MyAnimeList's hub.
-  /// The shared home page settings stay until the Kitsu home has its own ([showHomeSettings]).
   static const List<(String Function(), List<SettingsSection>)> appGroups = [
     (_appearanceTitle, [SettingsSection.theme, SettingsSection.language]),
     (
       _contentTitle,
-      [SettingsSection.homePage, SettingsSection.notifications, SettingsSection.listPreferences],
+      [SettingsSection.notifications, SettingsSection.listPreferences],
     ),
     (_dataTitle, [SettingsSection.backup, SettingsSection.storage]),
     (_infoTitle, [SettingsSection.about]),
@@ -73,9 +70,7 @@ class KitsuAppSettingsPage extends StatelessWidget {
         MaterialPageRoute<void>(builder: (_) => const KitsuPreferencesPage()),
       );
 
-  // TODO(kitsu-rework merge): `=> openKitsuHomeSettings(context);`
-  static Future<void> openHomeSettings(BuildContext context) =>
-      AppRoutes.openSettingsPage(context, SettingsSection.homePage);
+  static Future<void> openHomeSettings(BuildContext context) => openKitsuHomeSettings(context);
 
   static Future<void> openOnKitsu(BuildContext context) => launchWebView(kitsuSettingsUrl, context: context);
 

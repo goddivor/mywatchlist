@@ -117,6 +117,8 @@ class _KitsuHomePageState extends State<KitsuHomePage> {
                   // together go out in one request.
                   cacheExtent: MediaQuery.sizeOf(context).height,
                   slivers: [
+                    // Embedded in the Kitsu app, the shell draws the header (as on AniList).
+                    if (!widget.embedded)
                     SliverAppBar(
                       automaticallyImplyLeading: false,
                       pinned: true,
