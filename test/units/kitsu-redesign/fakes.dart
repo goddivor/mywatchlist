@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_cached.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
@@ -53,7 +54,7 @@ class FakeKitsu {
   late final KitsuLibrary library = KitsuLibrary(http: kitsu, owner: () => 'me', viewer: kitsuTestViewer('42'));
   late final KitsuMyLibrary my = KitsuMyLibrary(graphql: gql, http: kitsu, library: library);
   late final KitsuCatalog catalog = KitsuCatalog(http: kitsu, graphql: gql);
-  KitsuMediaDetailService detail() => KitsuMediaDetailService(graphql: gql);
+  KitsuMediaDetailService detail() => KitsuMediaDetailService(graphql: gql, cache: KitsuMemoryCache());
 
   /// The GraphQL `input` variables of every request whose body contains [marker].
   List<Map<String, dynamic>> inputs(String marker) => [
