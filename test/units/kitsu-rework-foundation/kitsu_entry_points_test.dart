@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_browse_screen.dart';
+import 'package:mywatchlist/widgets/Kitsu/search/kitsu_search_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mywatchlist/pages/Kitsu/kitsu_search_page.dart';
 import 'package:mywatchlist/screens/Kitsu/person/kitsu_person_routes.dart';
 import 'package:mywatchlist/screens/Kitsu/relations/kitsu_relations_routes.dart';
@@ -34,16 +35,16 @@ void main() {
     expect(page, isA<StatelessWidget>());
   });
 
-  testWidgets('the search page is today\'s catalogue search until the search unit lands', (tester) async {
+  testWidgets('the search page is the Kitsu search', (tester) async {
     await S.load(const Locale('en'));
+    SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: const [S.delegate],
       supportedLocales: S.delegate.supportedLocales,
       locale: const Locale('en'),
       home: const KitsuSearchPage(),
     ));
-    final page = tester.widget<KitsuBrowseScreen>(find.byType(KitsuBrowseScreen));
-    expect(page.searchable, isTrue);
+    expect(find.byType(KitsuSearchView), findsOneWidget);
   });
 
   testWidgets('the people entry points open a page', (tester) async {
