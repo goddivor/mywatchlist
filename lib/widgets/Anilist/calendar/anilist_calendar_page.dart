@@ -55,8 +55,8 @@ class _AnilistCalendarPageState extends State<AnilistCalendarPage> with SingleTi
   static const int _monthsBack = 3;
   static const int _monthsAhead = 6;
 
-  late final AnilistCalendarSource _source =
-      widget.source ?? (widget.service != null ? AnilistCalendarSource(discover: widget.service) : AnilistCalendarSource.instance);
+  late final AnilistCalendarSource _source = widget.source ??
+      (widget.service != null ? AnilistCalendarSource(discover: widget.service) : AnilistCalendarSource.instance);
   late final TabController _tabs = TabController(length: 2, vsync: this, initialIndex: 1);
   late final TimezonePref _zone = widget.zone ?? Preferences.content.timezone;
 
@@ -80,6 +80,7 @@ class _AnilistCalendarPageState extends State<AnilistCalendarPage> with SingleTi
   /// The weeks on screen and their load.
   String? _weeksKey;
   Future<List<AnilistCalendarEpisode>>? _future;
+  List<AnilistCalendarEpisode>? _peeked;
 
   /// [_byDayOf]'s last answer and what it was computed from.
   Map<DateTime, List<AnilistAiringGroup>> _byDay = const {};
@@ -176,6 +177,8 @@ class _AnilistCalendarPageState extends State<AnilistCalendarPage> with SingleTi
     final key = '$mine|${weeks.map((d) => d.millisecondsSinceEpoch).join(',')}';
     if (force || key != _weeksKey || _future == null) {
       _weeksKey = key;
+      // Weeks read less than 30 minutes ago show at once: no spinner, no request.
+      _peeked = force ? null : _source.peekWeeks(weeks, mine: mine, zone: _zone);
       _future = _source.weeks(weeks, mine: mine, zone: _zone);
     }
     return _future!;
@@ -340,9 +343,11 @@ class _AnilistCalendarPageState extends State<AnilistCalendarPage> with SingleTi
     return Scaffold(
       appBar: AppBar(title: Text(S.current.Skr_Calendar)),
       body: FutureBuilder<List<AnilistCalendarEpisode>>(
+        key: ValueKey(_weeksKey),
         future: future,
+        initialData: _peeked,
         builder: (context, snap) {
-          final waiting = snap.connectionState != ConnectionState.done;
+          final waiting = snap.connectionState != ConnectionState.done && !snap.hasData;
           final data = snap.hasError || waiting ? null : snap.data;
           final byDay = data == null ? const <DateTime, List<AnilistAiringGroup>>{} : _byDayOf(data);
           final ready = data != null;
@@ -478,9 +483,7 @@ class _AnilistCalendarPageState extends State<AnilistCalendarPage> with SingleTi
     final locale = Intl.getCurrentLocale();
     final layout = _layout.value;
     final weekStart = anilistWeekStart(_day, firstWeekday);
-    final canBack = _week
-        ? weekStart.isAfter(anilistWeekStart(_firstDay, firstWeekday))
-        : _month.isAfter(_firstMonth);
+    final canBack = _week ? weekStart.isAfter(anilistWeekStart(_firstDay, firstWeekday)) : _month.isAfter(_firstMonth);
     final canNext = _week ? anilistWeekStart(_lastDay, firstWeekday).isAfter(weekStart) : _lastMonth.isAfter(_month);
     final monthName =
         _month.year == _today.year ? DateFormat.MMMM(locale).format(_month) : DateFormat.yMMMM(locale).format(_month);
