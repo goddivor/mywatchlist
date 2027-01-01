@@ -9,6 +9,7 @@ import 'package:mywatchlist/screens/explore/explore_widgets.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
+import 'package:mywatchlist/widgets/Simkl/explore/simkl_explore_images.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_feeds.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart';
@@ -376,7 +377,7 @@ List<({String label, IconData icon, SimklSearchFilters filters})> simklRankings(
 const double kSimklCardWidth = 140;
 const double kSimklCardHeight = 104;
 
-/// The rankings of [kind] as a row of cards that open the Simkl search.
+/// The rankings of [kind] as a row of picture cards (MyAnimeList's) that open the Simkl search.
 class SimklRankingsRow extends StatelessWidget {
   final SimklKind kind;
 
@@ -390,7 +391,11 @@ class SimklRankingsRow extends StatelessWidget {
       count: entries.length,
       itemBuilder: (context, i) {
         final e = entries[i];
-        return ExploreTile(
+        final f = e.filters;
+        return ExplorePictureCard(
+          asset: f.format != SimklFormat.all
+              ? SimklExploreImages.format(f.format)
+              : SimklExploreImages.ranking(kind, f.sort ?? SimklGenreSort.rank),
           icon: e.icon,
           label: e.label,
           hue: 18.0 + i * 34,
@@ -426,7 +431,7 @@ IconData _genreIcon(String slug) => switch (slug) {
       _ => Icons.category_rounded,
     };
 
-/// The genres of [kind] as a row of cards: each opens the paged genre browse of that genre.
+/// The genres of [kind] as a row of picture cards: each opens the paged genre browse of that genre.
 class SimklGenresRow extends StatelessWidget {
   final SimklKind kind;
   final SimklDiscoverService? service;
@@ -439,7 +444,8 @@ class SimklGenresRow extends StatelessWidget {
     return SimklStrip(
       height: kSimklCardHeight,
       count: genres.length,
-      itemBuilder: (context, i) => ExploreTile(
+      itemBuilder: (context, i) => ExplorePictureCard(
+        asset: SimklExploreImages.genre(kind, genres[i]),
         icon: _genreIcon(genres[i]),
         label: SimklFeedLabels.genre(genres[i]),
         hue: 200.0 + i * 23,
@@ -455,7 +461,7 @@ class SimklGenresRow extends StatelessWidget {
   }
 }
 
-/// The anime formats (TV, movies, OVAs, ONAs) as wide entry cards: each opens the genre browse
+/// The anime formats (TV, movies, OVAs, ONAs) as picture cards: each opens the genre browse
 /// of that format.
 class SimklFormatsRow extends StatelessWidget {
   final SimklDiscoverService? service;
@@ -468,7 +474,8 @@ class SimklFormatsRow extends StatelessWidget {
     return SimklStrip(
       height: kSimklCardHeight,
       count: formats.length,
-      itemBuilder: (context, i) => ExploreTile(
+      itemBuilder: (context, i) => ExplorePictureCard(
+        asset: SimklExploreImages.format(formats[i]),
         icon: switch (formats[i]) {
           SimklFormat.tv => Icons.tv_rounded,
           SimklFormat.movies => Icons.movie_rounded,
