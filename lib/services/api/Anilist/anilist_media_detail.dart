@@ -426,6 +426,10 @@ class AnilistMediaDetail {
   final DateTime? nextAiringAt;
   final List<({int episode, DateTime at})> upcoming;
 
+  /// The episodes already aired with their date (`airingSchedule(notYetAired: false)`, the
+  /// first 50).
+  final List<({int episode, DateTime at})> aired;
+
   final List<AnilistRanking> rankings;
 
   /// Votes per score (10, 20, … 100) and entries per list status (`CURRENT`…).
@@ -490,6 +494,7 @@ class AnilistMediaDetail {
     this.nextEpisode,
     this.nextAiringAt,
     this.upcoming = const [],
+    this.aired = const [],
     this.rankings = const [],
     this.scoreDistribution = const {},
     this.statusDistribution = const {},
@@ -600,6 +605,7 @@ class AnilistMediaDetail {
         nextEpisode: nextEpisode,
         nextAiringAt: nextAiringAt,
         upcoming: upcoming,
+        aired: aired,
         rankings: rankings,
         scoreDistribution: scoreDistribution,
         statusDistribution: statusDistribution,
@@ -631,7 +637,8 @@ class AnilistMediaDetail {
     bannerImage coverImage { extraLarge large color }
     trailer { id site thumbnail }
     nextAiringEpisode { episode airingAt }
-    airingSchedule(notYetAired: true, perPage: 5) { nodes { episode airingAt } }
+    airingSchedule(notYetAired: true, perPage: 10) { nodes { episode airingAt } }
+    aired: airingSchedule(notYetAired: false, perPage: 50) { nodes { episode airingAt } }
     rankings { rank type format year season allTime }
     stats { scoreDistribution { score amount } statusDistribution { status amount } }
     tags { id name description category rank isGeneralSpoiler isMediaSpoiler isAdult }
@@ -724,6 +731,10 @@ class AnilistMediaDetail {
       nextAiringAt: next is Map ? _time(next['airingAt']) : null,
       upcoming: [
         for (final n in _nodes(json['airingSchedule']))
+          if (_time(n['airingAt']) case final at?) (episode: _int(n['episode']), at: at),
+      ],
+      aired: [
+        for (final n in _nodes(json['aired']))
           if (_time(n['airingAt']) case final at?) (episode: _int(n['episode']), at: at),
       ],
       rankings: [
@@ -1001,7 +1012,7 @@ class AnilistMediaDetailService {
       'isFollowing: true, sort: UPDATED_TIME_DESC) { status progress '
       'scoreRaw: score(format: POINT_100) user { id name avatar { medium } '
       'mediaListOptions { scoreFormat } } } }';
-  static const String _threads = r'Page(perPage: 3) { pageInfo { hasNextPage } '
+  static const String _threads = r'Page(perPage: 5) { pageInfo { hasNextPage } '
       r'threads(mediaCategoryId: $id, sort: [IS_STICKY, REPLIED_AT_DESC]) { '
       'id title replyCount viewCount likeCount isSticky isLocked repliedAt createdAt '
       'user { name avatar { medium } } categories { id name } } }';
@@ -1029,7 +1040,7 @@ class AnilistMediaDetailService {
       if (error == null || error.statusCode == 404) return null;
       throw error;
     }
-    final found = AnilistMediaDetail.fromJson(
+    final found = await parse(
       media,
       viewer: result['viewer'],
       following: result['following'],
@@ -1038,6 +1049,45 @@ class AnilistMediaDetailService {
     if (epoch == _epoch) keep(found);
     return found;
   }
+
+  /// Rows above which the page is parsed off the UI isolate (a long show's episodes, tags,
+  /// schedule): below it, a copy to another isolate costs more than the parse.
+  static const int isolateParseRows = 400;
+
+  /// Rows of the lists of [media] (what the parse walks).
+  static int rowsOf(Map<String, dynamic> media) {
+    int count(Object? v) => v is List ? v.length : 0;
+    int connection(Object? c) => c is Map ? count(c['edges']) + count(c['nodes']) : 0;
+    return count(media['streamingEpisodes']) +
+        count(media['tags']) +
+        count(media['externalLinks']) +
+        count(media['rankings']) +
+        connection(media['airingSchedule']) +
+        connection(media['aired']) +
+        connection(media['characters']) * 2 +
+        connection(media['staff']) +
+        connection(media['relations']) +
+        connection(media['recommendations']) +
+        connection(media['reviews']) +
+        connection(media['trends']);
+  }
+
+  /// [AnilistMediaDetail.fromJson], in another isolate when the answer is large.
+  static Future<AnilistMediaDetail> parse(
+    Map<String, dynamic> media, {
+    Map<String, dynamic>? viewer,
+    Map<String, dynamic>? following,
+    Map<String, dynamic>? threads,
+  }) async {
+    if (rowsOf(media) < isolateParseRows) {
+      return AnilistMediaDetail.fromJson(media, viewer: viewer, following: following, threads: threads);
+    }
+    return compute(_parseJob, (media, viewer, following, threads));
+  }
+
+  static AnilistMediaDetail _parseJob(
+          (Map<String, dynamic>, Map<String, dynamic>?, Map<String, dynamic>?, Map<String, dynamic>?) job) =>
+      AnilistMediaDetail.fromJson(job.$1, viewer: job.$2, following: job.$3, threads: job.$4);
 
   Future<AnilistBatch> _read(int id, {required bool auth}) => _gql.batch({
         'media': 'Media(id: \$id) { ${AnilistMediaDetail.fields} }',
