@@ -12,6 +12,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../kitsu-rework-foundation/fakes.dart';
 import 'kitsu_fakes.dart';
 
 Map<String, dynamic> userDoc() => {
@@ -110,7 +111,7 @@ void main() {
       return jsonResponse({'data': [], 'meta': {'count': 4}});
     });
     final profiles = KitsuProfiles(
-        http: fake.kitsu, library: KitsuLibrary(http: fake.kitsu, owner: () => 'me'));
+        http: fake.kitsu, library: KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42')));
     final profile = await profiles.load();
     expect(fake.requests.first.url.queryParameters['filter[self]'], 'true');
     expect(profile.anime.statusCounts[ListEntryStatus.completed], 4);

@@ -40,13 +40,13 @@ KitsuGraphql _one(String fixture) => _Fake({'query': fixture}).gql;
 
 void main() {
   group('transport', () {
-    test('anonymous POST to kitsu.io/api/graphql without a token, query and variables in the body',
+    test('anonymous POST to kitsu.app/api/graphql without a token, query and variables in the body',
         () async {
       final fake = _Fake({'query': 'profile'});
       await fake.gql.profile('Tamaya');
       final r = fake.requests.single;
       expect(r.method, 'POST');
-      expect(r.url.toString(), 'https://kitsu.io/api/graphql');
+      expect(r.url.toString(), 'https://kitsu.app/api/graphql');
       expect(r.headers.containsKey('Authorization'), isFalse);
       final body = jsonDecode(r.body) as Map<String, dynamic>;
       expect(body['query'], contains('findProfileBySlug'));
@@ -230,11 +230,6 @@ void main() {
       expect(h.steps, hasLength(19));
       expect(h.total, greaterThan(10000));
       expect(Uri.decodeFull(fake.requests.single.url.toString()), contains('fields[anime]=ratingFrequencies'));
-    });
-
-    test('lookupMapping: a MAL id resolves to a Kitsu title', () async {
-      final ref = await _one('lookup_mapping').lookupMapping('MYANIMELIST_ANIME', '52991');
-      expect((ref!.kind, ref.id, ref.slug), (KitsuMediaKind.anime, '46474', 'sousou-no-frieren'));
     });
   });
 

@@ -1,0 +1,56 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/pages/Kitsu/kitsu_browse_screen.dart';
+import 'package:mywatchlist/pages/Kitsu/kitsu_search_page.dart';
+import 'package:mywatchlist/screens/Kitsu/person/kitsu_person_routes.dart';
+import 'package:mywatchlist/screens/Kitsu/relations/kitsu_relations_routes.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuMediaKind;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuMedia;
+import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
+
+import '../../helpers/no_network.dart';
+
+/// The entry points the other Kitsu units build on keep these exact signatures.
+void main() {
+  setUpAll(forbidNetwork);
+
+  test('signatures', () {
+    final Future<void> Function(BuildContext, {required String mediaId, required String kind, required String title, bool graph})
+        watchOrder = openKitsuWatchOrder;
+    final List<Future<void> Function(BuildContext, String)> people = [
+      openKitsuCharacter,
+      openKitsuPerson,
+      openKitsuCompany,
+    ];
+    final Future<void> Function(BuildContext, KitsuMedia) media = openKitsuMedia;
+    final Future<void> Function(BuildContext,
+        {required KitsuMediaKind kind, String? id, String? slug, String? title, String? posterUrl}) title = openKitsuTitle;
+    expect([watchOrder, ...people, media, title], hasLength(6));
+    const page = KitsuSearchPage();
+    expect(page, isA<StatelessWidget>());
+  });
+
+  testWidgets('the search page is today\'s catalogue search until the search unit lands', (tester) async {
+    await S.load(const Locale('en'));
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: const [S.delegate],
+      supportedLocales: S.delegate.supportedLocales,
+      locale: const Locale('en'),
+      home: const KitsuSearchPage(),
+    ));
+    final page = tester.widget<KitsuBrowseScreen>(find.byType(KitsuBrowseScreen));
+    expect(page.searchable, isTrue);
+  });
+
+  testWidgets('the people stubs open a page', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(onPressed: () => openKitsuPerson(context, '1'), child: const Text('go')),
+      ),
+    ));
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackButton), findsOneWidget);
+  });
+}

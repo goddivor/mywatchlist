@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
-import 'package:mywatchlist/user/user_kitsu_v2.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_transport.dart' show kitsuGraphqlFields;
 
 /// Kitsu answered a GraphQL request with errors and nothing usable in `data`.
 class KitsuGraphqlError implements Exception {
@@ -22,7 +22,43 @@ class KitsuGraphqlError implements Exception {
 class KitsuGraphqlResponse {
   final Map<String, dynamic> data;
   final List<String> errors;
-  const KitsuGraphqlResponse(this.data, this.errors);
+
+  /// The error objects as Kitsu sent them (`message`, `path`…).
+  final List<Map<String, dynamic>> rawErrors;
+  const KitsuGraphqlResponse(this.data, this.errors, [this.rawErrors = const []]);
+}
+
+/// A variable of a [KitsuGraphql.batch] request: its GraphQL type (`ID!`, `MediaTypeEnum!`…)
+/// and value.
+@immutable
+class KitsuGqlVar {
+  final String type;
+  final Object? value;
+  const KitsuGqlVar(this.type, this.value);
+}
+
+/// The answer of [KitsuGraphql.batch]: each alias with its data, or the errors Kitsu gave for it.
+/// One alias failing (a title that does not exist) does not fail the others.
+@immutable
+class KitsuGraphqlBatch {
+  /// The `data` object, keyed by alias (a failed alias maps to null).
+  final Map<String, dynamic> data;
+
+  /// The errors of each failed alias. Errors Kitsu did not tie to an alias are under every alias
+  /// whose data is missing.
+  final Map<String, KitsuGraphqlError> errors;
+
+  const KitsuGraphqlBatch(this.data, this.errors);
+
+  /// The object under [alias], null when it failed or is null (not found).
+  Map<String, dynamic>? operator [](String alias) {
+    final value = data[alias];
+    return value is Map<String, dynamic> ? value : null;
+  }
+
+  /// The object under [alias]; throws its [KitsuGraphqlError] when there is none.
+  Map<String, dynamic> require(String alias) =>
+      this[alias] ?? (throw errors[alias] ?? const KitsuGraphqlError(['No data']));
 }
 
 /// Anime or manga.
@@ -1300,23 +1336,22 @@ class KitsuGroupPage {
 /// (JSON:API). Reads are the default; the library and favourite mutations of the signed-in user
 /// (`KitsuMyLibrary`) go through `execute(auth: true)`, only on the viewer's tap.
 class KitsuGraphql {
-  KitsuGraphql({KitsuAuthSender? auth, http.Client? client, KitsuHttp? rest})
-      : _authOverride = auth,
-        _public = client,
+  KitsuGraphql({KitsuAuthSender? auth, http.Client? client, KitsuHttp? rest, KitsuRateGate? gate})
+      : transport = KitsuTransport(auth: auth, client: client, gate: gate),
         _restOverride = rest;
 
   /// Replaced by tests.
   static KitsuGraphql instance = KitsuGraphql();
 
-  /// `kitsu.io` answers anonymous scripts; `kitsu.app/api/graphql` answers 403 to them (checked
-  /// 2026-10-28), so the app keeps the host of `Constants.kitsuApiUrl`.
-  static const String endpoint = 'https://kitsu.io/api/graphql';
+  /// The same host as `Constants.kitsuApiUrl`. It answers the app (its `Dart/…` user agent);
+  /// only some script user agents meet a Cloudflare challenge.
+  static const String endpoint = 'https://kitsu.app/api/graphql';
+  static final Uri _endpointUri = Uri.parse(endpoint);
 
-  final KitsuAuthSender? _authOverride;
-  final http.Client? _public;
+  /// How the requests leave the app (retry of reads, 429 pause, request log).
+  final KitsuTransport transport;
   final KitsuHttp? _restOverride;
 
-  KitsuAuthSender get _auth => _authOverride ?? UserKitsuV2.instance.sendAuthenticated;
   KitsuHttp get _rest => _restOverride ?? KitsuHttp.instance;
 
   static const Map<String, String> _headers = {
@@ -1326,34 +1361,94 @@ class KitsuGraphql {
 
   // -- transport ------------------------------------------------------------
 
+  static bool _isMutation(String document) => document.trimLeft().startsWith('mutation');
+
+  Future<http.Response> _post(String document, Map<String, Object?>? variables, {required bool auth}) {
+    final write = _isMutation(document);
+    final body = jsonEncode({'query': document, if (variables != null) 'variables': variables});
+    return transport.send('POST', _endpointUri,
+        headers: _headers,
+        body: body,
+        auth: auth,
+        write: write,
+        label: '${write ? 'mutation' : 'query'} ${kitsuGraphqlFields(document)}');
+  }
+
   /// Runs one GraphQL [document] and returns its `data` plus the partial errors.
   ///
-  /// Throws [KitsuHttpError] on a non-2xx status, [KitsuSessionExpired] when a signed-in call has
-  /// no valid token (or Kitsu answers 401), and [KitsuGraphqlError] when the answer carries errors
-  /// and no data at all. Partial errors (a `null` node) are returned in
-  /// [KitsuGraphqlResponse.errors] with the rest of the data.
+  /// A query is a read (one network failure is retried, a short 429 is waited through), a
+  /// `mutation` a write (sent once). Throws [KitsuHttpError] on a non-2xx status
+  /// ([KitsuRateLimited] on a 429), [KitsuSessionExpired] when a signed-in call has no valid
+  /// token (or Kitsu answers 401), and [KitsuGraphqlError] when the answer carries errors and no
+  /// data at all. Partial errors (a `null` node) are returned in [KitsuGraphqlResponse.errors]
+  /// with the rest of the data.
   Future<KitsuGraphqlResponse> execute(
     String document, {
     Map<String, Object?>? variables,
     bool auth = false,
   }) async {
-    final body = jsonEncode({'query': document, if (variables != null) 'variables': variables});
-    final url = Uri.parse(endpoint);
-    final http.Response response;
-    if (auth) {
-      final sent = await _auth((client, token) => client.post(url,
-          headers: {..._headers, 'Authorization': 'Bearer $token'}, body: body));
-      if (sent == null || sent.statusCode == 401) throw const KitsuSessionExpired();
-      response = sent;
-    } else {
-      final client = _public;
-      response = await (client == null
-              ? http.post(url, headers: _headers, body: body)
-              : client.post(url, headers: _headers, body: body))
-          .timeout(const Duration(seconds: 30));
-    }
+    final response = await _post(document, variables, auth: auth);
     return decode(response, auth: auth);
   }
+
+  /// Runs several reads in one request: each entry of [parts] is an alias and the root field it
+  /// selects, e.g.
+  ///
+  /// ```dart
+  /// final page = await gql.batch({
+  ///   'anime': r'findAnimeById(id: $id) { id titles { canonical } }',
+  ///   'trending': 'globalTrending(mediaType: ANIME, first: 10) { nodes { id } }',
+  /// }, variables: {'id': const KitsuGqlVar('ID!', '1')});
+  /// page['anime']?['titles'];
+  /// ```
+  ///
+  /// [variables] are shared by every part. Aliases and variable names must be GraphQL names; an
+  /// empty [parts] answers without a request. Throws like [execute] when the whole request
+  /// fails (no data at all); a failed alias only shows in [KitsuGraphqlBatch.errors].
+  Future<KitsuGraphqlBatch> batch(
+    Map<String, String> parts, {
+    Map<String, KitsuGqlVar> variables = const {},
+    bool auth = false,
+  }) async {
+    if (parts.isEmpty) return const KitsuGraphqlBatch({}, {});
+    for (final name in [...parts.keys, ...variables.keys]) {
+      if (!_name.hasMatch(name)) throw ArgumentError.value(name, 'name', 'Not a GraphQL name');
+    }
+    final buffer = StringBuffer('query');
+    if (variables.isNotEmpty) {
+      buffer.write(' (');
+      buffer.write(variables.entries.map((e) => '\$${e.key}: ${e.value.type}').join(', '));
+      buffer.write(')');
+    }
+    buffer.writeln(' {');
+    parts.forEach((alias, part) => buffer.writeln('  $alias: ${part.trim()}'));
+    buffer.write('}');
+    final response = await _post(
+      buffer.toString(),
+      variables.isEmpty ? null : {for (final e in variables.entries) e.key: e.value.value},
+      auth: auth,
+    );
+    final decoded = await decode(response, auth: auth);
+    final errors = <String, KitsuGraphqlError>{};
+    final untied = <String>[];
+    for (final e in decoded.rawErrors) {
+      final path = e['path'];
+      final message = _str(e['message']) ?? 'unknown error';
+      if (path is List && path.isNotEmpty && parts.containsKey(path.first)) {
+        (errors[path.first as String] ??= KitsuGraphqlError([])).messages.add(message);
+      } else {
+        untied.add(message);
+      }
+    }
+    if (untied.isNotEmpty) {
+      for (final alias in parts.keys) {
+        if (decoded.data[alias] == null) errors.putIfAbsent(alias, () => KitsuGraphqlError(untied));
+      }
+    }
+    return KitsuGraphqlBatch(decoded.data, errors);
+  }
+
+  static final RegExp _name = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
 
   /// Decodes an HTTP answer to a [KitsuGraphqlResponse] (see [execute] for what it throws).
   @visibleForTesting
@@ -1371,11 +1466,13 @@ class KitsuGraphql {
     }
     final data = _map(json['data']);
     final errors = <String>[];
+    final raw = <Map<String, dynamic>>[];
     var unauthenticated = false;
     final rawErrors = json['errors'];
     if (rawErrors is List) {
       for (final e in rawErrors) {
         final m = _map(e);
+        if (m != null) raw.add(m);
         errors.add(_str(m?['message']) ?? 'unknown error');
         final code = _str(_map(m?['extensions'])?['code'])?.toLowerCase() ?? '';
         if (code.contains('unauthenticated') || code.contains('unauthorized')) {
@@ -1386,7 +1483,7 @@ class KitsuGraphql {
     if (errors.isNotEmpty && unauthenticated && auth) throw const KitsuSessionExpired();
     final hasData = data != null && data.values.any((v) => v != null);
     if (!hasData && errors.isNotEmpty) throw KitsuGraphqlError(errors);
-    return KitsuGraphqlResponse(data ?? const {}, errors);
+    return KitsuGraphqlResponse(data ?? const {}, errors, raw);
   }
 
   // -- documents ------------------------------------------------------------
@@ -1599,15 +1696,6 @@ query SearchProfiles(\$username: String!, \$first: Int!, \$after: String) {
   }
 }''';
 
-  @visibleForTesting
-  static const String lookupMappingDocument = '''
-query LookupMapping(\$site: MappingExternalSiteEnum!, \$id: ID!) {
-  lookupMapping(externalSite: \$site, externalId: \$id) {
-    ... on Anime { $_mediaCard }
-    ... on Manga { $_mediaCard }
-  }
-}''';
-
   // -- media ----------------------------------------------------------------
 
   /// One request for the whole title page. [slug] or [id] must be given; [units] is the size of
@@ -1636,13 +1724,6 @@ query LookupMapping(\$site: MappingExternalSiteEnum!, \$id: ID!) {
     final document = await _rest.getJson('/${kind.path}/$id',
         query: {'fields[${kind.path}]': 'ratingFrequencies'});
     return KitsuRatingFrequencies.parse(document);
-  }
-
-  /// A title found from an id on another site, e.g. `MYANIMELIST_ANIME` and `52991`.
-  Future<KitsuMediaRef?> lookupMapping(String site, String externalId) async {
-    final response =
-        await execute(lookupMappingDocument, variables: {'site': site, 'id': externalId});
-    return KitsuMediaRef.parse(response.data['lookupMapping']);
   }
 
   Future<Map<String, dynamic>?> _mediaRoot(

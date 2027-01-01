@@ -14,6 +14,7 @@ import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../kitsu-rework-foundation/fakes.dart';
 import 'kitsu_fakes.dart';
 
 Map<String, dynamic> entryResource(int entry, int media,
@@ -77,7 +78,7 @@ void main() {
   group('KitsuLibrary', () {
     test('parses entries: status, half-point score, dates and the MAL id', () async {
       final fake = library(next: true);
-      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me');
+      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42'));
       final result = await lib.page(
           isAnime: true, status: null, offset: 0, limit: 200, sort: '-progressedAt');
       final entries = result.page.entries;
@@ -106,7 +107,7 @@ void main() {
 
     test('a status filter uses Kitsu words', () async {
       final fake = library();
-      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me');
+      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42'));
       await lib.page(isAnime: false, status: ListEntryStatus.onHold, offset: 10, limit: 50);
       final q = fake.requests.last.url.queryParameters;
       expect(q['filter[status]'], 'on_hold');
@@ -115,14 +116,14 @@ void main() {
     });
 
     test('status counts read the meta count of five cheap requests', () async {
-      final lib = KitsuLibrary(http: library().kitsu, owner: () => 'me');
+      final lib = KitsuLibrary(http: library().kitsu, owner: () => 'me', viewer: kitsuTestViewer('42'));
       final counts = await lib.statusCounts(isAnime: true);
       expect(counts.values, everyElement(7));
       expect(counts.keys, ListEntryStatus.values);
     });
 
     test('a signed-out session throws KitsuSessionExpired', () async {
-      final lib = KitsuLibrary(http: library(signedIn: false).kitsu, owner: () => 'me');
+      final lib = KitsuLibrary(http: library(signedIn: false).kitsu, owner: () => 'me', viewer: kitsuTestViewer(null));
       expect(() => lib.userId(), throwsA(isA<KitsuSessionExpired>()));
     });
 
@@ -140,7 +141,7 @@ void main() {
         }
         return jsonResponse(libraryBody());
       });
-      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me');
+      final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42'));
       final candidates = await lib.airingCandidates();
       // Entry 2 has no MyAnimeList id: left out. The same list answers both statuses here.
       expect(candidates.map((c) => c.malId).toSet(), {11});
@@ -153,7 +154,7 @@ void main() {
     KitsuUserListAdapter adapter(FakeKitsu fake,
             {Future<SyncEntry?> Function(BuildContext, ListEntryView, SyncEntry)? editor}) =>
         KitsuUserListAdapter(
-          library: KitsuLibrary(http: fake.kitsu, owner: () => 'me'),
+          library: KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42')),
           owner: () => 'me',
           clock: () => DateTime.utc(2024, 6, 1),
           editor: editor,
