@@ -3,10 +3,12 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_feeds.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_models.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_title.dart';
 import 'package:mywatchlist/services/api/meta/meta_api.dart' show MetaApi, MetaArt;
 
+export 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_feeds.dart';
 export 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_models.dart';
 export 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_title.dart';
 
@@ -19,7 +21,9 @@ typedef SimklTmdbFetch = Future<http.Response> Function(Uri uri);
 /// - `/tmdb/person/{id}`: the person with `images`, `combined_credits`, `external_ids`,
 ///   `translations`;
 /// - `/tmdb/movie/{id}`, `/tmdb/tv/{id}`, `/tmdb/tv/{id}/season/{n}`: TMDB's objects (with
-///   `credits` / `aggregate_credits`).
+///   `credits` / `aggregate_credits`);
+/// - `/tmdb/list/{feed}?page=`: one page of a TMDB list ([SimklTmdbFeed]);
+/// - `/tmdb/search/person?q=&page=`: one page of the people search.
 ///
 /// Every route gets `lang` (the app's language, as [MetaApi.language] writes it). Answers are
 /// kept for the session, and a request already running is shared. A failure or a 404 gives
@@ -78,6 +82,21 @@ class SimklTmdbClient {
 
   Future<Map<String, Object?>?> season(int tvId, int number) => _map('/tmdb/tv/$tvId/season/$number');
 
+  /// Page [page] (from 1) of the TMDB list [feed]; null when the API does not answer.
+  Future<SimklTmdbPage?> feed(SimklTmdbFeed feed, {int page = 1}) async {
+    final json = await _map('/tmdb/list/${feed.api}', query: {'page': '$page'});
+    return SimklTmdbPage.fromJson(json, fallbackType: feed.type);
+  }
+
+  /// Page [page] of the TMDB people matching [query]; an empty query gives an empty page
+  /// without a request, a failure gives null.
+  Future<SimklTmdbPage?> searchPeople(String query, {int page = 1}) async {
+    final q = query.trim();
+    if (q.isEmpty) return SimklTmdbPage.empty;
+    final json = await _map('/tmdb/search/person', query: {'q': q, 'page': '$page'});
+    return SimklTmdbPage.fromJson(json, fallbackType: SimklTmdbItemType.person);
+  }
+
   /// Cast and crew of a movie (`credits`) or a show (`aggregate_credits`); null on failure.
   Future<SimklTmdbCredits?> credits(int tmdbId, {required bool isTv}) async {
     final json = isTv ? await tv(tmdbId) : await movie(tmdbId);
@@ -122,19 +141,20 @@ class SimklTmdbClient {
     _art.clear();
   }
 
-  Future<Map<String, Object?>?> _map(String path) async {
-    final body = await _get(path);
+  Future<Map<String, Object?>?> _map(String path, {Map<String, String> query = const {}}) async {
+    final body = await _get(path, query: query);
     return body is Map ? body.cast<String, Object?>() : null;
   }
 
-  Future<Object?> _get(String path) {
+  Future<Object?> _get(String path, {Map<String, String> query = const {}}) {
     final lang = language;
-    final key = '$path?$lang';
+    final params = {...query, 'lang': lang};
+    final key = '$path?${Uri(queryParameters: params).query}';
     final done = _done[key];
     if (done != null) return SynchronousFuture<Object?>(done);
     final running = _running[key];
     if (running != null) return running;
-    final future = _load(Uri.https(_host, path, {'lang': lang})).then((value) {
+    final future = _load(Uri.https(_host, path, params)).then((value) {
       if (value != null) _done[key] = value;
       return value;
     }).whenComplete(() {
