@@ -7,6 +7,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_notifications_page.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_notifications_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_bell.dart';
 import 'package:mywatchlist/widgets/Anilist/notifications/anilist_notification_tile.dart';
 
@@ -114,7 +115,11 @@ void main() {
       final log = <Map<String, dynamic>>[];
       var now = DateTime(2026, 10, 29, 12);
       final count = AnilistUnreadCount(
-        service: AnilistNotificationsService(client: _fake(log, unread: 4), signedIn: true),
+        service: AnilistNotificationsService(
+          client: _fake(log, unread: 4),
+          signedIn: true,
+          viewer: AnilistViewer(client: _fake(log, unread: 4), clock: () => now, owner: () => null),
+        ),
         clock: () => now,
       );
       await count.refresh();

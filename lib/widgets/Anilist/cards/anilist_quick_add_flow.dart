@@ -6,6 +6,7 @@ import 'package:mywatchlist/constants/constants.dart' show AccountType, showToas
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 import 'package:mywatchlist/user/Anilist/anilist_quick_add.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/user_manager.dart';
@@ -61,18 +62,21 @@ class AnilistCardEnvironment {
     AnilistListService? lists,
     AnilistListWrite? write,
     ListStatusCache? cache,
+    AnilistViewer? viewer,
     this.editor,
   })  : _signedIn = signedIn,
         _client = client,
         _lists = lists,
         _write = write,
-        _cache = cache;
+        _cache = cache,
+        _viewer = viewer;
 
   final bool Function()? _signedIn;
   final AnilistGraphql? _client;
   final AnilistListService? _lists;
   final AnilistListWrite? _write;
   final ListStatusCache? _cache;
+  final AnilistViewer? _viewer;
 
   /// Replaces the AniList editor sheet (tests).
   final Future<AnilistEditResult?> Function(
@@ -83,6 +87,10 @@ class AnilistCardEnvironment {
   AnilistListService get lists => _lists ?? AnilistListService.instance;
   AnilistListWrite get write => _write ?? AnilistListWrite.instance;
   ListStatusCache get cache => _cache ?? ListStatusCache.instance;
+
+  /// The shared `Viewer` read ([AnilistViewer.instance], or one of its own over [client]).
+  late final AnilistViewer viewer =
+      _viewer ?? (_client == null ? AnilistViewer.instance : AnilistViewer(client: _client, owner: () => null));
 
   static final AnilistCardEnvironment fallback = AnilistCardEnvironment();
 }
@@ -111,17 +119,17 @@ bool _start(String key) {
 
 void _end(String key) => anilistCardBusy.value = {...anilistCardBusy.value}..remove(key);
 
-const String _optionFields = 'advancedScoring advancedScoringEnabled customLists sectionOrder '
-    'splitCompletedSectionByFormat';
-
 /// The user's entry of [t] as AniList holds it now (null = not on the list), and the list
-/// options when [withOptions]. One small request.
+/// options when [withOptions]: from the shared [AnilistViewer] when it holds them, else read
+/// in the same small request (and kept there for the next callers).
 Future<({AnilistListEntry? entry, AnilistListOptions? options})> _readEntry(
     AnilistCardEnvironment env, AnilistCardTitle t, {required bool withOptions}) async {
+  final kept = withOptions ? env.viewer.current(maxAge: AnilistViewer.maxAge) : null;
+  final askViewer = withOptions && kept == null;
   final data = await env.client.query('''
     query (\$id: Int) {
       Media(id: \$id) { mediaListEntry { ${AnilistListWrite.entryFields} } }
-      ${withOptions ? 'Viewer { mediaListOptions { scoreFormat rowOrder animeList { $_optionFields } mangaList { $_optionFields } } }' : ''}
+      ${askViewer ? 'Viewer { ${AnilistViewer.selection} }' : ''}
     }
   ''', variables: {'id': t.id}, auth: true);
   final media = data['Media'];
@@ -130,9 +138,12 @@ Future<({AnilistListEntry? entry, AnilistListOptions? options})> _readEntry(
       ? AnilistListEntry.fromJson(raw, category: t.category, mediaId: t.id, format: t.format)
       : null;
   final viewer = data['Viewer'];
-  final options = viewer is Map && viewer['mediaListOptions'] != null
-      ? AnilistListOptions.fromJson(viewer['mediaListOptions'], isAnime: t.isAnime)
-      : null;
+  if (askViewer && viewer is Map<String, dynamic>) env.viewer.put(viewer);
+  final options = kept != null
+      ? kept.listOptions(isAnime: t.isAnime)
+      : viewer is Map && viewer['mediaListOptions'] != null
+          ? AnilistListOptions.fromJson(viewer['mediaListOptions'], isAnime: t.isAnime)
+          : null;
   return (entry: entry, options: options);
 }
 

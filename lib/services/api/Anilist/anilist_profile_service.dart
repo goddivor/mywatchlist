@@ -3,6 +3,7 @@ import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart' show Anil
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_settings_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/session_scoped_caches.dart';
@@ -718,7 +719,7 @@ class AnilistProfileService {
   static String? _accountTitleLang;
 
   /// The title language of the signed-in AniList account (`en` | `ja` | `ro`, a `TitleLang`
-  /// name), read once from its settings; the app's own title preference when signed out or
+  /// name), read once from the shared [AnilistViewer]; the app's own title preference when signed out or
   /// when the settings cannot be read.
   Future<String> accountTitleLang() async {
     final kept = _accountTitleLang;
@@ -726,8 +727,8 @@ class AnilistProfileService {
     final fallback = Preferences.general.preferredTitle.name;
     if (!signedIn) return fallback;
     try {
-      final settings = await AnilistSettingsService.instance.load();
-      return _accountTitleLang = titleLangOf(settings.titleLanguage);
+      final viewer = await AnilistViewer.instance.get(maxAge: null);
+      return _accountTitleLang = titleLangOf(viewer.titleLanguage);
     } catch (_) {
       return fallback;
     }
