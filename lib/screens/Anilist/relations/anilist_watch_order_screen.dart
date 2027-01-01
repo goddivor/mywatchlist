@@ -14,12 +14,15 @@ import 'package:mywatchlist/widgets/relations/relations_painters.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:share_plus/share_plus.dart';
 
+/// "Watch order", or "Reading order" for the manga and novels.
+String anilistOrderTitle(AnilistRelationKind kind) =>
+    kind == AnilistRelationKind.manga ? S.current.Rel_Read_Order : S.current.Rel_Watch_Order;
+
 /// The watch order as shareable text: its name, then each main entry numbered with its
 /// format and year, then [url].
 String anilistWatchOrderText(AnilistWatchOrder order, {required String url}) {
-  final s = S.current;
   final lines = <String>[
-    '${s.Rel_Watch_Order} · ${order.franchiseTitle}',
+    '${anilistOrderTitle(order.kind)} · ${order.franchiseTitle}',
     '',
     for (var i = 0; i < order.mainStory.length; i++)
       '${i + 1}. ${order.mainStory[i].title} (${anilistMetaSubtitle(order.mainStory[i])})',
@@ -42,11 +45,15 @@ class AnilistWatchOrderScreen extends StatefulWidget {
 
   final AnilistRelationsLinks links;
 
+  /// The opened title is a manga (the words while the franchise loads).
+  final bool manga;
+
   const AnilistWatchOrderScreen({
     super.key,
     required this.mediaId,
     this.title,
     this.links = const AnilistRelationsLinks(),
+    this.manga = false,
   });
 
   @override
@@ -283,7 +290,8 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
             _LoadState.loading => ValueListenableBuilder<int>(
                 valueListenable: _service.progressOf(widget.mediaId),
                 builder: (context, found, _) => _TimelineLoadingView(
-                  title: s.Rel_Watch_Order,
+                  title: anilistOrderTitle(widget.manga ? AnilistRelationKind.manga : AnilistRelationKind.anime),
+                  manga: widget.manga,
                   subtitle: widget.title,
                   foundCount: found,
                 ),
@@ -308,7 +316,7 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
     final hasTabs = kinds.length > 1;
     final order = graph.orderFor(_active, focusId: widget.mediaId);
     final seriesTitle = order.franchiseTitle.isNotEmpty ? order.franchiseTitle : (widget.title ?? '');
-    final headerTitle = s.Rel_Watch_Order;
+    final headerTitle = anilistOrderTitle(order.kind);
     final pinnedTitle = seriesTitle.isNotEmpty ? seriesTitle : headerTitle;
 
     final expandedSet = _expandedFor(order.kind);
@@ -344,9 +352,9 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
     final notice = graph.rateLimited
         ? s.Alr_Rate_Limited
         : graph.failed
-            ? s.Skra_Partial_Failed
+            ? s.Alft_Partial_Failed
             : graph.bounded
-                ? s.Mgl_Bounded(graph.nodes.length)
+                ? s.Alft_Bounded(graph.nodes.length)
                 : null;
     final canRetry = graph.rateLimited || graph.failed;
 
@@ -392,7 +400,7 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
                         padding: const EdgeInsetsDirectional.only(end: 8),
                         child: _CircleActionButton(
                           icon: Icons.share_outlined,
-                          tooltip: s.Alr_Share_Order,
+                          tooltip: order.kind == AnilistRelationKind.manga ? s.Alft_Share_Read_Order : s.Alr_Share_Order,
                           onPressed: () => _share(order),
                         ),
                       ),
@@ -2381,11 +2389,13 @@ class _TimelineLoadingView extends StatelessWidget {
   final String title;
   final String? subtitle;
   final int foundCount;
+  final bool manga;
 
   const _TimelineLoadingView({
     required this.title,
     this.subtitle,
     required this.foundCount,
+    this.manga = false,
   });
 
   @override
@@ -2394,7 +2404,9 @@ class _TimelineLoadingView extends StatelessWidget {
     final cs = theme.colorScheme;
     final statusLabel = foundCount > 0
         ? S.current.Rel_Found_Titles(foundCount)
-        : S.current.Rel_Loading_Order;
+        : manga
+            ? S.current.Alft_Loading_Read_Order
+            : S.current.Rel_Loading_Order;
 
     return Semantics(
       container: true,

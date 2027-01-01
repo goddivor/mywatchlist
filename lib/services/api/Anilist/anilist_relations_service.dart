@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/data/cache/query_cache.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart' show AnilistMediaDetailService;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_relations_model.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
@@ -185,8 +186,10 @@ class AnilistRelationsService {
     String Function()? titleLang,
     bool Function()? adult,
     DateTime Function()? now,
+    Map<String, dynamic>? Function(int id)? rootOf,
   })  : _client = client,
         _store = store,
+        _rootOf = rootOf ?? ((id) => AnilistMediaDetailService.instance.peek(id)?.walkRoot),
         _titleLang = titleLang ?? (() => Preferences.general.preferredTitle.name),
         _adult = adult ?? (() => Preferences.general.nsfw),
         _now = now ?? DateTime.now;
@@ -198,6 +201,10 @@ class AnilistRelationsService {
   final String Function() _titleLang;
   final bool Function() _adult;
   final DateTime Function() _now;
+
+  /// The opened title and its relations when the title page already read them (no request
+  /// for the first step of the walk).
+  final Map<String, dynamic>? Function(int id) _rootOf;
 
   /// Titles whose relations one walk asks at most.
   final int maxNodes;
@@ -253,8 +260,7 @@ class AnilistRelationsService {
   }
 
   /// Titles found so far by the running walk of [mediaId].
-  ValueListenable<int> progressOf(int mediaId) =>
-      _progress.putIfAbsent(_key(mediaId), () => ValueNotifier<int>(0));
+  ValueListenable<int> progressOf(int mediaId) => _progress.putIfAbsent(_key(mediaId), () => ValueNotifier<int>(0));
 
   /// Forgets the session's franchises (the disk copy stays).
   void clear() {
@@ -299,7 +305,7 @@ class AnilistRelationsService {
       }
     }
     final progress = _progress.putIfAbsent(key, () => ValueNotifier<int>(0))..value = 0;
-    final graph = await _Walk(this, progress, titleLang: _titleLang(), adult: _adult()).run(id);
+    final graph = await _Walk(this, progress, titleLang: _titleLang(), adult: _adult()).run(id, known: _rootOf(id));
     if (graph == null) return null;
     if (generation == _generation) {
       _put(key, graph);
@@ -419,10 +425,12 @@ class _Walk {
     progress.value = nodes.length;
   }
 
-  Future<AnilistFranchiseGraph?> run(int rootId) async {
-    final Map<String, dynamic>? rootJson;
+  /// Walks the franchise of [rootId]; [known] is the root and its relations when the title
+  /// page read them (the first request is skipped).
+  Future<AnilistFranchiseGraph?> run(int rootId, {Map<String, dynamic>? known}) async {
+    Map<String, dynamic>? rootJson = known != null && known['id'] == rootId && known['relations'] is Map ? known : null;
     try {
-      rootJson = (await _fetch([rootId]))[rootId];
+      rootJson ??= (await _fetch([rootId]))[rootId];
     } on AnilistRateLimited {
       throw const AnilistRelationsRateLimited();
     }

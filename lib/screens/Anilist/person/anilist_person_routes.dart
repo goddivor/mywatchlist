@@ -13,16 +13,17 @@ Future<void> openAnilistFullCast(
   required int mediaId,
   String? title,
   String language = 'JAPANESE',
+  bool isAnime = true,
 }) =>
     AppRoutes.push<void>(
       context,
-      AnilistFullCastScreen(mediaId: mediaId, title: title, language: language),
+      AnilistFullCastScreen(mediaId: mediaId, title: title, language: language, isAnime: isAnime),
     );
 
 /// Opens every staff member of the AniList title [mediaId] (the same page as
 /// [openAnilistFullCast], on its Staff chip).
-Future<void> openAnilistFullStaff(BuildContext context, {required int mediaId, String? title}) =>
+Future<void> openAnilistFullStaff(BuildContext context, {required int mediaId, String? title, bool isAnime = true}) =>
     AppRoutes.push<void>(
       context,
-      AnilistFullCastScreen(mediaId: mediaId, title: title, initialTab: 1),
+      AnilistFullCastScreen(mediaId: mediaId, title: title, initialTab: 1, isAnime: isAnime),
     );

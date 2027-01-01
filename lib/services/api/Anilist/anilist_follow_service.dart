@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/user/base_user.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 
 /// One user in a follower list or a user search.
@@ -65,13 +67,43 @@ enum AnilistSocialList { followers, following, mutual }
 ///
 /// Reads need no account (the follow flags need one); every write is one mutation sent once,
 /// run only from a tap of the signed-in user ([AnilistGraphql.mutate]).
+///
+/// The counts and the first page of each list are kept 30 minutes per user (coming back to a
+/// profile asks nothing again); a follow, a pull to refresh ([clear]) or a sign-out drops them.
 class AnilistFollowService {
-  AnilistFollowService({AnilistGraphql? client, AnilistActions? actions, bool? signedIn})
+  AnilistFollowService({AnilistGraphql? client, AnilistActions? actions, bool? signedIn, DateTime Function()? clock})
       : _client = client,
         _actions = actions,
-        _signedIn = signedIn;
+        _signedIn = signedIn,
+        _clock = clock ?? DateTime.now {
+    SessionScopedCaches.register(AccountType.anilist, _clearInstance);
+  }
 
   static AnilistFollowService instance = AnilistFollowService();
+
+  static void _clearInstance() => instance.clear();
+
+  final DateTime Function() _clock;
+  final Map<String, ({DateTime at, Future<Object> future})> _kept = {};
+
+  /// Requests this service sent (tests, diagnostics).
+  int requests = 0;
+
+  /// Forgets the kept counts and pages.
+  void clear() => _kept.clear();
+
+  Future<T> _remember<T extends Object>(String key, Future<T> Function() load) {
+    final kept = _kept[key];
+    if (kept != null && _clock().difference(kept.at) < const Duration(minutes: 30)) {
+      return kept.future.then((v) => v as T);
+    }
+    final future = load();
+    _kept[key] = (at: _clock(), future: future);
+    future.then<void>((_) {}, onError: (Object e) {
+      if (identical(_kept[key]?.future, future)) _kept.remove(key);
+    }).ignore();
+    return future;
+  }
 
   final AnilistGraphql? _client;
   final AnilistActions? _actions;
@@ -80,13 +112,16 @@ class AnilistFollowService {
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
   AnilistActions get _act => _actions ?? AnilistActions.instance;
 
-  bool get signedIn =>
-      _signedIn ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
+  bool get signedIn => _signedIn ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
   static const String _userFields = 'id name avatar { large } isFollowing isFollower';
 
   /// Followers and following totals of [userId], null for a count AniList did not give.
-  Future<({int? followers, int? following})> counts(int userId) async {
+  Future<({int? followers, int? following})> counts(int userId) =>
+      _remember('counts/$userId', () => _counts(userId)).then((r) => r.value);
+
+  Future<_Counts> _counts(int userId) async {
+    requests++;
     final data = await _gql.query('''
       query (\$id: Int!) {
         followers: Page(perPage: 1) { pageInfo { total } followers(userId: \$id) { id } }
@@ -98,7 +133,7 @@ class AnilistFollowService {
       return info is Map ? (info['total'] as num?)?.toInt() : null;
     }
 
-    return (followers: total(data['followers']), following: total(data['following']));
+    return _Counts((followers: total(data['followers']), following: total(data['following'])));
   }
 
   /// One page of [list] of [userId]. AniList has no mutual query: on the own profile
@@ -111,10 +146,22 @@ class AnilistFollowService {
     int page = 1,
     int perPage = 30,
     bool self = false,
+  }) =>
+      page == 1
+          ? _remember('users/$userId/${list.name}/$perPage/$self',
+              () => _users(userId, list, page: page, perPage: perPage, self: self))
+          : _users(userId, list, page: page, perPage: perPage, self: self);
+
+  Future<AnilistUserPageResult> _users(
+    int userId,
+    AnilistSocialList list, {
+    required int page,
+    required int perPage,
+    required bool self,
   }) async {
-    final root = list == AnilistSocialList.following || (list == AnilistSocialList.mutual && self)
-        ? 'following'
-        : 'followers';
+    requests++;
+    final root =
+        list == AnilistSocialList.following || (list == AnilistSocialList.mutual && self) ? 'following' : 'followers';
     final data = await _gql.query('''
       query (\$id: Int!, \$page: Int, \$perPage: Int) {
         Page(page: \$page, perPage: \$perPage) {
@@ -150,7 +197,10 @@ class AnilistFollowService {
   }
 
   /// Follows or unfollows [userId]; the follow as AniList stores it afterwards.
-  Future<AnilistFollowState> toggleFollow(int userId) => _act.toggleFollow(userId);
+  Future<AnilistFollowState> toggleFollow(int userId) {
+    clear(); // the counts and the lists change
+    return _act.toggleFollow(userId);
+  }
 
   /// Sends [message] to [recipientId] on their profile (`SaveMessageActivity`); [private]
   /// makes it visible to the two of you only. Returns the new activity's id.
@@ -168,8 +218,7 @@ class AnilistFollowService {
   }
 
   /// Users matching [search], best match first (`Page.users`).
-  Future<AnilistUserPageResult> searchUsers(String search,
-      {int page = 1, int perPage = 30}) async {
+  Future<AnilistUserPageResult> searchUsers(String search, {int page = 1, int perPage = 30}) async {
     final text = search.trim();
     if (text.isEmpty) return const AnilistUserPageResult([], hasNext: false);
     final data = await _gql.query('''
@@ -182,4 +231,10 @@ class AnilistFollowService {
     ''', variables: {'q': text, 'page': page, 'perPage': perPage}, auth: signedIn);
     return parsePage(data['Page'], 'users');
   }
+}
+
+/// The counts record, boxed (the cache keeps objects).
+class _Counts {
+  final ({int? followers, int? following}) value;
+  const _Counts(this.value);
 }

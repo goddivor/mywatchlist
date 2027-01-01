@@ -9,15 +9,14 @@ import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart' 
 import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
 import 'package:mywatchlist/utils/web_launcher.dart' show openLink;
 import 'package:mywatchlist/widgets/Anilist/anilist_chips.dart' show openAnilistBrowse;
-import 'package:mywatchlist/widgets/Anilist/media/anilist_media_entry.dart';
 import 'package:mywatchlist/widgets/Anilist/media/anilist_media_format.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_html.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// Synopsis: the user's entry (status, progress with +1, score, dates), "Continue watching"
-/// (the official episode after their progress), the genres (a tap browses them) and
+/// Synopsis: "Continue watching" (the official episode after the user's progress; their
+/// status stays on the header and the list button), the genres (a tap browses them) and
 /// AniList's description, folded when long.
 AnilistDetailSection? anilistSynopsisSection(AnilistDetailData data, AnilistDetailHost host) {
   final d = data.detail;
@@ -33,11 +32,6 @@ AnilistDetailSection? anilistSynopsisSection(AnilistDetailData data, AnilistDeta
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (d.entry != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AnilistMyEntryCard(detail: d, onEdit: host.edit, onPlusOne: host.plusOne, busy: host.stepping),
-            ),
           if (next != null)
             Padding(padding: const EdgeInsets.only(bottom: 10), child: AnilistContinueCard(episode: next)),
           AnilistFoldedBody(
@@ -97,7 +91,8 @@ class AnilistContinueCard extends StatelessWidget {
           onTap: () => openLink(context, episode.url),
           child: Row(
             children: [
-              AppImage(url: episode.thumbnail, width: 128, height: 72, placeholderColor: scheme.surfaceContainerHighest),
+              AppImage(
+                  url: episode.thumbnail, width: 128, height: 72, placeholderColor: scheme.surfaceContainerHighest),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -154,7 +149,10 @@ class _AnilistTagCloudState extends State<AnilistTagCloud> {
     final colors = AppColors.of(context);
     final d = widget.detail;
     final hasSpoilers = d.tags.any((t) => t.spoiler);
-    final shown = [for (final t in d.tags) if (_spoilers || !t.spoiler) t];
+    final shown = [
+      for (final t in d.tags)
+        if (_spoilers || !t.spoiler) t
+    ];
     final visible = _all ? shown : shown.take(_limit).toList();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: anilistDetailPadding + 10),
@@ -205,8 +203,10 @@ class _AnilistTagCloudState extends State<AnilistTagCloud> {
                                     fontWeight: FontWeight.w600),
                               ),
                           ]),
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: t.spoiler ? colors.danger.onContainer : scheme.onSecondaryContainer),
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelMedium
+                              ?.copyWith(color: t.spoiler ? colors.danger.onContainer : scheme.onSecondaryContainer),
                         ),
                       ),
                     ),
@@ -250,8 +250,14 @@ class AnilistMoreInfo extends StatelessWidget {
       if (d.season != null) AnilistLabels.season(d.season!),
       if (d.seasonYear != null) '${d.seasonYear}',
     ].join(' ');
-    final main = [for (final st in d.studios) if (st.main) st];
-    final producers = [for (final st in d.studios) if (!st.main) st];
+    final main = [
+      for (final st in d.studios)
+        if (st.main) st
+    ];
+    final producers = [
+      for (final st in d.studios)
+        if (!st.main) st
+    ];
     final rows = <(String, String?)>[
       (s.Amp_Format, d.format == null ? null : AnilistLabels.format(d.format!)),
       (s.Status, d.status == null ? null : AnilistLabels.status(d.status!)),

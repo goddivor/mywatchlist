@@ -526,8 +526,8 @@ class _AnilistRelationGraphScreenState extends State<AnilistRelationGraphScreen>
           text: _data.rateLimited
               ? S.current.Alr_Rate_Limited
               : (_graph?.failed ?? false)
-                  ? S.current.Skra_Partial_Failed
-                  : S.current.Mgl_Bounded(_data.nodes.length),
+                  ? S.current.Alft_Partial_Failed
+                  : S.current.Alft_Bounded(_data.nodes.length),
           onRetry: _data.rateLimited || (_graph?.failed ?? false) ? () => _load(force: true) : null,
         ),
         Expanded(child: graph),

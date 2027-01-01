@@ -30,42 +30,48 @@ ListEntryView anilistLinkedEntry(AnilistDetailData data, AnilistTitleRef ref, {S
       status: anilistStatus(data.statusOf(ref)),
     );
 
-/// Related: every related title, prequels and sequels first, each with its relation; the
-/// arrow lists them by relation. Watch order and the relation graph open from the title row.
+/// Related (MAL's Related section): the title row carries MAL's text link, "Watch order" ("Reading
+/// order" for a manga, "N entries" once the franchise is known), which opens the watch order;
+/// the cards list every related title, prequels and sequels first, with their relation, and
+/// end on MAL's "View All (N)", which opens every relation grouped by type. The relation
+/// graph opens from the watch order's app bar.
 AnilistDetailSection? anilistRelatedSection(AnilistDetailData data, AnilistDetailHost host) {
   final d = data.detail;
   if (d == null || d.relations.isEmpty) return null;
   final relations = d.sortedRelations;
   final s = S.current;
+  final entries = host.franchiseEntries;
+  final label = entries != null
+      ? s.Rel_Entries_Count(entries)
+      : d.isAnime
+          ? s.Rel_Watch_Order
+          : s.Rel_Read_Order;
+  void openAll(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => AnilistRelationsScreen(data: data, host: host),
+      ));
   return AnilistDetailSection(
     AnilistSectionType.related,
-    AnilistEntryCardRow(
-      entries: [
-        for (final r in relations) anilistLinkedEntry(data, r.media, caption: AnilistMediaFormat.relation(r.type)),
-      ],
-      onOpen: (i) => host.openTitle(relations[i].media),
-      onEdit: data.signedIn ? (i) => host.editLinked(relations[i].media) : null,
+    Builder(
+      builder: (context) => AnilistEntryCardRow(
+        entries: [
+          for (final r in relations) anilistLinkedEntry(data, r.media, caption: AnilistMediaFormat.relation(r.type)),
+        ],
+        onOpen: (i) => host.openTitle(relations[i].media),
+        onEdit: data.signedIn ? (i) => host.editLinked(relations[i].media) : null,
+        onSeeAll: () => openAll(context),
+      ),
     ),
-    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-      IconButton(
-        tooltip: s.Skd_Watch_Order,
-        onPressed: host.openWatchOrder,
-        icon: const Icon(Icons.format_list_numbered_rounded),
-      ),
-      IconButton(
-        tooltip: s.Alt_Relation_Graph,
-        onPressed: () => host.openWatchOrder(graph: true),
-        icon: const Icon(Icons.account_tree_outlined),
-      ),
-    ]),
-    onViewAll: (context) => Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => AnilistRelationsScreen(data: data, host: host),
-    )),
+    trailing: AnilistTextLink(
+      key: const ValueKey('anilist-related-order'),
+      label: label,
+      onTap: host.openWatchOrder,
+    ),
   );
 }
 
-/// Every related title of the page grouped by relation (sequels, prequels, source…), in
-/// grids of the list's cards.
+/// Every related title of the page grouped by relation (MAL's full related page): a tab for
+/// all of them, then one per relation (Prequel, Sequel, Side story, Adaptation…), each a grid
+/// of the page's cards.
 class AnilistRelationsScreen extends StatelessWidget {
   final AnilistDetailData data;
   final AnilistDetailHost host;
@@ -75,33 +81,78 @@ class AnilistRelationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = data.detail!;
+    final all = d.sortedRelations;
     final groups = <String, List<AnilistRelation>>{};
-    for (final r in d.sortedRelations) {
+    for (final r in all) {
       groups.putIfAbsent(r.type, () => []).add(r);
     }
+    final tabs = <(String, List<AnilistRelation>)>[
+      if (groups.length > 1) (S.current.Rg_All, all),
+      for (final MapEntry(key: type, value: items) in groups.entries) (AnilistMediaFormat.relation(type), items),
+    ];
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(S.current.Dh_Tab_Related)),
-      body: CustomScrollView(
-        slivers: [
-          for (final MapEntry(key: type, value: items) in groups.entries) ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(anilistDetailPadding + 10, 18, anilistDetailPadding, 10),
-                child: Text(AnilistMediaFormat.relation(type), style: theme.textTheme.titleMedium),
+    return DefaultTabController(
+      length: tabs.length,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(d.isAnime ? S.current.Rg_Related_Anime : S.current.Rg_Related_Manga),
+              Text(
+                S.current.Rg_Related_Count(all.length),
+                style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
-            ),
-            SliverToBoxAdapter(
-              child: AnilistEntryCardRow(
-                entries: [for (final r in items) anilistLinkedEntry(data, r.media)],
-                onOpen: (i) => host.openTitle(items[i].media),
-                onEdit: data.signedIn ? (i) => host.editLinked(items[i].media) : null,
-              ),
-            ),
+            ],
+          ),
+          bottom: tabs.length > 1
+              ? TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [for (final (label, items) in tabs) Tab(text: '$label (${items.length})')],
+                )
+              : null,
+        ),
+        body: TabBarView(
+          children: [
+            for (final (_, items) in tabs) _RelatedGrid(data: data, host: host, items: items),
           ],
-          const SliverToBoxAdapter(child: SizedBox(height: 32)),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+class _RelatedGrid extends StatelessWidget {
+  final AnilistDetailData data;
+  final AnilistDetailHost host;
+  final List<AnilistRelation> items;
+
+  const _RelatedGrid({required this.data, required this.host, required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return Center(child: Text(S.current.Rg_Nothing_Here));
+    final height = AnilistEntryCardRow.cardHeight(context);
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: AnilistEntryCardRow.cardWidth + 8,
+        mainAxisExtent: height,
+        crossAxisSpacing: AnilistEntryCardRow.cardGap,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, i) {
+        final r = items[i];
+        return anilistDetailTitleCard(
+          context,
+          key: ValueKey('anilist-related-${r.media.id}'),
+          entry: anilistLinkedEntry(data, r.media, caption: AnilistMediaFormat.relation(r.type)),
+          onOpen: () => host.openTitle(r.media),
+          onEdit: data.signedIn ? () => host.editLinked(r.media) : null,
+        );
+      },
     );
   }
 }

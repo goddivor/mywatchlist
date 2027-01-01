@@ -47,6 +47,45 @@ String? anilistEpisodeName(String raw) {
 
 final _episodes = Expando<List<AnilistEpisode>>();
 
+/// The air date of each episode of [d]: AniList's schedule (aired, to come, next), plus the
+/// premiere for the episodes the schedule leaves out. AniList keeps no schedule row for the
+/// episodes of a multi-episode premiere (Frieren: episodes 1 to 4 aired together on
+/// 2023-09-29, the schedule starts at 5) nor for old shows: episode 1 aired on the start
+/// date, and so did the episodes before the first scheduled one when that one aired within
+/// a week of the start (the next slot of a weekly show).
+Map<int, DateTime> anilistEpisodeDates(AnilistMediaDetail d) {
+  final dates = <int, DateTime>{
+    for (final a in d.aired) a.episode: a.at,
+    for (final u in d.upcoming) u.episode: u.at,
+    if (d.nextEpisode != null && d.nextAiringAt != null) d.nextEpisode!: d.nextAiringAt!,
+  };
+  final start = _fullDate(d.startDate);
+  if (start == null || dates.containsKey(1)) return dates;
+  final scheduled = [
+    for (final n in dates.keys)
+      if (n > 1) n
+  ]..sort();
+  var premiere = 1;
+  if (scheduled.isNotEmpty) {
+    final first = scheduled.first;
+    final gap = dates[first]!.difference(start);
+    if (!gap.isNegative && gap <= const Duration(days: 8)) premiere = first - 1;
+  }
+  for (var n = 1; n <= premiere; n++) {
+    dates.putIfAbsent(n, () => start);
+  }
+  return dates;
+}
+
+/// `2023-09-29` → that day at noon (a date without a time: shown as the day only).
+DateTime? _fullDate(String? fuzzy) {
+  final parts = fuzzy?.split('-');
+  if (parts == null || parts.length != 3) return null;
+  final y = int.tryParse(parts[0]), m = int.tryParse(parts[1]), day = int.tryParse(parts[2]);
+  if (y == null || m == null || day == null) return null;
+  return DateTime(y, m, day, 12);
+}
+
 /// The episodes of [d] in order: the streaming episodes by number with the schedule's dates
 /// (aired and to come) added, the episodes the schedule alone knows, then the streaming
 /// episodes without a number. One per number (the first site listed).
@@ -54,11 +93,7 @@ List<AnilistEpisode> anilistEpisodes(AnilistMediaDetail d) => _episodes[d] ??= _
 
 List<AnilistEpisode> _buildEpisodes(AnilistMediaDetail d) {
   if (!d.isAnime) return const [];
-  final dates = <int, DateTime>{
-    for (final a in d.aired) a.episode: a.at,
-    for (final u in d.upcoming) u.episode: u.at,
-    if (d.nextEpisode != null && d.nextAiringAt != null) d.nextEpisode!: d.nextAiringAt!,
-  };
+  final dates = anilistEpisodeDates(d);
   final byNumber = <int, AnilistEpisode>{};
   final loose = <AnilistEpisode>[];
   for (final e in d.streamingEpisodes) {
@@ -163,8 +198,7 @@ class AnilistDetailData {
   String? get bannerUrl => detail?.bannerUrl;
 
   /// The linked title's list status, as the user left it from this page.
-  String? statusOf(AnilistTitleRef ref) =>
-      linkedStatus.containsKey(ref.id) ? linkedStatus[ref.id] : ref.listStatus;
+  String? statusOf(AnilistTitleRef ref) => linkedStatus.containsKey(ref.id) ? linkedStatus[ref.id] : ref.listStatus;
 
   String? _titleOf(AnilistTitleLang lang) => switch (lang) {
         AnilistTitleLang.romaji => detail?.romaji,

@@ -19,12 +19,13 @@ Future<void> openAnilistWatchOrder(
   required int mediaId,
   required String title,
   bool graph = false,
+  bool manga = false,
   AnilistRelationsLinks links = const AnilistRelationsLinks(),
 }) =>
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => graph
           ? AnilistRelationGraphScreen(mediaId: mediaId, title: title, links: links)
-          : AnilistWatchOrderScreen(mediaId: mediaId, title: title, links: links),
+          : AnilistWatchOrderScreen(mediaId: mediaId, title: title, links: links, manga: manga),
     ));
 
 /// Opens the relation graph of the AniList title [mediaId]. [statuses] are the user's list
@@ -116,8 +117,9 @@ class AnilistRelationsLinks {
 
   static bool _hasSession() => UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
-  /// The user's list of each of [kinds] (kept by the list service for a minute: usually no
-  /// request).
+  /// The user's list of each of [kinds]: the rows the list service holds when it has them
+  /// (no request, even past its one-minute freshness: the app's own edits are put in them),
+  /// else one read of the list.
   Future<AnilistListStatuses> statuses(List<AnilistRelationKind> kinds) async {
     if (!canEdit) return AnilistListStatuses.empty;
     final byKind = <AnilistRelationKind, Map<int, ListEntryView>>{};
@@ -125,7 +127,7 @@ class AnilistRelationsLinks {
       for (final kind in kinds)
         () async {
           try {
-            final list = await lists.all(kind.category);
+            final list = lists.keptEntries(kind.category) ?? await lists.all(kind.category);
             byKind[kind] = {for (final e in list) e.id: e};
           } catch (_) {
             // A dead session or the network: the titles show without status.

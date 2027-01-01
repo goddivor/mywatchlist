@@ -79,15 +79,16 @@ class _Kept {
 ///   (`Page.media(onList: true)`), then only their episodes (`mediaId_in`): a page or two a
 ///   month instead of hundreds of episodes.
 /// - Pages go out in batches ([AnilistGraphql.batch], [pagesPerRequest] aliases per request,
-///   several weeks at once), weeks are kept [ttl] and a week asked twice shares one load.
-///   Nothing is polled.
+///   several weeks at once), weeks are kept [ttl] (30 minutes) and a week asked twice shares
+///   one load; [peekWeeks] gives kept weeks without waiting (the page reopens with no
+///   spinner and no request). Nothing is polled.
 class AnilistCalendarSource {
   AnilistCalendarSource({
     AnilistGraphql? client,
     AnilistDiscoverService? discover,
     String Function()? titleLang,
     DateTime Function()? clock,
-    this.ttl = const Duration(minutes: 15),
+    this.ttl = const Duration(minutes: 30),
   })  : _client = client,
         _discover = discover,
         _titleLang = titleLang ?? (() => Preferences.general.preferredTitle.name),
@@ -116,9 +117,44 @@ class AnilistCalendarSource {
   bool get signedIn => _disc.signedIn;
 
   final Map<_WeekKey, _Kept> _weeks = {};
+
+  /// The adult setting of the last read (what [peekWeeks] keys on).
+  bool? _lastAdult;
+
+  /// Requests this source sent (tests, diagnostics).
+  int requests = 0;
   final Map<_WeekKey, Future<List<AnilistCalendarEpisode>>> _loading = {};
   ({DateTime at, Map<int, AnilistCalendarEntry> entries, Map<int, AnilistMedia> media})? _list;
   Future<({Map<int, AnilistCalendarEntry> entries, Map<int, AnilistMedia> media})>? _listLoading;
+
+  /// The kept episodes of the weeks starting on [weekStarts] when all are kept and fresh,
+  /// soonest first; null otherwise (then [weeks] reads them).
+  List<AnilistCalendarEpisode>? peekWeeks(
+    Iterable<DateTime> weekStarts, {
+    required bool mine,
+    required TimezonePref zone,
+  }) {
+    final adult = _lastAdult;
+    if (adult == null) return null;
+    final auth = signedIn;
+    final lang = _titleLang();
+    final now = _clock();
+    final out = <AnilistCalendarEpisode>[];
+    for (final d in weekStarts) {
+      final kept = _weeks[(
+        mine: mine && auth,
+        start: DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch,
+        auth: auth,
+        adult: adult,
+        zone: zone.name,
+        lang: lang,
+      )];
+      if (kept == null || now.difference(kept.at) >= ttl) return null;
+      out.addAll(kept.items);
+    }
+    out.sort((a, b) => a.at.compareTo(b.at));
+    return out;
+  }
 
   /// Forgets every week and the list (account change, pull to refresh).
   void clear() {
@@ -145,6 +181,7 @@ class AnilistCalendarSource {
     final auth = signedIn;
     final mineNow = mine && auth;
     final adult = await _disc.adultAllowed();
+    _lastAdult = adult;
     final lang = _titleLang();
     final now = _clock();
     _WeekKey keyOf(DateTime d) => (
@@ -170,9 +207,12 @@ class AnilistCalendarSource {
         final key = keyOf(missing[i]);
         final one = load.then((all) => all[i]);
         _loading[key] = one;
-        one.then((items) {
-          _weeks[key] = _Kept(_clock(), items);
-        }).catchError((Object _) {}).whenComplete(() => _loading.remove(key));
+        one
+            .then((items) {
+              _weeks[key] = _Kept(_clock(), items);
+            })
+            .catchError((Object _) {})
+            .whenComplete(() => _loading.remove(key));
       }
     }
     final out = <AnilistCalendarEpisode>[];
@@ -250,6 +290,7 @@ class AnilistCalendarSource {
                 }
               }''',
         };
+        requests++;
         final batch = await _gql.batch(
           parts,
           variables: {if (ids != null) 'ids': GqlVar('[Int]', ids)},
@@ -277,6 +318,7 @@ class AnilistCalendarSource {
         final entries = <int, AnilistCalendarEntry>{};
         final media = <int, AnilistMedia>{};
         for (var page = 1; page <= 10; page++) {
+          requests++;
           final data = await _gql.query('''
             query (\$page: Int) {
               Page(page: \$page, perPage: 50) {

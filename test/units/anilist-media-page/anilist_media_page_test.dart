@@ -15,7 +15,6 @@ import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/services/api/Anilist/meta/anilist_art_client.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/Anilist/list/anilist_entry_editor.dart';
-import 'package:mywatchlist/widgets/Anilist/media/anilist_media_entry.dart';
 import 'package:mywatchlist/widgets/Anilist/media/anilist_media_format.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -352,7 +351,7 @@ void main() {
       expect(d!.entry, isNull);
     });
 
-    test('keeps the page ten minutes', () async {
+    test('keeps the page thirty minutes', () async {
       final fake = _Fake();
       final service = fake.service();
       await service.detail(154587);
@@ -364,37 +363,6 @@ void main() {
   });
 
   group('rules', () {
-    final today = DateTime(2026, 10, 29);
-    AnilistListEntry entry(String status, int progress, {String? completed, int repeat = 0}) =>
-        AnilistListEntry(
-          entryId: 1,
-          mediaId: 2,
-          category: 'anime',
-          status: status,
-          progress: progress,
-          repeat: repeat,
-          scoreRaw: 75,
-          completedAt: completed,
-        );
-
-    test('+1 sends the progress alone, never the score', () {
-      final vars = anilistPlusOne(entry('CURRENT', 3), total: 12, today: today).toVariables();
-      expect(vars['progress'], 4);
-      expect(vars.containsKey('score'), isFalse);
-      expect(vars.containsKey('scoreRaw'), isFalse);
-      expect(vars.containsKey('status'), isFalse);
-    });
-
-    test('+1 on a planned title starts it; the last episode completes it', () {
-      final start = anilistPlusOne(entry('PLANNING', 0), total: 12, today: today).toVariables();
-      expect(start['status'], 'CURRENT');
-      expect(start['startedAt'], isNotNull);
-      final last = anilistPlusOne(entry('REPEATING', 11, repeat: 1), total: 12, today: today).toVariables();
-      expect(last['status'], 'COMPLETED');
-      expect(last['repeat'], 2);
-      expect(last['completedAt'], isNotNull);
-    });
-
     test('a vote moves the rating by the difference', () {
       const r = AnilistRecommendation(
         id: 1,
@@ -452,23 +420,16 @@ void main() {
       expect(find.textContaining('Time Skip'), findsOneWidget);
     });
 
-    testWidgets('signed in: entry card, followed users, and +1 writes the progress only', (tester) async {
+    testWidgets('signed in: no entry card (status on the header and the list button), followed users',
+        (tester) async {
       final fake = _Fake(entry: _entry);
       await pumpPage(tester, fake, signedIn: true);
-      expect(find.text('6 / 28'), findsWidgets);
-      expect(find.text('8.5'), findsWidgets);
+      expect(find.text('6 / 28'), findsWidgets); // the header's progress
+      expect(find.byTooltip('Add one'), findsNothing);
       expect(find.text('Continue watching'), findsOneWidget);
       expect(find.text('Friend'), findsOneWidget);
       expect(find.text('Episode 7 Discussion'), findsOneWidget);
       expect(fake.writes, isEmpty);
-
-      await tester.tap(find.byTooltip('Add one'));
-      await tester.pumpAndSettle();
-      final save = fake.writes.single;
-      expect(save['query'], contains('SaveMediaListEntry'));
-      expect((save['variables'] as Map)['progress'], 7);
-      expect((save['variables'] as Map).containsKey('scoreRaw'), isFalse);
-      expect(find.text('7 / 28'), findsWidgets);
     });
 
     testWidgets('favourite and recommendation vote are written only on tap', (tester) async {

@@ -13,7 +13,6 @@ import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart' show AnilistF
 import 'package:mywatchlist/pages/Anilist/anilist_search_page.dart';
 import 'package:mywatchlist/screens/Anilist/detail/anilist_detail_data.dart';
 import 'package:mywatchlist/screens/Anilist/detail/anilist_detail_host.dart';
-import 'package:mywatchlist/screens/Anilist/detail/anilist_detail_lists.dart';
 import 'package:mywatchlist/screens/Anilist/detail/anilist_detail_parts.dart';
 import 'package:mywatchlist/screens/Anilist/detail/anilist_detail_sections.dart';
 import 'package:mywatchlist/screens/Anilist/detail/anilist_detail_widgets.dart';
@@ -21,13 +20,18 @@ import 'package:mywatchlist/screens/Anilist/detail/anilist_episode_sheet.dart';
 import 'package:mywatchlist/screens/Anilist/detail/anilist_section_prefs.dart';
 import 'package:mywatchlist/screens/Anilist/detail/header/anilist_detail_header.dart';
 import 'package:mywatchlist/screens/Anilist/detail/sections/anilist_episodes_section.dart';
+import 'package:mywatchlist/screens/Anilist/detail/sections/anilist_community_sections.dart' show AnilistActivityRow;
 import 'package:mywatchlist/screens/Anilist/detail/sections/anilist_info_sections.dart' show AnilistMoreInfo;
 import 'package:mywatchlist/screens/Anilist/detail/sections/anilist_stats_sections.dart' show openAnilistRanking;
+import 'package:mywatchlist/screens/Anilist/detail/sections/anilist_titles_sections.dart'
+    show anilistLinkedEntry, anilistRatingCaption;
+import 'package:mywatchlist/screens/Anilist/person/anilist_full_cast_screen.dart';
 import 'package:mywatchlist/screens/Anilist/relations/anilist_relations_routes.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_relations_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/services/api/Anilist/meta/anilist_art_client.dart';
 import 'package:mywatchlist/utils/web_launcher.dart' show openLink;
@@ -49,10 +53,13 @@ import 'package:share_plus/share_plus.dart';
 /// the banner, logo and cover card, a tab bar synced with the scroll position, the user's
 /// ordered sections and the list button.
 ///
-/// Data: AniList only (one batched read on open, [AnilistMediaDetailService], kept per user,
-/// title language and adult setting; the voice actors of another language and the recent
-/// activity are read when asked for), plus the title logo of the metadata API
-/// (`/art/anilist/{id}`). Nothing is written to AniList except on the user's tap.
+/// Data: AniList only (one batched read on open, [AnilistMediaDetailService], kept 30 minutes
+/// per user, title language and adult setting: coming back to a title sends nothing; the
+/// voice actors of another language, the recent activity and the rest of a long schedule are
+/// read when asked for and kept the same way), plus the title logo of the metadata API
+/// (`/art/anilist/{id}`, kept for the session). The user's entry of a kept page is matched
+/// with the list the app holds (no request), so an edit made from My List shows. Nothing is
+/// written to AniList except on the user's tap.
 class AnilistDetailScreen extends StatefulWidget {
   final int id;
 
@@ -92,7 +99,8 @@ class AnilistDetailScreen extends StatefulWidget {
 }
 
 @visibleForTesting
-class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerProviderStateMixin
+class AnilistDetailScreenState extends State<AnilistDetailScreen>
+    with TickerProviderStateMixin
     implements AnilistDetailHost {
   final GlobalKey _listKey = GlobalKey();
   double _pinnedExtent = AnilistDetailHeader.toolbarHeight + AnilistDetailHeader.tabBarHeight;
@@ -119,16 +127,16 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
   final ValueNotifier<bool> _fabExtended = ValueNotifier(true);
   bool _refreshScheduled = false;
   bool _editing = false;
-  bool _stepping = false;
   int _generation = 0;
 
   String _voiceLanguage = 'JAPANESE';
   final Map<String, List<AnilistCastEdge>> _cast = {};
+  bool _scheduleAsked = false;
 
   late final AnilistMediaDetailService _service = widget.service ?? AnilistMediaDetailService.instance;
   late final AnilistArtClient _art = widget.art ?? AnilistArtClient.instance;
+  AnilistListService get _lists => widget.lists ?? AnilistListService.instance;
   AnilistActions get _favourites => widget.actions ?? AnilistActions.instance;
-  AnilistListWrite get _write => widget.write ?? AnilistListWrite.instance;
 
   @override
   late final AnilistSocialService social = widget.social ?? AnilistSocialService(signedIn: _service.signedIn);
@@ -143,9 +151,6 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
   int get generation => _generation;
 
   @override
-  bool get stepping => _stepping;
-
-  @override
   String get voiceLanguage => _voiceLanguage;
 
   @override
@@ -155,7 +160,8 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
   @override
   void initState() {
     super.initState();
-    final known = _service.peek(widget.id);
+    final peeked = _service.peek(widget.id);
+    final known = peeked == null ? null : _withListEntry(peeked);
     final art = _art.peek(widget.id);
     _data = AnilistDetailData(
       id: widget.id,
@@ -184,6 +190,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
     _scroll.dispose();
     _tabController.dispose();
     _fabExtended.dispose();
+    _detailChanges.dispose();
     super.dispose();
   }
 
@@ -195,10 +202,24 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
     _langPicked = true;
   }
 
+  /// [d] with the user's entry as the list the app holds has it, when that one is newer (an
+  /// edit from My List or another page after the page was kept). No request: a list not in
+  /// memory changes nothing, and an entry removed elsewhere shows until the page is read again.
+  AnilistMediaDetail _withListEntry(AnilistMediaDetail d) {
+    if (!_service.signedIn) return d;
+    final listed = _lists.detailOf(d.category, d.id);
+    if (listed == null) return d;
+    final mine = d.entry;
+    final newer = mine == null ||
+        (listed.updatedAt != null && (mine.updatedAt == null || listed.updatedAt!.isAfter(mine.updatedAt!)));
+    return newer ? d.copyWith(entry: listed) : d;
+  }
+
   /// Keeps [data]; the answers that arrive before the next frame share one rebuild.
   void _update(AnilistDetailData data) {
     if (!mounted) return;
     _data = data;
+    _detailChanges.value++;
     _pickLang();
     if (_refreshScheduled) return;
     _refreshScheduled = true;
@@ -219,14 +240,18 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
     if (force) {
       _generation++;
       _cast.clear();
+      _scheduleAsked = false;
+      _service.invalidate(widget.id);
     }
     unawaited(_loadArt(force: force));
     try {
-      final found = await _service.detail(widget.id, force: force);
-      if (found == null) {
+      final read = await _service.detail(widget.id, force: force);
+      if (read == null) {
         if (_data.detail == null) _update(_data.copyWith(state: AnilistDetailLoadState.notFound));
         return;
       }
+      final found = _withListEntry(read);
+      if (!identical(found, read)) _service.keep(found);
       _update(_data.copyWith(detail: found, state: AnilistDetailLoadState.loaded));
       if (_voiceLanguage != 'JAPANESE' && !_cast.containsKey(_voiceLanguage)) {
         unawaited(_loadCast(_voiceLanguage));
@@ -244,7 +269,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
 
   Future<void> _loadCast(String language) async {
     try {
-      final page = await _service.characters(widget.id, language: language, perPage: 12);
+      final page = await _service.characters(widget.id, language: language, perPage: AnilistMediaDetail.peoplePerPage);
       if (!mounted) return;
       _cast[language] = page.items;
     } catch (_) {
@@ -304,7 +329,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
     }
     if (!mounted) return;
     final result = await editAnilistTitleEntry(context, target,
-        write: widget.write, lists: widget.lists, editor: widget.editor);
+        write: widget.write, lists: widget.lists, editor: widget.editor, details: _service);
     if (!mounted || result == null) return;
     final status = switch (result) {
       AnilistEditSaved(detail: final saved) => saved.status,
@@ -325,6 +350,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
         write: widget.write,
         lists: widget.lists,
         editor: widget.editor,
+        details: _service,
       );
       if (!mounted || result == null) return;
       final now = _data.detail!;
@@ -340,25 +366,6 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
   }
 
   @override
-  Future<void> plusOne() async {
-    final d = _data.detail;
-    final entry = d?.entry;
-    if (d == null || entry == null || _stepping) return;
-    _stepping = true;
-    _refreshSections();
-    final input = anilistPlusOne(entry, total: d.total, today: now());
-    final saved = await runAnilistWrite(context, () => _write.save(input), service: social);
-    _stepping = false;
-    if (!mounted) return;
-    if (saved == null) {
-      _refreshSections();
-      return;
-    }
-    (widget.lists ?? AnilistListService.instance).invalidate(d.category);
-    _keep(_data.detail!.copyWith(entry: entry.merge(saved)));
-  }
-
-  @override
   Future<void> vote(AnilistRecommendation r, AnilistRecommendationVote vote) async {
     final d = _data.detail;
     if (d == null) return;
@@ -367,6 +374,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
       return true;
     }, service: social);
     if (done != true || !mounted) return;
+    _service.forgetRecommendations(d.id);
     final voted = r.voted(vote);
     _keep(_data.detail!.copyWith(recommendations: [
       for (final x in _data.detail!.recommendations) x.media.id == r.media.id ? voted : x,
@@ -409,10 +417,26 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
     ));
   }
 
+  /// A long show's page holds the first 50 aired dates: the others are read once, when the
+  /// episodes are opened.
+  Future<void> _loadSchedule() async {
+    final d = _data.detail;
+    if (d == null || !d.moreAired || _scheduleAsked) return;
+    _scheduleAsked = true;
+    try {
+      final aired = await _service.airedSchedule(d.id);
+      if (!mounted || aired.isEmpty) return;
+      _keep(_data.detail!.copyWith(aired: aired, moreAired: false));
+    } catch (_) {
+      _scheduleAsked = false; // asked again on the next open
+    }
+  }
+
   @override
   void openEpisode(AnilistEpisode episode) {
     final d = _data.detail;
     if (d == null) return;
+    unawaited(_loadSchedule());
     final all = anilistEpisodes(d);
     final index = all.indexOf(episode);
     unawaited(showAnilistEpisodeSheet(
@@ -432,45 +456,71 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
   void openEpisodes() {
     final d = _data.detail;
     if (d == null) return;
-    unawaited(_push<void>(AnilistEpisodesScreen(detail: d, title: _title, now: now(), onOpen: openEpisode)));
+    unawaited(_loadSchedule());
+    unawaited(_push<void>(ListenableBuilder(
+      listenable: _detailChanges,
+      builder: (context, _) =>
+          AnilistEpisodesScreen(detail: _data.detail ?? d, title: _title, now: now(), onOpen: openEpisode),
+    )));
+  }
+
+  /// Ticks when the page's data changes (the episodes screen follows the late schedule).
+  final ValueNotifier<int> _detailChanges = ValueNotifier(0);
+
+  void _openCast(int tab) {
+    final d = _data.detail;
+    unawaited(_push<void>(AnilistFullCastScreen(
+      mediaId: widget.id,
+      title: _title,
+      initialTab: tab,
+      language: _voiceLanguage,
+      isAnime: _data.isAnime,
+      firstCast: d == null || characters == null
+          ? null
+          : AnilistPeoplePage(characters!,
+              hasNext: _voiceLanguage == 'JAPANESE'
+                  ? d.moreCharacters
+                  : characters!.length >= AnilistMediaDetail.peoplePerPage),
+      firstStaff: d == null ? null : AnilistPeoplePage(d.staff, hasNext: d.moreStaff),
+      service: _service,
+    )));
   }
 
   @override
-  void openAllCharacters() => unawaited(_push<void>(AnilistCharactersScreen(
-        mediaId: widget.id,
-        title: _title,
-        language: _voiceLanguage,
-        isAnime: _data.isAnime,
-        service: _service,
-      )));
+  void openAllCharacters() => _openCast(0);
 
   @override
-  void openAllStaff() {
-    final pager = AnilistPager<AnilistStaffEdge>((page) => _service.staff(widget.id, page: page));
-    unawaited(_push<void>(AnilistPagedScreen<AnilistStaffEdge>(
-      title: S.current.Dh_Tab_Staff,
-      pager: pager,
-      empty: S.current.Amp_No_Staff,
-      itemBuilder: (_, e) => AnilistStaffCard(edge: e),
-    )).whenComplete(pager.dispose));
-  }
+  void openAllStaff() => _openCast(1);
 
   @override
   void openAllRecommendations() {
-    final pager = AnilistPager<AnilistRecommendation>((page) => _service.recommendations(widget.id, page: page));
+    final d = _data.detail;
+    final first = d?.recommendations ?? const <AnilistRecommendation>[];
+    var offset = 0;
+    final pager = AnilistPager<AnilistRecommendation>.seeded((_) async {
+      final at = AnilistMediaDetailService.alignedPage(offset);
+      final page = await _service.recommendations(widget.id, page: at.page, perPage: at.perPage);
+      offset += at.perPage;
+      return page;
+    }, first: first, hasNext: d?.moreRecommendations ?? true);
+    offset = first.length;
     _recommendationPager = pager;
     unawaited(_push<void>(AnilistPagedScreen<AnilistRecommendation>(
       title: S.current.Dh_Tab_Recommendations,
       pager: pager,
       empty: S.current.Amp_No_Recommendations,
-      gridWidth: 120,
-      gridHeight: 248,
+      gridWidth: AnilistEntryCardRow.cardWidth,
+      gridHeight: AnilistEntryCardRow.cardHeight(context) + 36,
       actions: [
         IconButton(tooltip: S.current.Amp_Recommend, icon: const Icon(Icons.add), onPressed: _recommend),
       ],
-      itemBuilder: (_, r) => AnilistTitleCard(
-        media: r.media,
-        footer: AnilistVoteBar(recommendation: r, onVote: (v) => vote(r, v)),
+      itemBuilder: (context, r) => anilistDetailTitleCard(
+        context,
+        key: ValueKey('anilist-rec-${r.media.id}'),
+        entry: anilistLinkedEntry(_data, r.media, caption: anilistRatingCaption(r)),
+        onOpen: () => openTitle(r.media),
+        onEdit: _data.signedIn ? () => editLinked(r.media) : null,
+        footer: SizedBox(height: 36, child: AnilistVoteBar(recommendation: r, onVote: (v) => vote(r, v))),
       ),
     )).whenComplete(() {
       if (identical(_recommendationPager, pager)) _recommendationPager = null;
@@ -491,8 +541,28 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
       )));
 
   @override
+  Future<List<AnilistActivity>> recentActivity() => _service.remember('${widget.id}|activity',
+      () async => (await social.activities(mediaId: widget.id, perPage: AnilistActivityRow.maxRows)).items);
+
+  AnilistFranchiseGraph? _franchiseFrom;
+  int? _franchiseCount;
+
+  @override
+  int? get franchiseEntries {
+    final g = AnilistRelationsService.instance.peek(widget.id);
+    if (g == null || !g.complete) return null;
+    if (!identical(g, _franchiseFrom)) {
+      _franchiseFrom = g;
+      final kind = g.nodes[widget.id]?.kind ?? g.rootKind;
+      _franchiseCount = g.orderFor(kind, focusId: widget.id).totalCount;
+    }
+    return _franchiseCount;
+  }
+
+  @override
   void openWatchOrder({bool graph = false}) =>
-      unawaited(openAnilistWatchOrder(context, mediaId: widget.id, title: _title, graph: graph));
+      unawaited(openAnilistWatchOrder(context, mediaId: widget.id, title: _title, graph: graph, manga: !_data.isAnime)
+          .whenComplete(_refreshSections));
 
   @override
   void openUrl(String url) => unawaited(openLink(context, url));
@@ -795,7 +865,8 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen> with TickerPro
       if (d != null)
         IconButton(
           tooltip: d.isFavourite ? s.Alp_Remove_Favourite : s.Alp_Add_Favourite,
-          icon: Icon(d.isFavourite ? Icons.favorite : Icons.favorite_border, color: d.isFavourite ? scheme.error : null),
+          icon:
+              Icon(d.isFavourite ? Icons.favorite : Icons.favorite_border, color: d.isFavourite ? scheme.error : null),
           onPressed: _toggleFavourite,
         ),
       if (d != null)
