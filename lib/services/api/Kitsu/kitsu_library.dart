@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
@@ -157,12 +159,57 @@ class KitsuLibrary {
     };
   }
 
-  /// Sends [attributes] to library entry [entryId].
-  Future<void> update(String entryId, Map<String, Object?> attributes) async {
-    await http.patchJson('/library-entries/$entryId', {
+  /// Sends [attributes] to library entry [entryId] (one PATCH, never replayed); answers the
+  /// entry's attributes as Kitsu now holds them ([attributes] when the answer has none).
+  Future<Map<String, Object?>> update(String entryId, Map<String, Object?> attributes) async {
+    final json = await http.patchJson('/library-entries/$entryId', {
       'data': {'id': entryId, 'type': 'libraryEntries', 'attributes': attributes},
     });
+    final data = KitsuDocument.from(json).data;
+    final answered = data.isEmpty ? const <String, dynamic>{} : kitsuAttrs(data.first);
+    return answered.isEmpty ? attributes : {...attributes, ...answered};
   }
+
+  static const Map<String, String> _jsonApi = {'Accept': KitsuHttp.mime, 'Content-Type': KitsuHttp.mime};
+
+  /// Gives every entry of [entryIds] the status [status] in ONE request (Kitsu's
+  /// `PATCH /library-entries/_bulk?filter[id]=…`, the site's bulk edit). Sent once: a failure
+  /// is never replayed.
+  Future<void> bulkStatus(List<String> entryIds, ListEntryStatus status) async {
+    if (entryIds.isEmpty) return;
+    final response = await http.transport.send(
+      'PATCH',
+      http.uri('/library-entries/_bulk', {'filter[id]': entryIds.join(',')}),
+      headers: _jsonApi,
+      body: jsonEncode({
+        'data': {
+          'attributes': {'status': kitsuStatusOf(status)},
+        },
+      }),
+      auth: true,
+      write: true,
+      label: '/library-entries/_bulk',
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) throw KitsuHttpError(response.statusCode);
+  }
+
+  /// Removes every entry of [entryIds] from the library in ONE request
+  /// (`DELETE /library-entries/_bulk?filter[id]=…`). Sent once.
+  Future<void> bulkRemove(List<String> entryIds) async {
+    if (entryIds.isEmpty) return;
+    final response = await http.transport.send(
+      'DELETE',
+      http.uri('/library-entries/_bulk', {'filter[id]': entryIds.join(',')}),
+      headers: _jsonApi,
+      auth: true,
+      write: true,
+      label: '/library-entries/_bulk',
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) throw KitsuHttpError(response.statusCode);
+  }
+
+  /// Removes library entry [entryId]. Sent once.
+  Future<void> remove(String entryId) => http.deleteJson('/library-entries/$entryId');
 
   /// The library-entry id of media [mediaId], null when it is not on the list.
   Future<String?> entryIdOf(int mediaId, {required bool isAnime}) async {

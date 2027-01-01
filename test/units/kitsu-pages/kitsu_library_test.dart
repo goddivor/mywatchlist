@@ -11,7 +11,8 @@ import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show SortDirec
 import 'package:mywatchlist/widgets/Kitsu/kitsu_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../kitsu-rework-foundation/fakes.dart';
@@ -152,18 +153,18 @@ void main() {
 
   group('KitsuUserListAdapter', () {
     KitsuUserListAdapter adapter(FakeKitsu fake,
-            {Future<SyncEntry?> Function(BuildContext, ListEntryView, SyncEntry)? editor}) =>
+            {KitsuListSheet? sheet}) =>
         KitsuUserListAdapter(
           library: KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42')),
           owner: () => 'me',
           clock: () => DateTime.utc(2024, 6, 1),
-          editor: editor,
+          sheet: sheet,
         );
 
-    test('only the last update is sorted by Kitsu', () {
+    test('the whole list is sorted on the device', () {
       final a = adapter(library());
       expect(a.tracker.name, 'kitsu');
-      expect(a.apiSort('anime', 'list_updated_at', SortDirection.descending), '-progressedAt');
+      expect(a.apiSort('anime', 'list_updated_at', SortDirection.descending), isNull);
       expect(a.apiSort('anime', 'list_score', SortDirection.descending), isNull);
       expect(a.sortOptions('anime').map((o) => o.key), isNot(contains('priority')));
       expect(a.sortOptions('manga').map((o) => o.key), isNot(contains('num_scoring_users')));
@@ -199,13 +200,18 @@ void main() {
       expect(a.isSessionExpired(const KitsuHttpError(500)), isFalse);
     });
 
-    testWidgets('the editor result updates the entry', (tester) async {
+    testWidgets('the Kitsu sheet result updates the entry', (tester) async {
       final fake = library();
-      final a = adapter(fake, editor: (context, entry, initial) async {
-        expect(initial.status, 'watching');
-        expect(initial.entryId, '900');
-        return const SyncEntry(
-            status: 'completed', score: 9.5, progress: 12, finishDate: '2024-06-01', entryId: '900');
+      final a = adapter(fake, sheet: (context, entry, initial) async {
+        expect(initial?.status, ListEntryStatus.current);
+        expect(initial?.id, '900');
+        expect(initial?.rating, 15);
+        return KitsuEntrySaved(KitsuMyEntry(
+            id: '900',
+            status: ListEntryStatus.completed,
+            rating: 19,
+            progress: 12,
+            finishedAt: DateTime.utc(2024, 6, 1, 12)));
       });
       late BuildContext context;
       await tester.pumpWidget(MaterialApp(
