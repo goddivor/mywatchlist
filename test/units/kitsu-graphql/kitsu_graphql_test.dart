@@ -135,9 +135,6 @@ void main() {
       expect(d.streamingLinks.first.subs, ['en']);
       expect(d.relations.map((r) => r.kind), contains('SEQUEL'));
       expect(d.relations.firstWhere((r) => r.kind == 'ADAPTATION').media.kind, KitsuMediaKind.manga);
-      expect(d.malId, 52991);
-      expect(d.anilistId, 154587);
-      expect(d.externalId('ANIDB'), anyOf(isNull, isNotEmpty));
       expect(d.categories.map((c) => c.slug), contains('fantasy'));
       expect(d.categories.firstWhere((c) => c.slug == 'fantasy').title, 'Fantasy');
       expect(d.poster!.url, startsWith('https://media.kitsu.app/'));
@@ -176,7 +173,7 @@ void main() {
       expect(withVoice.voice!.name, isNotEmpty);
       expect(withVoice.role, anyOf('MAIN', 'RECURRING', 'BACKGROUND', 'CAMEO'));
       expect(d.staff.nodes.first.role, isNotEmpty);
-      expect(d.quotes.first.lines.first.text, isNotEmpty);
+      expect(d.quotes.nodes.first.lines.first.text, isNotEmpty);
       expect(d.streamingLinks, isNotEmpty);
     });
 
@@ -187,7 +184,6 @@ void main() {
       expect(d.units.nodes.map((c) => c.number), [1, 2, 3, 4, 5]);
       expect(d.streamingLinks, isEmpty);
       expect(d.youtubeTrailerVideoId, isNull);
-      expect(d.malId, isNotNull);
     });
 
     test('unknown title is null', () async {
@@ -204,6 +200,10 @@ void main() {
           contains(r'findMangaById(id: $key)'));
       expect(KitsuGraphql.mediaDetailDocument(KitsuMediaKind.manga, bySlug: false),
           isNot(contains('streamingLinks')));
+      expect(KitsuGraphql.mediaDetailDocument(KitsuMediaKind.anime, bySlug: false), isNot(contains('mappings')),
+          reason: 'the Kitsu app links no other site');
+      expect(KitsuGraphql.mediaDetailDocument(KitsuMediaKind.anime, bySlug: false), isNot(contains('myLibraryEntry')));
+      expect(KitsuGraphql.mediaDetailDocument(KitsuMediaKind.anime, bySlug: false, mine: true), contains('myLibraryEntry'));
     });
 
     test('paged connections of a title', () async {
