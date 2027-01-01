@@ -95,7 +95,9 @@ class SimklDetailService {
     _kept.removeWhere((k, _) => k.endsWith(':$simklId'));
   }
 
-  static String titleKey(int id, [SimklKind kind = SimklKind.anime]) => '${kind.name}:title:$id';
+  /// The record is titled for the profile's language: each language has its own entry.
+  static String titleKey(int id, [SimklKind kind = SimklKind.anime, SimklTitleLanguage? lang]) =>
+      '${kind.name}:title:${(lang ?? SimklTitlePreference.language).name}:$id';
   static String episodesKey(int id, [SimklKind kind = SimklKind.anime]) => '${kind.name}:episodes:$id';
   static String pageKey(int id, [SimklKind kind = SimklKind.anime]) => '${kind.name}:page:$id';
   static String reviewsKey(int id, [SimklKind kind = SimklKind.anime]) => '${kind.name}:reviews:$id';
@@ -109,18 +111,20 @@ class SimklDetailService {
       '${pageUrl(id, slug, kind)}/$sub/';
 
   /// The full record. Throws [SimklTitleNotFound] for an unknown id.
-  Future<SimklTitle> title(int id, {SimklKind kind = SimklKind.anime, bool force = false}) =>
-      _cached(titleKey(id, kind), () async {
+  Future<SimklTitle> title(int id, {SimklKind kind = SimklKind.anime, bool force = false}) {
+    final lang = SimklTitlePreference.language;
+    return _cached(titleKey(id, kind, lang), () async {
         final data = await _client.getPublic('/${kind.api}/$id');
         final title = SimklTitle.fromJson(
           data,
           fallbackId: id,
-          language: SimklTitlePreference.language,
+          language: lang,
           kind: kind,
         );
         if (title == null) throw SimklTitleNotFound(id);
         return title;
       }, force: force);
+  }
 
   /// The episodes and specials, in Simkl's order (a movie has none).
   Future<List<SimklEpisode>> episodes(int id, {SimklKind kind = SimklKind.anime, bool force = false}) {
