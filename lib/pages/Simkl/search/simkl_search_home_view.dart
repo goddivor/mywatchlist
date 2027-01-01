@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Simkl/search/simkl_search_filters.dart';
 import 'package:mywatchlist/pages/Simkl/search/simkl_search_history.dart';
+import 'package:mywatchlist/pages/Simkl/search/simkl_search_people.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
+import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_client.dart';
 import 'package:mywatchlist/widgets/Simkl/explore/simkl_explore_sections.dart' show SimklRankingsRow;
 import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
+import 'package:mywatchlist/widgets/Simkl/person/simkl_tmdb_person_card.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
@@ -15,9 +18,14 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 class SimklSuggestions {
   final String query;
   final List<SimklSearchHit> items;
+
+  /// The first people matching [query] when the search is over people.
+  final List<SimklTmdbListItem> people;
   final bool loading;
 
-  const SimklSuggestions({this.query = '', this.items = const [], this.loading = false});
+  const SimklSuggestions({this.query = '', this.items = const [], this.people = const [], this.loading = false});
+
+  bool get isEmpty => items.isEmpty && people.isEmpty;
 
   static const idle = SimklSuggestions();
 
@@ -26,11 +34,18 @@ class SimklSuggestions {
 
 /// The screen shown before a search, MyAnimeList's: the autocomplete while typing, then the
 /// recent searches, the recently opened titles, the years to browse and the rankings of each
-/// catalogue ([kind] alone when one is picked).
+/// catalogue ([kind] alone when one is picked), and the people trending this week. Over
+/// people ([people]), only the autocomplete, the recent searches and the trending people.
 class SimklSearchHomeView extends StatelessWidget {
   final SimklSearchHistory history;
   final ValueListenable<SimklSuggestions> suggestions;
   final SimklKind? kind;
+
+  /// The search is over people (TMDB's) instead of titles.
+  final bool people;
+
+  /// Test hook for the trending people; defaults to [SimklTmdbClient.instance].
+  final SimklTmdbClient? tmdb;
 
   /// Runs [query] as typed (a past search, "Search for").
   final ValueChanged<String> onQuery;
@@ -48,6 +63,8 @@ class SimklSearchHomeView extends StatelessWidget {
     required this.history,
     required this.suggestions,
     required this.kind,
+    this.people = false,
+    this.tmdb,
     required this.onQuery,
     required this.onYear,
     required this.onOpen,
@@ -65,12 +82,21 @@ class SimklSearchHomeView extends StatelessWidget {
         if (topPadding > 0) SliverToBoxAdapter(child: SizedBox(height: topPadding)),
         _SuggestionsSliver(suggestions: suggestions, onQuery: onQuery, onOpen: onOpen),
         _QueriesSliver(history: history, onQuery: onQuery),
-        _RecentSliver(history: history, onOpen: onOpen),
-        _SectionHeader(S.current.Sxp_By_Year),
-        SliverToBoxAdapter(child: _YearsRow(onYear: onYear)),
-        for (final k in kinds) ...[
-          _SectionHeader(S.current.Sxp_Rankings_Of(simklKindLabel(k))),
-          SliverToBoxAdapter(child: SimklRankingsRow(kind: k)),
+        if (!people) _RecentSliver(history: history, onOpen: onOpen),
+        if (people || kind == null)
+          SliverToBoxAdapter(
+            child: SimklTrendingPeopleRow(
+              client: tmdb,
+              header: (_) => _Header(S.current.Sps_Trending_People),
+            ),
+          ),
+        if (!people) ...[
+          _SectionHeader(S.current.Sxp_By_Year),
+          SliverToBoxAdapter(child: _YearsRow(onYear: onYear)),
+          for (final k in kinds) ...[
+            _SectionHeader(S.current.Sxp_Rankings_Of(simklKindLabel(k))),
+            SliverToBoxAdapter(child: SimklRankingsRow(kind: k)),
+          ],
         ],
         const SliverToBoxAdapter(child: SizedBox(height: 80)),
       ],
@@ -85,25 +111,33 @@ class _SectionHeader extends StatelessWidget {
   const _SectionHeader(this.title, {this.onClear});
 
   @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(child: _Header(title, onClear: onClear));
+}
+
+class _Header extends StatelessWidget {
+  final String title;
+  final VoidCallback? onClear;
+
+  const _Header(this.title, {this.onClear});
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-        child: Row(
-          children: [
-            Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
-            if (onClear != null)
-              TextButton(
-                onPressed: onClear,
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(S.current.Srch_Clear),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      child: Row(
+        children: [
+          Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
+          if (onClear != null)
+            TextButton(
+              onPressed: onClear,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-          ],
-        ),
+              child: Text(S.current.Srch_Clear),
+            ),
+        ],
       ),
     );
   }
@@ -141,7 +175,11 @@ class _SuggestionsSliver extends StatelessWidget {
               itemCount: state.items.length,
               itemBuilder: (context, i) => _SuggestionTile(hit: state.items[i], onOpen: onOpen),
             ),
-            if (!state.loading && state.items.isEmpty)
+            SliverList.builder(
+              itemCount: state.people.length,
+              itemBuilder: (context, i) => SimklTmdbPersonTile(person: state.people[i]),
+            ),
+            if (!state.loading && state.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
