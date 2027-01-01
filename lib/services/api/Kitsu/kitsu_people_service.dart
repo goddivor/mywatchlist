@@ -689,9 +689,9 @@ class KitsuPeopleService {
       '... on Character { id } ... on Person { id } } } } }';
 
   /// `jsonapi`: the character pages kept before were GraphQL's, with no voices.
-  static String characterKey(String id) => 'people:character:jsonapi:$id';
-  static String personKey(String id) => 'people:person:$id';
-  static String companyKey(String id) => 'people:company:$id';
+  static String characterKey(String id) => 'people:character:jsonapi:v2:$id';
+  static String personKey(String id) => 'people:person:v2:$id';
+  static String companyKey(String id) => 'people:company:v2:$id';
   static String favouritesKey(String user) => 'people:favs:$user';
 
   // -- favourites -------------------------------------------------------------

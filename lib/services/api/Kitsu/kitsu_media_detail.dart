@@ -254,7 +254,7 @@ class KitsuMediaDetailService {
 
   /// The key of the page of characters starting at [offset] (JSON:API's page: its size is fixed,
   /// so the key is the offset alone).
-  static String castKey(KitsuMediaKind kind, String id, int offset) => 'title-cast:jsonapi:${kind.path}:$id:$offset';
+  static String castKey(KitsuMediaKind kind, String id, int offset) => 'title-cast:jsonapi:v2:${kind.path}:$id:$offset';
 
   static KitsuPageArgs _castArgs(KitsuPageArgs page) =>
       KitsuPageArgs.afterOffset(kitsuOffsetOf(page.after), first: castPage);
