@@ -61,8 +61,8 @@ Widget anilistRowSkeleton({required double cardWidth, required double cardHeight
 /// A cover with AniList's score as a percentage (anilist.co's red / amber / green scale),
 /// a badge at the bottom (the next or the trending episode) and the title. Fixed size, so a
 /// row never measures its cards. A tap opens the AniList title page.
-class AnilistHomeCard extends StatelessWidget {
-  const AnilistHomeCard({
+class AnilistCoverCard extends StatelessWidget {
+  const AnilistCoverCard({
     super.key,
     required this.media,
     required this.width,
@@ -222,7 +222,7 @@ class AnilistCardRow extends StatelessWidget {
   }
 }
 
-/// A row of [AnilistHomeCard]s.
+/// A row of [AnilistCoverCard]s.
 class AnilistMediaCardRow extends StatelessWidget {
   const AnilistMediaCardRow({
     super.key,
@@ -241,7 +241,7 @@ class AnilistMediaCardRow extends StatelessWidget {
         extent: cardWidth,
         height: cardHeight,
         itemBuilder: (context, i) =>
-            AnilistHomeCard(media: items[i], width: cardWidth, height: cardHeight),
+            AnilistCoverCard(media: items[i], width: cardWidth, height: cardHeight),
       );
 }
 
@@ -260,7 +260,7 @@ class AnilistTrendRow extends StatelessWidget {
         height: cardHeight,
         itemBuilder: (context, i) {
           final t = items[i];
-          return AnilistHomeCard(
+          return AnilistCoverCard(
             media: t.media,
             width: cardWidth,
             height: cardHeight,
@@ -288,7 +288,7 @@ class AnilistRecommendedRow extends StatelessWidget {
         itemBuilder: (context, i) {
           final r = items[i];
           final from = r.from?.title;
-          return AnilistHomeCard(
+          return AnilistCoverCard(
             media: r.to,
             width: cardWidth,
             height: cardHeight,
