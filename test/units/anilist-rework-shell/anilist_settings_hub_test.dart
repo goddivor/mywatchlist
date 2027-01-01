@@ -63,8 +63,8 @@ void main() {
       expect(find.byKey(ValueKey('anilist-settings-${part.name}')), findsOneWidget, reason: part.name);
     }
     expect(find.byKey(const ValueKey('anilist-preferences')), findsOneWidget);
-    expect(find.byKey(const ValueKey('anilist-home-settings')), findsNothing,
-        reason: 'hidden until the AniList home settings exist');
+    expect(find.byKey(const ValueKey('anilist-home-settings')), findsOneWidget,
+        reason: "AniList's own home settings");
   });
 
   test('the hub has no MyAnimeList-only page and no MyAnimeList home layout', () {
