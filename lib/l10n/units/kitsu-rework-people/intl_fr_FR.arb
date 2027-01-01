@@ -1,0 +1,16 @@
+{
+  "@@locale": "fr_FR",
+  "Kpe_Sort_Newest": "Plus récents d'abord",
+  "Kpe_Role_Recurring": "Récurrent",
+  "Kpe_Role_Cameo": "Caméo",
+  "Kpe_Licensor": "Licencié",
+  "Kpe_Serialization": "Prépublication",
+  "Kpe_Lang_Chinese": "Chinois",
+  "Kpe_Lang_Russian": "Russe",
+  "Kpe_Rate_Limited": "Kitsu est surchargé, réessayez dans un instant",
+  "Kpe_Favourite_Failed": "Impossible de mettre à jour vos favoris",
+  "Kpe_Romanized_Name": "Nom romanisé",
+  "Kpe_Name_In": "Nom ({language})",
+  "Kpe_Share_Company": "Partager la société",
+  "Kpe_Company": "Société"
+}

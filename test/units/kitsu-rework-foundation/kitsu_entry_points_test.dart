@@ -5,7 +5,10 @@ import 'package:mywatchlist/pages/Kitsu/kitsu_browse_screen.dart';
 import 'package:mywatchlist/pages/Kitsu/kitsu_search_page.dart';
 import 'package:mywatchlist/screens/Kitsu/person/kitsu_person_routes.dart';
 import 'package:mywatchlist/screens/Kitsu/relations/kitsu_relations_routes.dart';
-import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuMediaKind;
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuGraphql, KitsuMediaKind;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_people_service.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuMedia;
 import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
 
@@ -43,7 +46,13 @@ void main() {
     expect(page.searchable, isTrue);
   });
 
-  testWidgets('the people stubs open a page', (tester) async {
+  testWidgets('the people entry points open a page', (tester) async {
+    // A fake Kitsu that fails: the page opens on its error state, nothing leaves the test.
+    KitsuPeopleService.instance = KitsuPeopleService(
+      graphql: KitsuGraphql(client: MockClient((_) async => http.Response('{}', 500))),
+      signedIn: () => false,
+    );
+    addTearDown(() => KitsuPeopleService.instance = KitsuPeopleService());
     await tester.pumpWidget(MaterialApp(
       home: Builder(
         builder: (context) => TextButton(onPressed: () => openKitsuPerson(context, '1'), child: const Text('go')),

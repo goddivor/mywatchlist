@@ -1,0 +1,17 @@
+{
+  "@@locale": "en",
+  "Kpe_Sort_Newest": "Newest first",
+  "Kpe_Role_Recurring": "Recurring",
+  "Kpe_Role_Cameo": "Cameo",
+  "Kpe_Licensor": "Licensor",
+  "Kpe_Serialization": "Serialization",
+  "Kpe_Lang_Chinese": "Chinese",
+  "Kpe_Lang_Russian": "Russian",
+  "Kpe_Rate_Limited": "Kitsu is busy, try again in a moment",
+  "Kpe_Favourite_Failed": "Could not update your favourites",
+  "Kpe_Romanized_Name": "Romanized name",
+  "Kpe_Name_In": "Name ({language})",
+  "@Kpe_Name_In": { "placeholders": { "language": { "type": "String" } } },
+  "Kpe_Share_Company": "Share company",
+  "Kpe_Company": "Company"
+}
