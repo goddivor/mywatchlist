@@ -1,10 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_character_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_studio_page.dart';
 import 'package:mywatchlist/screens/Anilist/person/anilist_full_cast_screen.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart';
 import 'package:mywatchlist/widgets/Anilist/people/anilist_person_prefs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -167,8 +172,17 @@ void main() {
     });
 
     testWidgets('full cast lists characters then staff', (tester) async {
-      await tester.pumpWidget(
-          peopleApp(AnilistFullCastScreen(mediaId: 1, title: 'Cowboy Bebop', service: fakePeopleService())));
+      final detail = AnilistMediaDetailService(
+        client: AnilistGraphql(
+          sender: (body, {required auth}) async => http.Response(
+            jsonEncode({'data': peopleAnswer(jsonDecode(body) as Map<String, dynamic>)}),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          ),
+        ),
+        signedIn: false,
+      );
+      await tester.pumpWidget(peopleApp(AnilistFullCastScreen(mediaId: 1, title: 'Cowboy Bebop', service: detail)));
       await _settle(tester);
       expect(find.text('Spike Spiegel'), findsOneWidget);
       expect(find.text('Koichi Yamadera'), findsOneWidget);

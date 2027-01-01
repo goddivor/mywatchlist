@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
+import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/Anilist/detail/anilist_detail_sections.dart' show anilistDetailPadding;
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
@@ -140,10 +141,13 @@ class AnilistEntryCardRow extends StatelessWidget {
   final void Function(int index) onOpen;
   final void Function(int index)? onEdit;
 
+  /// A last "View All (N)" item (MAL's Related row) opening every title.
+  final VoidCallback? onSeeAll;
+
   static const double cardWidth = 122;
   static const double cardGap = 10;
 
-  const AnilistEntryCardRow({super.key, required this.entries, required this.onOpen, this.onEdit});
+  const AnilistEntryCardRow({super.key, required this.entries, required this.onOpen, this.onEdit, this.onSeeAll});
 
   static bool _newGrid(BuildContext context) {
     try {
@@ -163,13 +167,6 @@ class AnilistEntryCardRow extends StatelessWidget {
       textScaler: MediaQuery.textScalerOf(context),
       newComfortableGrid: newGrid,
     );
-    final style = EntryCardStyle(
-      showStatus: true,
-      showAiringInfo: false,
-      newComfortableGrid: newGrid,
-      gridShowsGenres: true,
-      hideUserScoreAndProgress: true,
-    );
     final now = DateTime.now();
     return SizedBox(
       height: height,
@@ -177,34 +174,131 @@ class AnilistEntryCardRow extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: anilistDetailPadding),
-        itemCount: entries.length,
+        itemCount: entries.length + (onSeeAll == null ? 0 : 1),
         separatorBuilder: (_, __) => const SizedBox(width: cardGap),
-        itemBuilder: (context, i) => SizedBox(
-          width: cardWidth,
-          height: height,
-          child: EntryGridCard(
-            key: ValueKey('anilist-card-${entries[i].category}-${entries[i].id}-$i'),
-            entry: entries[i],
-            subType: DisplaySubType.comfortable,
-            style: style,
-            now: now,
-            actions: EntryActions(
-              onOpen: (_) => onOpen(i),
-              onEdit: onEdit == null
-                  ? null
-                  : (_) {
-                      HapticFeedback.selectionClick();
-                      onEdit!(i);
-                    },
-              onStep: null,
-              canStep: (_) => false,
-              busy: EntryActions.idleBusy,
+        itemBuilder: (context, i) => i == entries.length
+            ? SizedBox(
+                height: height,
+                child: Center(
+                  child: AnilistTextLink(
+                    key: const ValueKey('anilist-see-all'),
+                    label: '${S.current.View_All} (${entries.length})',
+                    onTap: onSeeAll!,
+                  ),
+                ),
+              )
+            : SizedBox(
+                width: cardWidth,
+                height: height,
+                child: anilistDetailTitleCard(
+                  context,
+                  key: ValueKey('anilist-card-${entries[i].category}-${entries[i].id}-$i'),
+                  entry: entries[i],
+                  newGrid: newGrid,
+                  now: now,
+                  onOpen: () => onOpen(i),
+                  onEdit: onEdit == null ? null : () => onEdit!(i),
+                ),
+              ),
+      ),
+    );
+  }
+
+  /// Whether the list's new comfortable grid is on (the card's look).
+  static bool newGridOf(BuildContext context) => _newGrid(context);
+
+  /// The height of a card [width] wide.
+  static double cardHeight(BuildContext context, {double width = cardWidth}) => dynamicGridCardHeightForWidth(
+        tileWidth: width,
+        subType: DisplaySubType.comfortable,
+        textScaler: MediaQuery.textScalerOf(context),
+        newComfortableGrid: _newGrid(context),
+      );
+}
+
+/// MAL's text link of a section title ("Watch order ›", "12 entries ›", "View All (93) ›"):
+/// muted medium text and a chevron, 48 dp high.
+class AnilistTextLink extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const AnilistTextLink({super.key, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return MergeSemantics(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 2),
+                ExcludeSemantics(child: Icon(Icons.chevron_right_rounded, size: 20, color: cs.onSurfaceVariant)),
+              ],
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// THE title card of the AniList title page (Related, Recommendations and their "View all"):
+/// every linked title is drawn here, so the page switches to another card in one place.
+/// [footer] goes under the card (the votes of a recommendation).
+Widget anilistDetailTitleCard(
+  BuildContext context, {
+  Key? key,
+  required ListEntryView entry,
+  required VoidCallback onOpen,
+  VoidCallback? onEdit,
+  bool? newGrid,
+  DateTime? now,
+  Widget? footer,
+}) {
+  final grid = newGrid ?? AnilistEntryCardRow.newGridOf(context);
+  final card = EntryGridCard(
+    key: key,
+    entry: entry,
+    subType: DisplaySubType.comfortable,
+    style: EntryCardStyle(
+      showStatus: true,
+      showAiringInfo: false,
+      newComfortableGrid: grid,
+      gridShowsGenres: true,
+      hideUserScoreAndProgress: true,
+    ),
+    now: now ?? DateTime.now(),
+    actions: EntryActions(
+      onOpen: (_) => onOpen(),
+      onEdit: onEdit == null
+          ? null
+          : (_) {
+              HapticFeedback.selectionClick();
+              onEdit();
+            },
+      onStep: null,
+      canStep: (_) => false,
+      busy: EntryActions.idleBusy,
+    ),
+  );
+  if (footer == null) return card;
+  return Column(children: [Expanded(child: card), footer]);
 }
 
 /// Small dark label over a picture (the MAL episode card's badges).

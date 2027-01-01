@@ -14,9 +14,6 @@ abstract interface class AnilistDetailHost {
   /// Bumped by a pull to refresh: the lazy blocks (recent activity) load again.
   int get generation;
 
-  /// A "+1" is being written.
-  bool get stepping;
-
   /// The voice actor language of the Characters section (`JAPANESE`…) and its characters
   /// (null while they load; the page's first rows for Japanese).
   String get voiceLanguage;
@@ -28,9 +25,8 @@ abstract interface class AnilistDetailHost {
   /// The AniList editor of a linked title (long press on its card).
   Future<void> editLinked(AnilistTitleRef ref);
 
-  /// The user's entry: the editor, or one more episode / chapter.
+  /// The user's entry: the editor.
   Future<void> edit();
-  Future<void> plusOne();
 
   void vote(AnilistRecommendation r, AnilistRecommendationVote vote);
 
@@ -42,6 +38,13 @@ abstract interface class AnilistDetailHost {
   void openAllReviews();
   void openAllThreads();
   void openActivity();
+
+  /// The title's latest activities (the Community section's block), kept with the page.
+  Future<List<AnilistActivity>> recentActivity();
+
+  /// Entries of the title's watch order once its franchise is known (read by the watch order
+  /// in this session), else null: the Related link then says "Watch order".
+  int? get franchiseEntries;
 
   /// The watch order of the title; [graph] its relation graph.
   void openWatchOrder({bool graph = false});

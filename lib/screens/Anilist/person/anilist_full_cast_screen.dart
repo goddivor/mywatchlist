@@ -5,7 +5,10 @@ import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_character_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_staff_page.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart'
+    show AnilistCastMember, AnilistCrewMember, AnilistPeopleService, AnilistPersonRef;
+import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart' as people show AnilistPeoplePage;
 import 'package:mywatchlist/widgets/Anilist/people/anilist_people_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/people/anilist_person_widgets.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
@@ -15,6 +18,11 @@ import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 /// page: Characters / Staff chips, each character's portrait, name, role and favourites on the
 /// left and the voice actor of the chosen language on the right (several: a tap opens them),
 /// the staff as portrait, name and every role. Pages load near the end of the list.
+///
+/// The title page hands over the rows it already read ([firstCast], [firstStaff]): the page
+/// only asks for the next ones, each starting where the last one ended
+/// ([AnilistMediaDetailService.alignedPage]), and every page is kept with the title's.
+/// A manga has no voice actors: no language picker.
 class AnilistFullCastScreen extends StatefulWidget {
   const AnilistFullCastScreen({
     super.key,
@@ -22,6 +30,9 @@ class AnilistFullCastScreen extends StatefulWidget {
     this.title,
     this.initialTab = 0,
     this.language = 'JAPANESE',
+    this.isAnime = true,
+    this.firstCast,
+    this.firstStaff,
     this.service,
   });
 
@@ -35,7 +46,14 @@ class AnilistFullCastScreen extends StatefulWidget {
 
   /// The voice actors' language (`StaffLanguage`).
   final String language;
-  final AnilistPeopleService? service;
+
+  /// Anime (voice actors and their language picker) or manga.
+  final bool isAnime;
+
+  /// The first rows, read with the title page (characters in [language]).
+  final AnilistPeoplePage<AnilistCastEdge>? firstCast;
+  final AnilistPeoplePage<AnilistStaffEdge>? firstStaff;
+  final AnilistMediaDetailService? service;
 
   @override
   State<AnilistFullCastScreen> createState() => _AnilistFullCastScreenState();
@@ -44,12 +62,43 @@ class AnilistFullCastScreen extends StatefulWidget {
 class _AnilistFullCastScreenState extends State<AnilistFullCastScreen> {
   late int _tab = widget.initialTab.clamp(0, 1);
   late String _language = widget.language;
-  late final AnilistPersonPager<AnilistCastMember> _cast = AnilistPersonPager(_castLoader())..addListener(_changed);
-  late final AnilistPersonPager<AnilistCrewMember> _crew =
-      AnilistPersonPager(_crewLoader(), merge: AnilistPeopleService.mergeCrew)..addListener(_changed);
+  late int _castRows = widget.firstCast?.items.length ?? 0;
+  late int _crewRows = widget.firstStaff?.items.length ?? 0;
+  late final AnilistPersonPager<AnilistCastMember> _cast = AnilistPersonPager(
+    _castLoader(),
+    first: _castPage(widget.firstCast),
+  )..addListener(_changed);
+  late final AnilistPersonPager<AnilistCrewMember> _crew = AnilistPersonPager(
+    _crewLoader(),
+    first: _crewPage(widget.firstStaff),
+    merge: AnilistPeopleService.mergeCrew,
+  )..addListener(_changed);
   final ScrollController _scroll = ScrollController();
 
-  AnilistPeopleService get _service => widget.service ?? AnilistPeopleService.instance;
+  AnilistMediaDetailService get _service => widget.service ?? AnilistMediaDetailService.instance;
+
+  static AnilistPersonRef _ref(AnilistMediaPerson p) =>
+      AnilistPersonRef(id: p.id, name: p.name, imageUrl: p.imageUrl, language: p.language, favourites: p.favourites);
+
+  static people.AnilistPeoplePage<AnilistCastMember>? _castPage(AnilistPeoplePage<AnilistCastEdge>? page) =>
+      page == null || page.items.isEmpty
+          ? null
+          : people.AnilistPeoplePage([
+              for (final e in page.items)
+                AnilistCastMember(
+                  character: _ref(e.character),
+                  role: e.role,
+                  voiceActors: [for (final v in e.voiceActors) _ref(v)],
+                ),
+            ], hasNext: page.hasNext);
+
+  static people.AnilistPeoplePage<AnilistCrewMember>? _crewPage(AnilistPeoplePage<AnilistStaffEdge>? page) =>
+      page == null || page.items.isEmpty
+          ? null
+          : people.AnilistPeoplePage([
+              for (final e in page.items)
+                AnilistCrewMember(person: _ref(e.person), roles: [if (e.role != null) e.role!]),
+            ], hasNext: page.hasNext);
 
   AnilistPersonPager<Object?> get _shown => _tab == 0 ? _cast : _crew;
 
@@ -57,7 +106,10 @@ class _AnilistFullCastScreenState extends State<AnilistFullCastScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_checkEnd);
-    unawaited(_shown.loadMore());
+    if (_shown.items.isEmpty) unawaited(_shown.loadMore());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _checkEnd();
+    });
   }
 
   @override
@@ -84,13 +136,23 @@ class _AnilistFullCastScreenState extends State<AnilistFullCastScreen> {
     }
   }
 
-  Future<AnilistPeoplePage<AnilistCastMember>> Function(int) _castLoader() {
+  Future<people.AnilistPeoplePage<AnilistCastMember>> Function(int) _castLoader() {
     final language = _language;
-    return (page) => _service.mediaCharacters(widget.mediaId, page: page, language: language);
+    return (_) async {
+      final at = AnilistMediaDetailService.alignedPage(_castRows);
+      final page = await _service.characters(widget.mediaId,
+          page: at.page, perPage: at.perPage, language: widget.isAnime ? language : 'JAPANESE');
+      if (language == _language) _castRows += at.perPage;
+      return _castPage(page) ?? people.AnilistPeoplePage(const [], hasNext: page.hasNext);
+    };
   }
 
-  Future<AnilistPeoplePage<AnilistCrewMember>> Function(int) _crewLoader() =>
-      (page) => _service.mediaStaff(widget.mediaId, page: page);
+  Future<people.AnilistPeoplePage<AnilistCrewMember>> Function(int) _crewLoader() => (_) async {
+        final at = AnilistMediaDetailService.alignedPage(_crewRows);
+        final page = await _service.staff(widget.mediaId, page: at.page, perPage: at.perPage);
+        _crewRows += at.perPage;
+        return _crewPage(page) ?? people.AnilistPeoplePage(const [], hasNext: page.hasNext);
+      };
 
   void _setTab(int tab) {
     if (tab == _tab) return;
@@ -100,7 +162,10 @@ class _AnilistFullCastScreenState extends State<AnilistFullCastScreen> {
 
   void _setLanguage(String language) {
     if (language == _language) return;
-    setState(() => _language = language);
+    setState(() {
+      _language = language;
+      _castRows = 0;
+    });
     _cast.reload(_castLoader());
   }
 
@@ -132,19 +197,21 @@ class _AnilistFullCastScreenState extends State<AnilistFullCastScreen> {
               children: [
                 AnilistChoiceChip(label: S.current.Dh_Tab_Characters, selected: _tab == 0, onTap: () => _setTab(0)),
                 AnilistChoiceChip(label: S.current.Dh_Tab_Staff, selected: _tab == 1, onTap: () => _setTab(1)),
-                if (_tab == 0) _languageButton(),
+                if (_tab == 0 && widget.isAnime) _languageButton(),
               ],
             ),
           ),
           if (_tab == 0)
             SliverList.builder(
               itemCount: _cast.items.length,
-              itemBuilder: (context, i) => _CastRow(key: ValueKey('cast-${_cast.items[i].character.id}'), member: _cast.items[i]),
+              itemBuilder: (context, i) =>
+                  _CastRow(key: ValueKey('cast-${_cast.items[i].character.id}'), member: _cast.items[i]),
             )
           else
             SliverList.builder(
               itemCount: _crew.items.length,
-              itemBuilder: (context, i) => _CrewRow(key: ValueKey('crew-${_crew.items[i].person.id}'), member: _crew.items[i]),
+              itemBuilder: (context, i) =>
+                  _CrewRow(key: ValueKey('crew-${_crew.items[i].person.id}'), member: _crew.items[i]),
             ),
           ...anilistPagerState(_shown),
           const SliverToBoxAdapter(child: SizedBox(height: 30)),

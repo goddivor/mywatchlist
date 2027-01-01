@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
+
 /// Pages of one list of the title page (characters, staff, recommendations): the page asks
 /// for more when its scroll nears the end ([loadMore] does nothing while a page loads or
 /// after the last one).
 class AnilistPager<T> extends ChangeNotifier {
   AnilistPager(this._loader);
+
+  /// A pager whose first page is already there ([first], read with the title page): it asks
+  /// only for the next ones.
+  AnilistPager.seeded(this._loader, {required List<T> first, required bool hasNext}) {
+    if (first.isEmpty) return; // nothing read yet: the pager starts at page 1
+    items.addAll(first);
+    _page = 1;
+    this.hasNext = hasNext;
+  }
 
   final Future<AnilistPeoplePage<T>> Function(int page) _loader;
   final List<T> items = [];
@@ -167,22 +177,29 @@ class AnilistPagedScreen<T> extends StatelessWidget {
     if (!pager.started) pager.loadMore();
     return Scaffold(
       appBar: AppBar(title: Text(title), actions: actions),
-      body: NotificationListener<ScrollNotification>(
+      body: NotificationListener<ScrollMetricsNotification>(
+        // A first page (seeded) that does not fill the screen asks for the next one.
         onNotification: (n) {
           if (n.depth == 0 && n.metrics.extentAfter < 600) pager.loadMore();
           return false;
         },
-        child: CustomScrollView(
-          slivers: [
-            if (header != null) SliverToBoxAdapter(child: header),
-            AnilistPagerSliver<T>(
-              pager: pager,
-              itemBuilder: itemBuilder,
-              empty: empty,
-              gridWidth: gridWidth,
-              gridHeight: gridHeight,
-            ),
-          ],
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (n.depth == 0 && n.metrics.extentAfter < 600) pager.loadMore();
+            return false;
+          },
+          child: CustomScrollView(
+            slivers: [
+              if (header != null) SliverToBoxAdapter(child: header),
+              AnilistPagerSliver<T>(
+                pager: pager,
+                itemBuilder: itemBuilder,
+                empty: empty,
+                gridWidth: gridWidth,
+                gridHeight: gridHeight,
+              ),
+            ],
+          ),
         ),
       ),
     );
