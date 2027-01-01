@@ -3,6 +3,9 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
 import 'package:mywatchlist/services/notifications/notification_models.dart' show AiringCandidate;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_viewer.dart';
+import 'package:mywatchlist/user/Kitsu/kitsu_list_statuses.dart';
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -63,34 +66,26 @@ class KitsuCalendarItem {
 /// The signed-in user's Kitsu library (`/library-entries`), read and written through
 /// `sendAuthenticated`.
 class KitsuLibrary {
-  KitsuLibrary({KitsuHttp? http, String? Function()? owner})
+  KitsuLibrary({KitsuHttp? http, KitsuViewer? viewer, ListStatusCache? statuses, String? Function()? owner})
       : _http = http,
+        _viewer = viewer,
+        _statuses = statuses,
         _owner = owner ?? (() => UserKitsuV2.instance.username);
 
   static KitsuLibrary instance = KitsuLibrary();
 
   final KitsuHttp? _http;
+  final KitsuViewer? _viewer;
+  final ListStatusCache? _statuses;
   final String? Function() _owner;
   KitsuHttp get http => _http ?? KitsuHttp.instance;
-
-  String? _userId;
-  String? _userIdOwner;
+  KitsuViewer get viewer => _viewer ?? KitsuViewer.instance;
 
   /// Largest page asked at once (Kitsu accepts more, but each entry carries its media).
   static const int maxPage = 200;
 
-  /// Kitsu id of the signed-in user.
-  Future<String> userId() async {
-    final owner = _owner();
-    final cached = _userId;
-    if (cached != null && _userIdOwner == owner) return cached;
-    final json = await http.getJson('/users',
-        query: {'filter[self]': 'true', 'fields[users]': 'name'}, auth: true);
-    final data = KitsuDocument.from(json).data;
-    if (data.isEmpty) throw const KitsuSessionExpired();
-    _userIdOwner = owner;
-    return _userId = '${data.first['id']}';
-  }
+  /// Kitsu id of the signed-in user, from the shared account read ([KitsuViewer]).
+  Future<String> userId() => viewer.id();
 
   /// Base parameters of a library request of [isAnime] entries.
   Map<String, String> _params(String userId, bool isAnime, ListEntryStatus? status,
@@ -125,7 +120,15 @@ class KitsuLibrary {
           'page[offset]': '$offset',
         },
         auth: true);
-    return parsePage(json, isAnime: isAnime, titleLang: Preferences.general.preferredTitle.name);
+    final result = parsePage(json, isAnime: isAnime, titleLang: Preferences.general.preferredTitle.name);
+    // Every card corner follows what the library just said, with no request of its own.
+    KitsuListStatuses.putPage(result.page.entries,
+        owner: _owner(),
+        category: isAnime ? 'anime' : 'manga',
+        status: status,
+        whole: offset == 0 && !result.page.hasMore,
+        cache: _statuses);
+    return result;
   }
 
   /// Entries per status (one cheap request each: only the count is read).

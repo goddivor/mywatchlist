@@ -5,6 +5,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart'
     show KitsuAuthor, KitsuCategory, KitsuGraphql, KitsuImage, KitsuMediaKind, KitsuMediaRef, KitsuReaction, KitsuTitles;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_viewer.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 
 /// One search of the Kitsu catalogue: anime or manga, filters, sort, optional text.
@@ -106,6 +107,16 @@ class KitsuAccountPrefs {
         ratingSystem: KitsuRatingSystem.parse(json['ratingSystem']),
         sfwFilter: '${json['sfwFilterPreference']}'.toUpperCase() == 'SFW',
       );
+
+  @override
+  bool operator ==(Object other) =>
+      other is KitsuAccountPrefs &&
+      other.titleLang == titleLang &&
+      other.ratingSystem == ratingSystem &&
+      other.sfwFilter == sfwFilter;
+
+  @override
+  int get hashCode => Object.hash(titleLang, ratingSystem, sfwFilter);
 }
 
 /// Read-only catalogue: the rows of the home and explore tabs, the browse screens, the search.
@@ -113,9 +124,10 @@ class KitsuAccountPrefs {
 /// Media endpoints answer 20 items at most per page. Every request asks for the MyAnimeList
 /// mapping (`include=mappings`) so a tap can open the detail screen.
 class KitsuCatalog {
-  KitsuCatalog({KitsuHttp? http, KitsuGraphql? graphql})
+  KitsuCatalog({KitsuHttp? http, KitsuGraphql? graphql, KitsuViewer? viewer})
       : _http = http,
-        _graphql = graphql;
+        _graphql = graphql,
+        _viewerOverride = viewer;
 
   static KitsuCatalog instance = KitsuCatalog();
 
@@ -125,10 +137,16 @@ class KitsuCatalog {
   final KitsuGraphql? _graphql;
   KitsuGraphql get graphql => _graphql ?? KitsuGraphql.instance;
 
-  KitsuAccountPrefs? _account;
+  final KitsuViewer? _viewerOverride;
 
-  /// The signed-in account's settings once [loadAccountPrefs] answered, else null.
-  KitsuAccountPrefs? get account => _account;
+  /// The shared account read ([KitsuViewer.instance], or one of its own over an injected
+  /// [graphql]).
+  late final KitsuViewer viewer = _viewerOverride ??
+      (_graphql == null ? KitsuViewer.instance : KitsuViewer(graphql: _graphql, owner: () => null));
+
+  /// The signed-in account's settings once [loadAccountPrefs] (or any [KitsuViewer] read)
+  /// answered, else null.
+  KitsuAccountPrefs? get account => viewer.current()?.prefs;
 
   /// Largest page of a media endpoint.
   static const int maxPage = 20;
@@ -140,25 +158,22 @@ class KitsuCatalog {
 
   /// The signed-in account's title language wins over the app's (it is the Kitsu default the user
   /// chose on the site); without an account the app's setting applies.
-  String get _titleLang => _account?.titleLang ?? Preferences.general.preferredTitle.name;
+  String get _titleLang => account?.titleLang ?? Preferences.general.preferredTitle.name;
 
   /// Reads the account's title language and rating system (needs a Kitsu token). Returns null and
   /// keeps the previous value when the call fails or nobody is signed in.
+  /// The settings come from the shared [KitsuViewer] read (memory, then device, then one
+  /// request).
   Future<KitsuAccountPrefs?> loadAccountPrefs() async {
     try {
-      final response = await graphql.execute(
-          'query { currentAccount { titleLanguagePreference ratingSystem sfwFilterPreference } }',
-          auth: true);
-      final node = response.data['currentAccount'];
-      if (node is! Map<String, dynamic>) return null;
-      return _account = KitsuAccountPrefs.fromJson(node);
+      return (await viewer.get()).prefs;
     } catch (_) {
       return null;
     }
   }
 
   /// Forgets the account settings (sign out, other account).
-  void clearAccountPrefs() => _account = null;
+  void clearAccountPrefs() => viewer.clear();
 
   /// One page of [query].
   Future<KitsuCatalogPage> page(KitsuMediaQuery query, {int limit = maxPage, int offset = 0}) async {
