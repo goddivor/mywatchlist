@@ -4,11 +4,13 @@ import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/widgets/Simkl/edit/simkl_entry_actions.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_edit_sheet.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart' show ListDisplay;
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
+import 'package:mywatchlist/widgets/user/list/user_list_adapter.dart' show ListEditUnchanged;
 import 'package:mywatchlist/widgets/user/list/user_list_tab.dart' show listGridDelegate, listGridPadding;
 
 /// A search hit as a card of the list: the user's entry when the title is in their Simkl list
@@ -62,7 +64,7 @@ ListEntryView simklEntryOf(SimklSearchHit hit, {ListEntryView? listed}) {
 
 /// One search hit as MyAnimeList's search draws its results: a card of the list (grid or row),
 /// the user's status on it; long press opens the Simkl edit sheet (which adds a title that is not
-/// in the list yet).
+/// in the list yet); its "+" follows Simkl's "Add to list action".
 class SimklResultCard extends StatelessWidget {
   final SimklSearchHit hit;
   final ListEntryView? listed;
@@ -87,11 +89,17 @@ class SimklResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final entry = simklEntryOf(hit, listed: listed);
     final listedEntry = listed;
-    final actions = EntryActions(
+    final lists = SimklListService.of(hit.media.kind);
+    final actions = SimklEntryActions(
       onOpen: (_) => onOpen(),
       onEdit: (_) async {
-        await showSimklEditSheet(context, listedEntry ?? entry, service: SimklListService.of(hit.media.kind));
-        onEdited?.call();
+        final result = await showSimklEditSheet(context, listedEntry ?? entry, service: lists);
+        if (result is! ListEditUnchanged) onEdited?.call();
+      },
+      // "+" of a title off the list: Simkl's "Add to list action" (add at once or the sheet).
+      onQuickAdd: (_) async {
+        final result = await simklAddOrEdit(context, entry, service: lists);
+        if (result is! ListEditUnchanged) onEdited?.call();
       },
       onStep: null,
       canStep: (_) => false,

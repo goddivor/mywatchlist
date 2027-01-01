@@ -435,7 +435,9 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
     if (t == null || _editing) return;
     setState(() => _editing = true);
     try {
-      final result = await showSimklEditSheet(context, _data.entry ?? _newEntry(t), service: _lists);
+      // On the list: the edit sheet. Off the list: Simkl's "Add to list action" (add at once
+      // with the status for added titles, or the sheet).
+      final result = await simklAddOrEdit(context, _data.entry ?? _newEntry(t), service: _lists);
       switch (result) {
         case ListEditUpdated(entry: final saved):
           _update(_data.copyWith(entry: saved, byId: {..._data.byId, saved.id: saved}));

@@ -186,8 +186,14 @@ class SimklRelationsLinks {
   }
 
   /// The list editor of [entry] (a collection movie is looked up on Simkl first); null when
-  /// nothing changed.
-  Future<SimklRelationEdit?> edit(BuildContext context, SimklRelationEntry entry, ListEntryView? current) async {
+  /// nothing changed. With [quickAdd] (the "+" of a title off the list), Simkl's "Add to list
+  /// action" decides: added at once, or the editor.
+  Future<SimklRelationEdit?> edit(
+    BuildContext context,
+    SimklRelationEntry entry,
+    ListEntryView? current, {
+    bool quickAdd = false,
+  }) async {
     if (!canEdit) return null;
     var id = entry.simklId ?? current?.id;
     if (id == null && entry.tmdbId != null) {
@@ -207,7 +213,10 @@ class SimklRelationsLinks {
           largeImageUrl: entry.posterUrl,
           total: entry.isMovie ? 1 : (entry.episodes ?? 0),
         );
-    final result = await showSimklEditSheet(context, view, service: SimklListService.of(entry.kind));
+    final lists = SimklListService.of(entry.kind);
+    final result = quickAdd
+        ? await simklAddOrEdit(context, view, service: lists)
+        : await showSimklEditSheet(context, view, service: lists);
     return switch (result) {
       ListEditUpdated(entry: final saved) => SimklRelationEdit(entry, id, saved),
       ListEditRemoved() => SimklRelationEdit(entry, id, null),
