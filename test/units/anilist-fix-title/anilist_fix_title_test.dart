@@ -372,8 +372,10 @@ void main() {
       expect(find.descendant(of: link, matching: find.text('Reading order')), findsOneWidget);
     });
 
-    testWidgets('"View all" characters reuses the first page and goes on from row 13', (tester) async {
-      final fake = _Fake();
+    testWidgets('"View all" characters of a manga reuses the first page and goes on from row 13', (tester) async {
+      // An anime's title page rows carry only the Japanese voice actor: its full cast reads
+      // again with every language (test/units/anilist-fix-voices). A manga has none.
+      final fake = _Fake()..type = 'MANGA';
       await open(tester, fake, fake.service(), []);
       final viewAll = find.byKey(const ValueKey('anilist-view-all-characters'));
       await tester.scrollUntilVisible(viewAll, 300, scrollable: find.byType(Scrollable).first);

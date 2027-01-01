@@ -340,17 +340,11 @@ void main() {
       expect(find.text('Episode 8'), findsWidgets);
     });
 
-    testWidgets('the voice actor language reads the characters once in that language', (tester) async {
-      final fake = await pump(tester);
+    testWidgets('the Characters section has no voice actor language picker', (tester) async {
+      await pump(tester);
       expect(find.text('Atsumi Tanezaki'), findsOneWidget);
-      final picker = find.byTooltip('Voice actors');
-      await tester.ensureVisible(picker);
-      await tester.tap(picker);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('English').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Mallorie Rodak'), findsOneWidget);
-      expect(fake.variables.where((v) => v['language'] == 'ENGLISH'), hasLength(1));
+      expect(find.byTooltip('Voice actors'), findsNothing);
+      expect(find.byIcon(Icons.record_voice_over_outlined), findsNothing);
     });
 
     testWidgets('a hidden section leaves the page and its tab', (tester) async {

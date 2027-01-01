@@ -113,9 +113,10 @@ void main() {
     test('full cast and staff of a title', () async {
       final reads = <Map<String, dynamic>>[];
       final service = fakePeopleService(reads: reads);
-      final cast = await service.mediaCharacters(1, language: 'ENGLISH');
+      final cast = await service.mediaCharacters(1);
       expect(cast.items.single.character.favourites, 40000);
-      expect((reads.last['variables'] as Map)['language'], 'ENGLISH');
+      expect((reads.last['variables'] as Map).containsKey('language'), isFalse);
+      expect(reads.last['query'] as String, isNot(contains('StaffLanguage')));
       final crew = await service.mediaStaff(1);
       expect(crew.items.map((c) => c.roles), [
         ['Director', 'Sound Director'],
