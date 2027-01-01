@@ -49,15 +49,26 @@ import 'package:mywatchlist/widgets/common/tracker_youtube_player.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_relations_model.dart' show KitsuRelationKind, kitsuRelationUid;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_relations_service.dart' show KitsuRelationsService;
 
 /// Where the watch order unit tells the title page how many entries a franchise has once it
 /// knows them (the Related link then says "N entries" instead of "Watch order"). Returns null
 /// while unknown; nothing is read to answer.
 abstract final class KitsuFranchiseEntries {
   /// `kind` is `anime` or `manga`.
-  static int? Function(String kind, String mediaId) lookup = _none;
+  static int? Function(String kind, String mediaId) lookup = _fromWalk;
 
-  static int? _none(String kind, String mediaId) => null;
+  /// The titles of the same kind in the franchise the watch order already walked (memory only:
+  /// nothing is read); null before a complete walk.
+  static int? _fromWalk(String kind, String mediaId) {
+    final rk = kind == 'manga' ? KitsuRelationKind.manga : KitsuRelationKind.anime;
+    final uid = kitsuRelationUid(rk, mediaId);
+    if (uid == null) return null;
+    final g = KitsuRelationsService.instance.peek(uid);
+    if (g == null || g.inProgress || g.rateLimited || g.failed) return null;
+    return g.nodes.values.where((e) => e.kind == rk).length;
+  }
 }
 
 /// The Kitsu title page (anime and manga) on the MAL page's layout, like the AniList one:
