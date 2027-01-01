@@ -91,7 +91,6 @@ class _AnilistProfileViewState extends State<AnilistProfileView> {
       final profile = await _service.load(
         username: widget.username,
         force: force,
-        maxAge: const Duration(minutes: 5),
       );
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -108,6 +107,7 @@ class _AnilistProfileViewState extends State<AnilistProfileView> {
   /// Pull to refresh: the profile and its statistics are read again.
   Future<void> _refresh() async {
     _service.clear();
+    (widget.follow ?? AnilistFollowService.instance).clear();
     await _load(force: true);
   }
 

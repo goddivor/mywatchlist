@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart'
-    show AnilistFavouriteKind;
+import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart' show AnilistFavouriteKind;
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_settings_service.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/user/session_scoped_caches.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 
 /// AniList has no user by that name (or hides it).
@@ -145,8 +146,7 @@ class AnilistFavorites {
     this.studios = const [],
   });
 
-  bool get isEmpty =>
-      anime.isEmpty && manga.isEmpty && characters.isEmpty && staff.isEmpty && studios.isEmpty;
+  bool get isEmpty => anime.isEmpty && manga.isEmpty && characters.isEmpty && staff.isEmpty && studios.isEmpty;
 }
 
 /// Who the profile belongs to: what the header draws.
@@ -316,12 +316,29 @@ String titleLangOf(AnilistTitleLanguage language) => switch (language) {
 /// numbers and distributions, the first favourites), one per category for the ranked
 /// statistics when the Stats tab scrolls to them, one for the heatmap when the History tab
 /// opens. Each is kept in memory for a few minutes.
+///
+/// Everything read is kept [keepFor] (30 minutes) per user, so coming back to a profile
+/// sends nothing; concurrent asks share one request; the pull to refresh forgets it all; a
+/// sign-out or an account switch empties it.
 class AnilistProfileService {
-  AnilistProfileService({AnilistGraphql? client, bool? signedIn})
+  AnilistProfileService({AnilistGraphql? client, bool? signedIn, DateTime Function()? clock})
       : _client = client,
-        _signedIn = signedIn;
+        _signedIn = signedIn,
+        _clock = clock ?? DateTime.now {
+    SessionScopedCaches.register(AccountType.anilist, _clearInstance);
+  }
 
   static AnilistProfileService instance = AnilistProfileService();
+
+  static void _clearInstance() => instance.clear();
+
+  final DateTime Function() _clock;
+
+  /// How long a read stays kept.
+  static const Duration keepFor = Duration(minutes: 30);
+
+  /// Requests this service sent (tests, diagnostics).
+  int requests = 0;
 
   final AnilistGraphql? _client;
   final bool? _signedIn;
@@ -329,8 +346,7 @@ class AnilistProfileService {
 
   /// Reads that can use the account do (titles follow its title language, the follow flags
   /// exist only then).
-  bool get signedIn =>
-      _signedIn ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
+  bool get signedIn => _signedIn ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
   static String _stats(String amount) => '''
     count meanScore standardDeviation
@@ -365,10 +381,12 @@ class AnilistProfileService {
   ''';
 
   final Map<String, ({DateTime at, AnilistProfile profile})> _kept = {};
+  final Map<String, Future<AnilistProfile>> _loading = {};
   final Map<String, ({DateTime at, Future<AnilistStatsExtras> future})> _extras = {};
   final Map<int, ({DateTime at, Future<List<AnilistActivityDay>> future})> _history = {};
+  final Map<String, ({DateTime at, Future<AnilistFavouritePage> future})> _favourites = {};
 
-  static const Duration _keep = Duration(minutes: 10);
+  static const Duration _keep = keepFor;
 
   /// [username] null = the signed-in user (needs the session, throws
   /// [AnilistSessionExpired] without it). A profile read in the last [maxAge] comes from
@@ -376,16 +394,26 @@ class AnilistProfileService {
   Future<AnilistProfile> load({
     String? username,
     bool force = false,
-    Duration maxAge = const Duration(minutes: 5),
-  }) async {
+    Duration maxAge = keepFor,
+  }) {
     final key = (username ?? '').toLowerCase();
     final kept = _kept[key];
-    if (!force && kept != null && DateTime.now().difference(kept.at) < maxAge) {
-      return kept.profile;
+    if (!force) {
+      if (kept != null && _clock().difference(kept.at) < maxAge) return Future.value(kept.profile);
+      final running = _loading[key];
+      if (running != null) return running;
     }
-    final profile = await _fetch(username);
-    _kept[key] = (at: DateTime.now(), profile: profile);
-    return profile;
+    final future = _fetch(username).then((profile) {
+      _kept[key] = (at: _clock(), profile: profile);
+      // The own profile is also the profile of its name.
+      if (key.isEmpty) _kept[profile.data.username.toLowerCase()] = (at: _clock(), profile: profile);
+      return profile;
+    });
+    _loading[key] = future;
+    future.whenComplete(() {
+      if (identical(_loading[key], future)) _loading.remove(key);
+    }).ignore();
+    return future;
   }
 
   /// The profile kept in memory, if any.
@@ -394,16 +422,17 @@ class AnilistProfileService {
   /// Forgets the kept profiles and statistics (sign out, pull to refresh).
   void clear() {
     _kept.clear();
+    _loading.clear();
     _extras.clear();
     _history.clear();
+    _favourites.clear();
   }
 
   Future<AnilistProfile> _fetch(String? username) async {
+    requests++;
     final self = username == null;
     final data = await _gql.query(
-      self
-          ? 'query { Viewer { $_fields } }'
-          : 'query (\$name: String) { User(name: \$name) { $_fields } }',
+      self ? 'query { Viewer { $_fields } }' : 'query (\$name: String) { User(name: \$name) { $_fields } }',
       variables: self ? const {} : {'name': username},
       auth: self || signedIn,
     );
@@ -414,8 +443,7 @@ class AnilistProfileService {
 
   // Ranked statistics -------------------------------------------------------------------
 
-  static String _rankedFields(bool manga) =>
-      'count meanScore ${manga ? 'chaptersRead' : 'minutesWatched'} mediaIds';
+  static String _rankedFields(bool manga) => 'count meanScore ${manga ? 'chaptersRead' : 'minutesWatched'} mediaIds';
 
   static String _partSelection(AnilistStatsPart part, {required bool manga}) {
     final f = _rankedFields(manga);
@@ -425,11 +453,9 @@ class AnilistProfileService {
       AnilistStatsPart.voiceActors =>
         'voiceActors(limit: 25, sort: COUNT_DESC) { voiceActor { id name { userPreferred } '
             'image { large } } $f }',
-      AnilistStatsPart.staff =>
-        'staff(limit: 25, sort: COUNT_DESC) { staff { id name { userPreferred } '
-            'image { large } } $f }',
-      AnilistStatsPart.studios =>
-        'studios(limit: 25, sort: COUNT_DESC) { studio { id name } $f }',
+      AnilistStatsPart.staff => 'staff(limit: 25, sort: COUNT_DESC) { staff { id name { userPreferred } '
+          'image { large } } $f }',
+      AnilistStatsPart.studios => 'studios(limit: 25, sort: COUNT_DESC) { studio { id name } $f }',
     };
   }
 
@@ -440,15 +466,14 @@ class AnilistProfileService {
 
   /// The ranked statistics (genres and tags with their titles, studios, voice actors, staff)
   /// of [username]'s [category], in one request, kept ten minutes.
-  Future<AnilistStatsExtras> loadStatsExtras(String username, String category,
-      {bool force = false}) {
+  Future<AnilistStatsExtras> loadStatsExtras(String username, String category, {bool force = false}) {
     final key = '${username.toLowerCase()}/$category';
     final kept = _extras[key];
-    if (!force && kept != null && DateTime.now().difference(kept.at) < _keep) {
+    if (!force && kept != null && _clock().difference(kept.at) < _keep) {
       return kept.future;
     }
     final future = _readExtras(username, category);
-    _extras[key] = (at: DateTime.now(), future: future);
+    _extras[key] = (at: _clock(), future: future);
     // A failed read is not kept: the next ask tries again.
     future.catchError((Object _) {
       if (identical(_extras[key]?.future, future)) _extras.remove(key);
@@ -458,6 +483,7 @@ class AnilistProfileService {
   }
 
   Future<AnilistStatsExtras> _readExtras(String username, String category) async {
+    requests++;
     final manga = category == 'manga';
     final selection = [for (final p in partsOf(category)) _partSelection(p, manga: manga)];
     final data = await _gql.query(
@@ -531,8 +557,9 @@ class AnilistProfileService {
   /// that still answers), one entry per active day. Kept ten minutes.
   Future<List<AnilistActivityDay>> loadActivityHistory(int userId) {
     final kept = _history[userId];
-    if (kept != null && DateTime.now().difference(kept.at) < _keep) return kept.future;
+    if (kept != null && _clock().difference(kept.at) < _keep) return kept.future;
     final future = () async {
+      requests++;
       final data = await _gql.query(
         'query (\$id: Int) { User(id: \$id) { stats { activityHistory { date amount level } } } }',
         variables: {'id': userId},
@@ -540,7 +567,7 @@ class AnilistProfileService {
       );
       return parseActivityHistory(((data['User'] as Map?)?['stats'] as Map?)?['activityHistory']);
     }();
-    _history[userId] = (at: DateTime.now(), future: future);
+    _history[userId] = (at: _clock(), future: future);
     future.catchError((Object _) {
       if (identical(_history[userId]?.future, future)) _history.remove(userId);
       return const <AnilistActivityDay>[];
@@ -554,8 +581,7 @@ class AnilistProfileService {
           for (final e in raw)
             if (e is Map && e['date'] is num)
               AnilistActivityDay(
-                DateTime.fromMillisecondsSinceEpoch((e['date'] as num).toInt() * 1000,
-                    isUtc: true),
+                DateTime.fromMillisecondsSinceEpoch((e['date'] as num).toInt() * 1000, isUtc: true),
                 (e['amount'] as num?)?.toInt() ?? 0,
                 (e['level'] as num?)?.toInt() ?? 0,
               ),
@@ -579,9 +605,11 @@ class AnilistProfileService {
   // Favourites ------------------------------------------------------------------------
 
   static String _favouriteSelection(AnilistFavouriteKind kind) => switch (kind) {
-        AnilistFavouriteKind.anime || AnilistFavouriteKind.manga =>
+        AnilistFavouriteKind.anime ||
+        AnilistFavouriteKind.manga =>
           'nodes { id idMal title { userPreferred } coverImage { large } }',
-        AnilistFavouriteKind.character || AnilistFavouriteKind.staff =>
+        AnilistFavouriteKind.character ||
+        AnilistFavouriteKind.staff =>
           'nodes { id name { userPreferred } image { large } }',
         AnilistFavouriteKind.studio => 'nodes { id name }',
       };
@@ -594,13 +622,33 @@ class AnilistProfileService {
         AnilistFavouriteKind.studio => 'studios',
       };
 
-  /// One page of [username]'s favourites of [kind], in their favourite order.
+  /// One page of [username]'s favourites of [kind], in their favourite order; kept like the
+  /// profile (a reorder drops them: [saveFavouriteOrder]).
   Future<AnilistFavouritePage> loadFavourites(
     String username,
     AnilistFavouriteKind kind, {
     int page = 1,
     int perPage = 50,
+  }) {
+    final key = '${username.toLowerCase()}/${kind.name}/$page/$perPage';
+    final kept = _favourites[key];
+    if (kept != null && _clock().difference(kept.at) < _keep) return kept.future;
+    final future = _readFavourites(username, kind, page: page, perPage: perPage);
+    _favourites[key] = (at: _clock(), future: future);
+    future.catchError((Object _) {
+      if (identical(_favourites[key]?.future, future)) _favourites.remove(key);
+      return const AnilistFavouritePage([], hasNext: false);
+    });
+    return future;
+  }
+
+  Future<AnilistFavouritePage> _readFavourites(
+    String username,
+    AnilistFavouriteKind kind, {
+    required int page,
+    required int perPage,
   }) async {
+    requests++;
     final key = _favouriteKey(kind);
     final data = await _gql.query('''
       query (\$name: String, \$page: Int, \$perPage: Int) {
@@ -652,6 +700,8 @@ class AnilistProfileService {
   /// Saves the favourite order of [kind] to [ids] (every favourite of that kind, first to
   /// last): AniList numbers them 1..n. A write, run only from the viewer's own reorder.
   Future<void> saveFavouriteOrder(AnilistFavouriteKind kind, List<int> ids) async {
+    _favourites.removeWhere((k, _) => k.contains('/${kind.name}/'));
+    _kept.clear(); // the profile's favourite shelves follow the new order on the next read
     final prefix = kind.name;
     await _gql.mutate(
       'mutation (\$ids: [Int], \$order: [Int]) { '
@@ -767,8 +817,7 @@ class AnilistProfileService {
           for (final e in (raw[key] as List? ?? const []))
             if (e is Map && e[label] != null && '${e[label]}'.isNotEmpty)
               AnilistStatCount('${e[label]}', count(e['count']),
-                  mean: ((e['meanScore'] as num?)?.toDouble() ?? 0) / 10,
-                  amount: count(e[amountKey])),
+                  mean: ((e['meanScore'] as num?)?.toDouble() ?? 0) / 10, amount: count(e[amountKey])),
         ];
     int byLabel(AnilistStatCount a, AnilistStatCount b) => a.label.compareTo(b.label);
     return AnilistCategoryStats(
@@ -806,8 +855,7 @@ class AnilistProfileService {
 
   static AnilistFavorites _favorites(Object? raw) {
     if (raw is! Map) return const AnilistFavorites();
-    List<AnilistFavorite> read(String key, String path,
-        {bool media = false, bool studio = false}) {
+    List<AnilistFavorite> read(String key, String path, {bool media = false, bool studio = false}) {
       final block = raw[key];
       final nodes = block is Map ? block['nodes'] : null;
       if (nodes is! List) return const [];
