@@ -140,7 +140,7 @@ void main() {
     expect(find.text('Also on'), findsOneWidget);
     expect(find.text('MyAnimeList'), findsOneWidget);
     expect(find.text('AniList'), findsOneWidget);
-    expect(fake.requests.every((r) => r.url.host == 'kitsu.io'), isTrue);
+    expect(fake.requests.every((r) => r.url.host == 'kitsu.app'), isTrue);
     expect(fake.requests.every((r) => !r.headers.containsKey('Authorization')), isTrue);
   });
 
