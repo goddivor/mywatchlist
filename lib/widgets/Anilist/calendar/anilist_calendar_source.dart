@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/session_scoped_caches.dart';
+import 'package:mywatchlist/user/user_anilist_v2.dart';
 
 /// The signed-in user's list entry of a calendar title (what the long press needs).
 @immutable
@@ -88,8 +90,12 @@ class AnilistCalendarSource {
     AnilistDiscoverService? discover,
     String Function()? titleLang,
     DateTime Function()? clock,
+    AnilistDiskCache? disk,
+    String? Function()? user,
     this.ttl = const Duration(minutes: 30),
   })  : _client = client,
+        _disk = disk,
+        _user = user ?? (() => UserAnilistV2.instance.username),
         _discover = discover,
         _titleLang = titleLang ?? (() => Preferences.general.preferredTitle.name),
         _clock = clock ?? DateTime.now {
@@ -113,6 +119,39 @@ class AnilistCalendarSource {
 
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
   AnilistDiscoverService get _disc => _discover ?? AnilistDiscoverService.instance;
+
+  final AnilistDiskCache? _disk;
+  AnilistDiskCache get _store => _disk ?? AnilistDiskCache.instance;
+  final String? Function() _user;
+
+  /// Set by [clear]: a week saved before it is not read back (a pull to refresh asks AniList).
+  DateTime? _clearedAt;
+
+  /// Where the week [key] is saved on the device: the memory key and the account.
+  String _diskKey(_WeekKey key) => 'cal:${key.mine ? 'mine' : 'all'}|${key.start}|'
+      '${key.auth ? 'u:${(_user() ?? '').toLowerCase()}' : 'anon'}|${key.adult ? 1 : 0}|${key.zone}|${key.lang}';
+
+  /// The week [key] as saved on the device (AniList's raw episodes, and for "My titles" the
+  /// entries of the followed titles) while younger than [ttl].
+  Future<_Kept?> _readWeek(_WeekKey key) async {
+    final hit = await _store.read(_diskKey(key), maxAge: ttl);
+    final json = hit?.json;
+    final cleared = _clearedAt;
+    if (hit == null || json is! Map || json['rows'] is! List) return null;
+    if (cleared != null && !hit.at.isAfter(cleared)) return null;
+    final raw = json['entries'];
+    final entries = key.mine && raw is Map
+        ? {
+            for (final e in raw.entries)
+              if (int.tryParse('${e.key}') case final id?)
+                if (AnilistCalendarEntry.fromJson(e.value) case final entry?) id: entry,
+          }
+        : null;
+    final items = parsePage({'airingSchedules': json['rows']},
+            titleLang: key.lang, adult: key.adult, entries: entries)
+        .items;
+    return _Kept(hit.at, items);
+  }
 
   bool get signedIn => _disc.signedIn;
 
@@ -162,6 +201,7 @@ class AnilistCalendarSource {
     _loading.clear();
     _list = null;
     _listLoading = null;
+    _clearedAt = _clock();
   }
 
   /// The UTC start of the calendar date [day] in [zone].
@@ -202,17 +242,42 @@ class AnilistCalendarSource {
       missing.add(d);
     }
     if (missing.isNotEmpty) {
-      final load = _load(missing, mine: mineNow, auth: auth, adult: adult, zone: zone, lang: lang);
+      final since = AnilistDiskCache.epoch;
+      // The weeks saved on the device within [ttl] first (a restart shows them without a
+      // request), then one load for the others. Registered at once: a week asked again
+      // meanwhile shares it.
+      final group = () async {
+        final saved = await Future.wait([for (final d in missing) _readWeek(keyOf(d))]);
+        final absent = [
+          for (var i = 0; i < missing.length; i++)
+            if (saved[i] == null) missing[i],
+        ];
+        final loaded = absent.isEmpty
+            ? const <({List<AnilistCalendarEpisode> items, Map<String, dynamic> raw})>[]
+            : await _load(absent, mine: mineNow, auth: auth, adult: adult, zone: zone, lang: lang);
+        var next = 0;
+        return [
+          for (var i = 0; i < missing.length; i++)
+            saved[i] != null ? (kept: saved[i]!, raw: null) : (kept: _Kept(_clock(), loaded[next].items), raw: loaded[next++].raw),
+        ];
+      }();
       for (var i = 0; i < missing.length; i++) {
         final key = keyOf(missing[i]);
-        final one = load.then((all) => all[i]);
+        // Kept before the caller sees it: a clear right after the answer stays a clear.
+        final one = group.then((all) {
+          final week = all[i];
+          _weeks[key] = week.kept;
+          final raw = week.raw;
+          if (raw != null) {
+            unawaited(_store.write(_diskKey(key), raw,
+                maxAge: ttl, at: week.kept.at, since: since, large: week.kept.items.length > 100));
+          }
+          return week.kept.items;
+        });
         _loading[key] = one;
-        one
-            .then((items) {
-              _weeks[key] = _Kept(_clock(), items);
-            })
-            .catchError((Object _) {})
-            .whenComplete(() => _loading.remove(key));
+        one.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+          if (identical(_loading[key], one)) _loading.remove(key);
+        });
       }
     }
     final out = <AnilistCalendarEpisode>[];
@@ -238,9 +303,12 @@ class AnilistCalendarSource {
     if (list != null && list.entries.containsKey(mediaId)) {
       list.entries[mediaId] = entry;
     }
+    // The saved weeks hold the old entry: read again after a restart.
+    unawaited(_store.forgetPrefix('cal:'));
   }
 
-  Future<List<List<AnilistCalendarEpisode>>> _load(
+  /// The episodes of each week of [starts], with AniList's raw rows to save.
+  Future<List<({List<AnilistCalendarEpisode> items, Map<String, dynamic> raw})>> _load(
     List<DateTime> starts, {
     required bool mine,
     required bool auth,
@@ -254,8 +322,17 @@ class AnilistCalendarSource {
       final list = await _followed(lang);
       entries = list.entries;
       ids = entries.keys.toList();
-      if (ids.isEmpty) return [for (final _ in starts) const <AnilistCalendarEpisode>[]];
+      if (ids.isEmpty) {
+        return [
+          for (final _ in starts) (items: const <AnilistCalendarEpisode>[], raw: <String, dynamic>{'rows': []}),
+        ];
+      }
     }
+    final rawEntries = {
+      for (final e in entries.entries)
+        '${e.key}': {'id': e.value.id, 'status': e.value.status, 'progress': e.value.progress, 'score': e.value.score},
+    };
+    final rawRows = [for (final _ in starts) <Object?>[]];
     final windows = [
       for (final d in starts)
         (
@@ -300,11 +377,16 @@ class AnilistCalendarSource {
           final page = batch.require('w${w}p$p');
           final parsed = parsePage(page, titleLang: lang, adult: adult, entries: mine ? entries : null);
           results[w].addAll(parsed.items);
+          final rows = page['airingSchedules'];
+          if (rows is List) rawRows[w].addAll(rows);
           next[w] = parsed.hasNext && parsed.items.isNotEmpty ? p + 1 : 0;
         }
       }
     }
-    return results;
+    return [
+      for (var w = 0; w < starts.length; w++)
+        (items: results[w], raw: <String, dynamic>{'rows': rawRows[w], if (mine) 'entries': rawEntries}),
+    ];
   }
 
   /// The viewer's releasing and upcoming anime on their list, followed ones only, by media id.

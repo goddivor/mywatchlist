@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart';
@@ -268,12 +269,18 @@ abstract final class AnilistHomeParts {
 
 /// A home part waiting for the next batch of [AnilistFeedsService.homePart].
 class _PendingPart {
-  _PendingPart(this.key, this.build, this.auth, this.epoch);
+  _PendingPart(this.key, this.build, this.auth, this.epoch, {required this.maxAge, required this.diskKey})
+      : since = AnilistDiskCache.epoch;
 
   final String key;
   final String Function(bool adult) build;
   final bool auth;
   final int epoch;
+  final Duration maxAge;
+
+  /// Where its answer is saved on the device, and the disk epoch when it was asked.
+  final String diskKey;
+  final int since;
   final Completer<AnilistFeed> completer = Completer<AnilistFeed>();
 
   /// What [AnilistFeedsService.homePart] handed out for it.
@@ -306,9 +313,11 @@ class AnilistFeedsService {
     bool Function()? adultHint,
     int maxCacheEntries = defaultMaxCacheEntries,
     DateTime Function()? clock,
+    AnilistDiskCache? disk,
     this.batchWindow = const Duration(milliseconds: 50),
     this.scrollHold = const Duration(milliseconds: 150),
   })  : _client = client,
+        _disk = disk,
         _discover = discover,
         _signedIn = signedIn,
         _userScope = userScope,
@@ -347,8 +356,33 @@ class AnilistFeedsService {
   final bool Function() _adultHint;
   final int _maxCacheEntries;
   final DateTime Function() _clock;
+  final AnilistDiskCache? _disk;
 
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
+  AnilistDiskCache get _store => _disk ?? AnilistDiskCache.instance;
+
+  /// Requests this service sent (tests, diagnostics).
+  int requests = 0;
+
+  /// [feed] as saved on the device: AniList's raw answer and what it was read for.
+  static Map<String, dynamic> _feedJson(AnilistFeed feed) =>
+      {'data': feed.batch.data, 'lang': feed.titleLang, 'adult': feed.adult};
+
+  /// A feed saved by [_feedJson], read at [AnilistDiskHit.at]; null when unreadable.
+  static AnilistFeed? _feedOf(AnilistDiskHit? hit) {
+    final json = hit?.json;
+    if (hit == null || json is! Map || json['data'] is! Map<String, dynamic>) return null;
+    return AnilistFeed(
+      AnilistBatch(json['data'] as Map<String, dynamic>, const {}),
+      at: hit.at,
+      titleLang: json['lang'] is String ? json['lang'] as String : 'ro',
+      adult: json['adult'] == true,
+    );
+  }
+
+  /// Whether [feed] is whole: no alias failed, and the signed-in parts were sent.
+  bool _whole(AnilistFeed feed, Iterable<String> authAliases) =>
+      feed.batch.errors.isEmpty && (!signedIn || authAliases.every((a) => feed.batch.data.containsKey(a)));
   AnilistDiscoverService get discover => _discover ?? AnilistDiscoverService.instance;
 
   /// An AniList session can send `auth: true` reads now.
@@ -404,12 +438,16 @@ class AnilistFeedsService {
   /// [AnilistPartDropped]).
   void releasePart(String key) {
     final full = _partKey(key);
+    final reading = _diskWaiters[full];
+    if (reading != null) {
+      _diskWaiters[full] = reading - 1;
+      return;
+    }
     final pending = _pendingByKey[full];
     if (pending == null) return;
     if (--pending.waiters > 0) return;
     _pending.remove(pending);
     _pendingByKey.remove(full);
-    if (identical(_partsLoading[full], pending.future)) _partsLoading.remove(full);
     if (!pending.completer.isCompleted) pending.completer.completeError(const AnilistPartDropped());
   }
 
@@ -419,6 +457,7 @@ class AnilistFeedsService {
     _kept.clear();
     _parts.clear();
     _partsLoading.clear();
+    _diskWaiters.clear();
   }
 
   /// Tests: no timer left behind.
@@ -619,11 +658,28 @@ class AnilistFeedsService {
     final running = _loading[key];
     if (running != null) return running;
     final epoch = _epoch;
-    final future = _fetch(parts, authParts).then((feed) {
+    final since = AnilistDiskCache.epoch;
+    // The account, title language and adult switch too: a key given without them (a page
+    // of recommendations) is not read back by another account or setting after a restart.
+    final diskKey = 'feed:$key|${homeScope()}';
+    Future<AnilistFeed> read() async {
+      // The raw answer saved on the device while younger than [maxAge]: no request.
+      if (!force) {
+        final saved = _feedOf(await _store.read(diskKey, maxAge: maxAge));
+        if (saved != null) return saved;
+      }
+      final feed = await _fetch(parts, authParts);
+      if (_whole(feed, authParts.keys)) {
+        unawaited(_store.write(diskKey, _feedJson(feed), maxAge: maxAge, at: feed.at, since: since));
+      }
+      return feed;
+    }
+
+    final future = read().then((feed) {
       if (epoch == _epoch) {
         _ensureRegistered();
         _kept.remove(key);
-        _kept[key] = (feed: feed, at: _clock());
+        _kept[key] = (feed: feed, at: feed.at);
         while (_kept.length > _maxCacheEntries) {
           _kept.remove(_kept.keys.first);
         }
@@ -642,9 +698,11 @@ class AnilistFeedsService {
     final auth = signedIn && authParts.isNotEmpty;
     AnilistBatch batch;
     try {
+      requests++;
       batch = await _gql.batch({...parts, if (auth) ...authParts}, auth: auth);
     } on AnilistSessionExpired {
       if (!auth) rethrow;
+      requests++;
       batch = await _gql.batch(parts);
     }
     return AnilistFeed(batch, at: _clock(), titleLang: lang, adult: adult);
@@ -679,18 +737,60 @@ class AnilistFeedsService {
     }
     final running = _partsLoading[full];
     if (running != null) {
-      _pendingByKey[full]?.waiters++;
+      final pending = _pendingByKey[full];
+      if (pending != null) {
+        pending.waiters++;
+      } else if (_diskWaiters.containsKey(full)) {
+        _diskWaiters[full] = _diskWaiters[full]! + 1;
+      }
       return running;
     }
-    final pending = _PendingPart(full, build, auth, _epoch)..waiters = 1;
+    final diskKey = 'part:$full|${_adultHint() ? 'adult' : 'safe'}';
+    final epoch = _epoch;
+    Future<AnilistFeed> read() async {
+      if (!force) {
+        // The raw answer saved on the device while younger than [maxAge]: no request.
+        _diskWaiters[full] = 1;
+        final saved = _feedOf(await _store.read(diskKey, maxAge: maxAge));
+        final waiters = _diskWaiters.remove(full) ?? 0;
+        if (saved != null) {
+          if (epoch == _epoch) _keepPart(full, saved);
+          return saved;
+        }
+        // Every section that asked left the screen meanwhile: nothing is sent.
+        if (waiters <= 0) throw const AnilistPartDropped();
+        return _queuePart(full, build, auth, maxAge, diskKey, waiters);
+      }
+      return _queuePart(full, build, auth, maxAge, diskKey, 1);
+    }
+
+    late final Future<AnilistFeed> future;
+    future = read().whenComplete(() {
+      if (identical(_partsLoading[full], future)) _partsLoading.remove(full);
+    });
+    return _partsLoading[full] = future;
+  }
+
+  /// Sections waiting for a home part being read from the device.
+  final Map<String, int> _diskWaiters = {};
+
+  Future<AnilistFeed> _queuePart(
+      String full, String Function(bool adult) build, bool auth, Duration maxAge, String diskKey, int waiters) {
+    final pending = _PendingPart(full, build, auth, _epoch, maxAge: maxAge, diskKey: diskKey)..waiters = waiters;
     _pending.add(pending);
     _pendingByKey[full] = pending;
     _scheduleFlush();
-    final future = pending.completer.future.whenComplete(() {
-      if (identical(_partsLoading[full], pending.future)) _partsLoading.remove(full);
-    });
-    pending.future = future;
-    return _partsLoading[full] = future;
+    pending.future = pending.completer.future;
+    return pending.completer.future;
+  }
+
+  void _keepPart(String full, AnilistFeed feed) {
+    _ensureRegistered();
+    _parts.remove(full);
+    _parts[full] = (feed: feed, at: feed.at);
+    while (_parts.length > _maxCacheEntries * 4) {
+      _parts.remove(_parts.keys.first);
+    }
   }
 
   void _sendPending() {
@@ -726,11 +826,9 @@ class AnilistFeedsService {
           adult: answer.adult,
         );
         if (p.epoch == _epoch) {
-          _ensureRegistered();
-          _parts.remove(p.key);
-          _parts[p.key] = (feed: feed, at: _clock());
-          while (_parts.length > _maxCacheEntries * 4) {
-            _parts.remove(_parts.keys.first);
+          _keepPart(p.key, feed);
+          if (error == null && (!p.auth || !signedIn || answer.batch.data.containsKey('p$i'))) {
+            unawaited(_store.write(p.diskKey, _feedJson(feed), maxAge: p.maxAge, at: feed.at, since: p.since));
           }
         }
         p.completer.complete(feed);

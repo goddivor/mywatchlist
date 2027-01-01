@@ -91,7 +91,9 @@ Future<List<Object>> loadAnilistExploreStrip(
     final future = store.fetch<List<Object>>(
       key: key,
       fetcher: () async {
-        final feed = await service.homePart(key, (_) => s.part(category), force: true, maxAge: kAnilistExploreMaxAge);
+        // Not kept in memory: the service's copy on the device (AniList's raw answer, the
+        // same max age) answers a restart without a request; a pull to refresh skips it.
+        final feed = await service.homePart(key, (_) => s.part(category), force: force, maxAge: kAnilistExploreMaxAge);
         final rows = s.read(feed);
         if (rows == null) throw StateError('AniList did not answer ${s.name}');
         return rows;

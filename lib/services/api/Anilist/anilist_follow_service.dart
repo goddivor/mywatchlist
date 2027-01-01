@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/session_scoped_caches.dart';
@@ -71,10 +74,16 @@ enum AnilistSocialList { followers, following, mutual }
 /// The counts and the first page of each list are kept 30 minutes per user (coming back to a
 /// profile asks nothing again); a follow, a pull to refresh ([clear]) or a sign-out drops them.
 class AnilistFollowService {
-  AnilistFollowService({AnilistGraphql? client, AnilistActions? actions, bool? signedIn, DateTime Function()? clock})
-      : _client = client,
+  AnilistFollowService({
+    AnilistGraphql? client,
+    AnilistActions? actions,
+    bool? signedIn,
+    DateTime Function()? clock,
+    AnilistDiskCache? disk,
+  })  : _client = client,
         _actions = actions,
         _signedIn = signedIn,
+        _disk = disk,
         _clock = clock ?? DateTime.now {
     SessionScopedCaches.register(AccountType.anilist, _clearInstance);
   }
@@ -89,12 +98,37 @@ class AnilistFollowService {
   /// Requests this service sent (tests, diagnostics).
   int requests = 0;
 
-  /// Forgets the kept counts and pages.
-  void clear() => _kept.clear();
+  /// How long the counts and first pages are kept, in memory and on the device.
+  static const Duration keepFor = Duration(minutes: 30);
+
+  /// Forgets the kept counts and pages (and their saved answers).
+  void clear() {
+    _kept.clear();
+    unawaited(_store.forgetPrefix('follow:'));
+  }
+
+  final AnilistDiskCache? _disk;
+  AnilistDiskCache get _store => _disk ?? AnilistDiskCache.instance;
+
+  /// [query]'s raw answer, saved on the device [keepFor] under [key] and the reader.
+  Future<Map<String, dynamic>> _read(String key, String query, Map<String, dynamic> variables) async {
+    final reader = signedIn ? 'u:${(UserAnilistV2.instance.username ?? '').toLowerCase()}' : 'anon';
+    final read = await _store.rawOr(
+      'follow:$key|$reader',
+      maxAge: keepFor,
+      keep: (json) => json is Map,
+      fetch: () {
+        requests++;
+        return _gql.query(query, variables: variables, auth: signedIn);
+      },
+    );
+    final json = read.json;
+    return json is Map<String, dynamic> ? json : const {};
+  }
 
   Future<T> _remember<T extends Object>(String key, Future<T> Function() load) {
     final kept = _kept[key];
-    if (kept != null && _clock().difference(kept.at) < const Duration(minutes: 30)) {
+    if (kept != null && _clock().difference(kept.at) < keepFor) {
       return kept.future.then((v) => v as T);
     }
     final future = load();
@@ -121,13 +155,12 @@ class AnilistFollowService {
       _remember('counts/$userId', () => _counts(userId)).then((r) => r.value);
 
   Future<_Counts> _counts(int userId) async {
-    requests++;
-    final data = await _gql.query('''
+    final data = await _read('counts/$userId', '''
       query (\$id: Int!) {
         followers: Page(perPage: 1) { pageInfo { total } followers(userId: \$id) { id } }
         following: Page(perPage: 1) { pageInfo { total } following(userId: \$id) { id } }
       }
-    ''', variables: {'id': userId}, auth: signedIn);
+    ''', {'id': userId});
     int? total(Object? page) {
       final info = page is Map ? page['pageInfo'] : null;
       return info is Map ? (info['total'] as num?)?.toInt() : null;
@@ -159,17 +192,25 @@ class AnilistFollowService {
     required int perPage,
     required bool self,
   }) async {
-    requests++;
     final root =
         list == AnilistSocialList.following || (list == AnilistSocialList.mutual && self) ? 'following' : 'followers';
-    final data = await _gql.query('''
+    final text = '''
       query (\$id: Int!, \$page: Int, \$perPage: Int) {
         Page(page: \$page, perPage: \$perPage) {
           pageInfo { hasNextPage total }
           $root(userId: \$id, sort: USERNAME) { $_userFields }
         }
       }
-    ''', variables: {'id': userId, 'page': page, 'perPage': perPage}, auth: signedIn);
+    ''';
+    final variables = {'id': userId, 'page': page, 'perPage': perPage};
+    // The first page is kept (like in memory); the next ones are asked each time.
+    final Map<String, dynamic> data;
+    if (page == 1) {
+      data = await _read('users/$userId/$root/$perPage', text, variables);
+    } else {
+      requests++;
+      data = await _gql.query(text, variables: variables, auth: signedIn);
+    }
     final result = parsePage(data['Page'], root);
     if (list != AnilistSocialList.mutual) return result;
     // Own profile: a mutual follows you back; another profile: a follower you also follow.
