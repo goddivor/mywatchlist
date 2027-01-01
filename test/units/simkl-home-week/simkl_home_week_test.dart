@@ -21,18 +21,20 @@ void main() {
   // Wednesday 2027-01-06, noon.
   final now = DateTime(2027, 1, 6, 12);
 
-  test('the week runs Monday to Sunday, only Watching and Plan to watch titles', () {
+  test('seven days from today, only Watching and Plan to watch titles', () {
     final week = simklGroupWeek([
-      _airing(1, DateTime(2027, 1, 4, 20), ListEntryStatus.current), // Monday, already past
+      _airing(1, DateTime(2027, 1, 6, 8), ListEntryStatus.current), // today, earlier
       _airing(2, DateTime(2027, 1, 8, 9), ListEntryStatus.planned), // Friday
       _airing(3, DateTime(2027, 1, 8, 8), ListEntryStatus.completed), // not watched any more
       _airing(4, DateTime(2027, 1, 8, 10), null), // not on the list
-      _airing(5, DateTime(2027, 1, 11, 9), ListEntryStatus.current), // next Monday
-      _airing(6, DateTime(2027, 1, 3, 9), ListEntryStatus.current), // last Sunday
+      _airing(5, DateTime(2027, 1, 12, 23), ListEntryStatus.current), // next Tuesday, last day
+      _airing(6, DateTime(2027, 1, 13, 0, 30), ListEntryStatus.current), // a week later
+      _airing(7, DateTime(2027, 1, 5, 9), ListEntryStatus.current), // yesterday
     ], now: now);
-    expect(week.keys.toSet(), {DateTime.monday, DateTime.friday});
-    expect(week[DateTime.monday]!.single.media.simklId, 1);
-    expect(week[DateTime.friday]!.single.media.simklId, 2);
+    expect(week.keys.toSet(), {0, 2, 6});
+    expect(week[0]!.single.media.simklId, 1);
+    expect(week[2]!.single.media.simklId, 2);
+    expect(week[6]!.single.media.simklId, 5);
   });
 
   test('Watching first, then by air time, one slot per title and day', () {
@@ -42,6 +44,6 @@ void main() {
       _airing(2, DateTime(2027, 1, 7, 22, 30), ListEntryStatus.current, episode: 2),
       _airing(3, DateTime(2027, 1, 7, 9), ListEntryStatus.current),
     ], now: now);
-    expect(week[DateTime.thursday]!.map((a) => a.media.simklId), [3, 2, 1]);
+    expect(week[1]!.map((a) => a.media.simklId), [3, 2, 1]);
   });
 }

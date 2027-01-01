@@ -15,24 +15,25 @@ import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeAsync;
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-/// The calendar episodes of the user's Watching and Plan to watch titles, by weekday
-/// (`DateTime.monday`..`DateTime.sunday`) of the calendar week holding [now] (Monday 00:00 to
-/// next Monday 00:00, local time): an episode of next week never lands on a day already past.
-/// Each day lists Watching titles first, then by air time.
+/// The calendar episodes of the user's Watching and Plan to watch titles over the seven days
+/// from today (local time), by day: 0 is today, 6 is six days later. Simkl's calendar files
+/// only hold what is still to air, so a Monday..Sunday week (MyAnimeList's) would always show
+/// its past days empty. Each day lists Watching titles first, then by air time.
 Map<int, List<SimklAiring>> simklGroupWeek(List<SimklAiring> airings, {required DateTime now}) {
   final local = now.toLocal();
-  final monday = DateTime(local.year, local.month, local.day - (local.weekday - DateTime.monday));
-  final nextMonday = DateTime(monday.year, monday.month, monday.day + 7);
+  final start = DateTime(local.year, local.month, local.day);
+  final end = DateTime(start.year, start.month, start.day + 7);
   final byDay = <int, List<SimklAiring>>{};
   final seen = <String>{};
   for (final a in airings) {
     final status = a.entry?.status;
     if (status != ListEntryStatus.current && status != ListEntryStatus.planned) continue;
     final at = a.media.airDate?.toLocal();
-    if (at == null || at.isBefore(monday) || !at.isBefore(nextMonday)) continue;
+    if (at == null || at.isBefore(start) || !at.isBefore(end)) continue;
+    final day = DateTime(at.year, at.month, at.day).difference(start).inHours ~/ 24;
     // One slot per title and day, whatever the number of episodes that day.
-    if (!seen.add('${at.weekday}:${a.media.kind.name}:${a.media.simklId}')) continue;
-    byDay.putIfAbsent(at.weekday, () => []).add(a);
+    if (!seen.add('$day:${a.media.kind.name}:${a.media.simklId}')) continue;
+    byDay.putIfAbsent(day, () => []).add(a);
   }
   for (final day in byDay.values) {
     day.sort((a, b) {
@@ -45,8 +46,8 @@ Map<int, List<SimklAiring>> simklGroupWeek(List<SimklAiring> airings, {required 
   return byDay;
 }
 
-/// "Airing this week" on the Simkl home, drawn like MyAnimeList's: a Monday..Sunday strip, today
-/// highlighted, each day the poster of the first of the user's titles airing that day with a
+/// "Airing this week" on the Simkl home, drawn like MyAnimeList's: a strip of the seven days from
+/// today (today first and highlighted), each day the poster of the first of the user's titles airing that day with a
 /// `+N` badge, a dashed slot when nothing airs. Read from Simkl's calendar files and the user's
 /// Simkl lists; the header and every day open Simkl's calendar.
 class SimklHomeWeekSection extends StatelessWidget {
@@ -93,21 +94,23 @@ class SimklHomeWeekSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).toString();
-    final today = (now ?? DateTime.now()).toLocal().weekday;
-    // 2024-01-01 is a Monday: 1..7 gives Mon..Sun in the app language.
-    String weekday(int day) => DateFormat.E(locale).format(DateTime(2024, 1, day)).replaceAll('.', '').toUpperCase();
+    final local = (now ?? DateTime.now()).toLocal();
+    String weekday(int offset) => DateFormat.E(locale)
+        .format(DateTime(local.year, local.month, local.day + offset))
+        .replaceAll('.', '')
+        .toUpperCase();
 
     Widget strip(Map<int, List<SimklAiring>>? byDay) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 15),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var day = DateTime.monday; day <= DateTime.sunday; day++) ...[
-                if (day > DateTime.monday) const SizedBox(width: 6),
+              for (var day = 0; day < 7; day++) ...[
+                if (day > 0) const SizedBox(width: 6),
                 Expanded(
                   child: _DaySlot(
                     label: weekday(day),
-                    isToday: day == today,
+                    isToday: day == 0,
                     loading: byDay == null,
                     airings: byDay?[day] ?? const [],
                     onTap: () => _open(context),
