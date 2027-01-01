@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:mywatchlist/screens/user_profile/user_profile_data.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart'
     show AnilistFavouriteKind;
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
@@ -7,9 +6,17 @@ import 'package:mywatchlist/services/api/Anilist/anilist_settings_service.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
-import 'package:mywatchlist/services/api/MAL/user_anime_statistics.dart' show ListStats;
 
-/// One bar of a distribution (a genre, a format, a score…).
+/// AniList has no user by that name (or hides it).
+class AnilistUserNotFound implements Exception {
+  final String username;
+  const AnilistUserNotFound(this.username);
+
+  @override
+  String toString() => 'AnilistUserNotFound($username)';
+}
+
+/// One bar of a distribution (a format, a length, a release year, a country…).
 @immutable
 class AnilistStatCount {
   final String label;
@@ -17,15 +24,67 @@ class AnilistStatCount {
 
   /// Mean score (0-10) of the entries in this bucket, 0 when unknown.
   final double mean;
-  const AnilistStatCount(this.label, this.count, {this.mean = 0});
+
+  /// Minutes watched (anime) or chapters read (manga) of the entries of this bucket.
+  final int amount;
+  const AnilistStatCount(this.label, this.count, {this.mean = 0, this.amount = 0});
 }
 
-/// The numbers of one category of a profile.
+/// The list numbers of one category (`anime` | `manga`), in the order of the status charts:
+/// current, completed, paused, dropped, planning.
+@immutable
+class AnilistListStats {
+  /// 0-10, null when nothing is scored.
+  final double? meanScore;
+  final int totalEntries;
+
+  /// Days watched (anime), null for manga.
+  final double? days;
+
+  /// Episodes watched or chapters read.
+  final int progress;
+  final int volumes;
+  final int current;
+  final int completed;
+  final int onHold;
+  final int dropped;
+  final int planned;
+
+  const AnilistListStats({
+    this.meanScore,
+    this.totalEntries = 0,
+    this.days,
+    this.progress = 0,
+    this.volumes = 0,
+    this.current = 0,
+    this.completed = 0,
+    this.onHold = 0,
+    this.dropped = 0,
+    this.planned = 0,
+  });
+
+  List<int> get statusCounts => [current, completed, onHold, dropped, planned];
+
+  bool get isEmpty => totalEntries == 0 && statusCounts.every((c) => c == 0);
+}
+
+/// The numbers of one category of a profile, all from AniList's `statistics`.
 @immutable
 class AnilistCategoryStats {
-  final ListStats list;
+  final AnilistListStats list;
+
+  /// Standard deviation of the scores, 0-10 scale.
+  final double standardDeviation;
+
+  /// Minutes watched (anime) or chapters read (manga) per status, in [AnilistListStats]
+  /// order.
+  final List<int> statusAmounts;
   final List<AnilistStatCount> genres;
   final List<AnilistStatCount> formats;
+  final List<AnilistStatCount> lengths;
+  final List<AnilistStatCount> releaseYears;
+  final List<AnilistStatCount> startYears;
+  final List<AnilistStatCount> countries;
 
   /// Entries per score 1-10 (AniList's 0-100 scale folded to tens).
   final Map<int, int> scores;
@@ -34,12 +93,21 @@ class AnilistCategoryStats {
   final Map<int, int> rawScores;
 
   const AnilistCategoryStats({
-    this.list = const ListStats(),
+    this.list = const AnilistListStats(),
+    this.standardDeviation = 0,
+    this.statusAmounts = const [0, 0, 0, 0, 0],
     this.genres = const [],
     this.formats = const [],
+    this.lengths = const [],
+    this.releaseYears = const [],
+    this.startYears = const [],
+    this.countries = const [],
     this.scores = const {},
     this.rawScores = const {},
   });
+
+  /// Minutes (anime) or chapters (manga) of the Planning list.
+  int get plannedAmount => statusAmounts.length > 4 ? statusAmounts[4] : 0;
 }
 
 /// A favorite title, character, person or studio.
@@ -81,12 +149,30 @@ class AnilistFavorites {
       anime.isEmpty && manga.isEmpty && characters.isEmpty && staff.isEmpty && studios.isEmpty;
 }
 
-/// A user's AniList profile: the header data the shared profile header draws, the about
-/// text and the per-category numbers.
+/// Who the profile belongs to: what the header draws.
+@immutable
+class AnilistProfileUser {
+  final int id;
+  final String username;
+  final String? pictureUrl;
+  final DateTime? joined;
+
+  const AnilistProfileUser({
+    required this.id,
+    required this.username,
+    this.pictureUrl,
+    this.joined,
+  });
+}
+
+/// A user's AniList profile: the header data, the about text, the per-category numbers and
+/// the first favourites, all from one `User` (or `Viewer`) read.
 @immutable
 class AnilistProfile {
-  final UserProfileData data;
+  final AnilistProfileUser data;
   final String? about;
+
+  /// The user's own AniList banner (`bannerImage`), null when they have none.
   final String? bannerUrl;
   final AnilistCategoryStats anime;
   final AnilistCategoryStats manga;
@@ -130,11 +216,12 @@ class AnilistProfile {
   });
 
   String get url => 'https://anilist.co/user/${data.username}';
+
+  AnilistCategoryStats of(String category) => category == 'manga' ? manga : anime;
 }
 
-/// Which part of a profile's statistics is read (each is its own request, so one failing part
-/// leaves the others).
-enum AnilistStatsPart { overview, genres, tags, voiceActors, staff, studios }
+/// A ranked statistic read apart from the profile (with the ids of the titles it counted).
+enum AnilistStatsPart { genres, tags, voiceActors, staff, studios }
 
 /// One row of a ranked statistic (a genre, tag, voice actor, staff member or studio).
 @immutable
@@ -169,30 +256,14 @@ class AnilistRankedStat {
   });
 }
 
-/// The distributions of the Stats tab Overview.
+/// The ranked statistics of one category, read in one request when the Stats tab first
+/// needs them (a part AniList did not give is empty).
 @immutable
-class AnilistStatsOverview {
-  final double standardDeviation;
-  final int episodesOrChapters;
-  final int minutes;
+class AnilistStatsExtras {
+  final Map<AnilistStatsPart, List<AnilistRankedStat>> parts;
+  const AnilistStatsExtras(this.parts);
 
-  /// Minutes (anime) or chapters (manga) of the Planning list.
-  final int plannedAmount;
-  final List<AnilistStatCount> lengths;
-  final List<AnilistStatCount> releaseYears;
-  final List<AnilistStatCount> startYears;
-  final List<AnilistStatCount> countries;
-
-  const AnilistStatsOverview({
-    this.standardDeviation = 0,
-    this.episodesOrChapters = 0,
-    this.minutes = 0,
-    this.plannedAmount = 0,
-    this.lengths = const [],
-    this.releaseYears = const [],
-    this.startYears = const [],
-    this.countries = const [],
-  });
+  List<AnilistRankedStat> operator [](AnilistStatsPart part) => parts[part] ?? const [];
 }
 
 /// One day of the activity heatmap.
@@ -240,6 +311,11 @@ String titleLangOf(AnilistTitleLanguage language) => switch (language) {
     };
 
 /// Reads profiles from AniList (`Viewer` for the signed-in user, `User(name:)` for others).
+///
+/// Requests (AniList allows 30 a minute): one for the profile (header, both categories'
+/// numbers and distributions, the first favourites), one per category for the ranked
+/// statistics when the Stats tab scrolls to them, one for the heatmap when the History tab
+/// opens. Each is kept in memory for a few minutes.
 class AnilistProfileService {
   AnilistProfileService({AnilistGraphql? client, bool? signedIn})
       : _client = client,
@@ -256,15 +332,19 @@ class AnilistProfileService {
   bool get signedIn =>
       _signedIn ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
-  static const String _stats = '''
-    count meanScore
-    statuses { status count }
+  static String _stats(String amount) => '''
+    count meanScore standardDeviation
+    statuses { status count $amount }
     scores { score count }
-    formats { format count meanScore }
-    genres(limit: 15, sort: COUNT_DESC) { genre count meanScore }
+    formats { format count meanScore $amount }
+    lengths { length count meanScore $amount }
+    releaseYears { releaseYear count meanScore $amount }
+    startYears { startYear count meanScore $amount }
+    countries { country count meanScore $amount }
+    genres(limit: 40, sort: COUNT_DESC) { genre count meanScore $amount }
   ''';
 
-  static const String _fields = '''
+  static final String _fields = '''
     id name about(asHtml: true) bannerImage createdAt
     avatar { large }
     options { profileColor }
@@ -272,8 +352,8 @@ class AnilistProfileService {
     donatorBadge donatorTier moderatorRoles previousNames { name }
     isFollowing isFollower isBlocked
     statistics {
-      anime { $_stats minutesWatched episodesWatched }
-      manga { $_stats chaptersRead volumesRead }
+      anime { ${_stats('minutesWatched')} minutesWatched episodesWatched }
+      manga { ${_stats('chaptersRead')} chaptersRead volumesRead }
     }
     favourites {
       anime(perPage: 12) { nodes { id idMal title { userPreferred } coverImage { large } } }
@@ -285,6 +365,10 @@ class AnilistProfileService {
   ''';
 
   final Map<String, ({DateTime at, AnilistProfile profile})> _kept = {};
+  final Map<String, ({DateTime at, Future<AnilistStatsExtras> future})> _extras = {};
+  final Map<int, ({DateTime at, Future<List<AnilistActivityDay>> future})> _history = {};
+
+  static const Duration _keep = Duration(minutes: 10);
 
   /// [username] null = the signed-in user (needs the session, throws
   /// [AnilistSessionExpired] without it). A profile read in the last [maxAge] comes from
@@ -307,8 +391,12 @@ class AnilistProfileService {
   /// The profile kept in memory, if any.
   AnilistProfile? kept(String? username) => _kept[(username ?? '').toLowerCase()]?.profile;
 
-  /// Forgets the kept profiles (sign out).
-  void clear() => _kept.clear();
+  /// Forgets the kept profiles and statistics (sign out, pull to refresh).
+  void clear() {
+    _kept.clear();
+    _extras.clear();
+    _history.clear();
+  }
 
   Future<AnilistProfile> _fetch(String? username) async {
     final self = username == null;
@@ -320,97 +408,73 @@ class AnilistProfileService {
       auth: self || signedIn,
     );
     final user = data[self ? 'Viewer' : 'User'];
-    if (user is! Map<String, dynamic>) throw UserProfileUnavailable(username ?? '');
+    if (user is! Map<String, dynamic>) throw AnilistUserNotFound(username ?? '');
     return parseProfile(user);
   }
 
-  // Statistics ------------------------------------------------------------------------
+  // Ranked statistics -------------------------------------------------------------------
 
-  static const String _rankedFields = 'count meanScore minutesWatched chaptersRead mediaIds';
+  static String _rankedFields(bool manga) =>
+      'count meanScore ${manga ? 'chaptersRead' : 'minutesWatched'} mediaIds';
 
-  static String _statsSelection(AnilistStatsPart part, {required bool manga}) {
-    final amount = manga ? 'chaptersRead' : 'minutesWatched';
+  static String _partSelection(AnilistStatsPart part, {required bool manga}) {
+    final f = _rankedFields(manga);
     return switch (part) {
-      AnilistStatsPart.overview => '''
-        standardDeviation ${manga ? 'chaptersRead' : 'episodesWatched minutesWatched'}
-        statuses { status count $amount }
-        lengths { length count meanScore }
-        releaseYears { releaseYear count meanScore }
-        startYears { startYear count meanScore }
-        countries { country count meanScore }
-      ''',
-      AnilistStatsPart.genres =>
-        'genres(limit: 100, sort: COUNT_DESC) { genre $_rankedFields }',
-      AnilistStatsPart.tags =>
-        'tags(limit: 100, sort: COUNT_DESC) { tag { id name } $_rankedFields }',
+      AnilistStatsPart.genres => 'genres(limit: 40, sort: COUNT_DESC) { genre $f }',
+      AnilistStatsPart.tags => 'tags(limit: 40, sort: COUNT_DESC) { tag { id name } $f }',
       AnilistStatsPart.voiceActors =>
-        'voiceActors(limit: 60, sort: COUNT_DESC) { voiceActor { id name { userPreferred } '
-            'image { large } } $_rankedFields }',
+        'voiceActors(limit: 25, sort: COUNT_DESC) { voiceActor { id name { userPreferred } '
+            'image { large } } $f }',
       AnilistStatsPart.staff =>
-        'staff(limit: 60, sort: COUNT_DESC) { staff { id name { userPreferred } '
-            'image { large } } $_rankedFields }',
+        'staff(limit: 25, sort: COUNT_DESC) { staff { id name { userPreferred } '
+            'image { large } } $f }',
       AnilistStatsPart.studios =>
-        'studios(limit: 60, sort: COUNT_DESC) { studio { id name } $_rankedFields }',
+        'studios(limit: 25, sort: COUNT_DESC) { studio { id name } $f }',
     };
   }
 
-  Future<Map<dynamic, dynamic>> _statsRaw(
-      String username, String category, AnilistStatsPart part) async {
+  /// The parts read for [category]: manga has no voice actors nor studios on AniList.
+  static List<AnilistStatsPart> partsOf(String category) => category == 'manga'
+      ? const [AnilistStatsPart.genres, AnilistStatsPart.tags, AnilistStatsPart.staff]
+      : AnilistStatsPart.values;
+
+  /// The ranked statistics (genres and tags with their titles, studios, voice actors, staff)
+  /// of [username]'s [category], in one request, kept ten minutes.
+  Future<AnilistStatsExtras> loadStatsExtras(String username, String category,
+      {bool force = false}) {
+    final key = '${username.toLowerCase()}/$category';
+    final kept = _extras[key];
+    if (!force && kept != null && DateTime.now().difference(kept.at) < _keep) {
+      return kept.future;
+    }
+    final future = _readExtras(username, category);
+    _extras[key] = (at: DateTime.now(), future: future);
+    // A failed read is not kept: the next ask tries again.
+    future.catchError((Object _) {
+      if (identical(_extras[key]?.future, future)) _extras.remove(key);
+      return const AnilistStatsExtras({});
+    });
+    return future;
+  }
+
+  Future<AnilistStatsExtras> _readExtras(String username, String category) async {
     final manga = category == 'manga';
+    final selection = [for (final p in partsOf(category)) _partSelection(p, manga: manga)];
     final data = await _gql.query(
       'query (\$name: String) { User(name: \$name) { statistics { $category { '
-      '${_statsSelection(part, manga: manga)} } } } }',
+      '${selection.join(' ')} } } } }',
       variables: {'name': username},
       auth: signedIn,
     );
     final stats = (data['User'] as Map?)?['statistics'];
     final block = stats is Map ? stats[category] : null;
-    if (block is! Map) throw UserProfileUnavailable(username);
-    return block;
-  }
-
-  /// The Overview distributions of [username]'s [category] (`anime` | `manga`).
-  Future<AnilistStatsOverview> loadStatsOverview(String username, String category) async =>
-      parseStatsOverview(await _statsRaw(username, category, AnilistStatsPart.overview),
-          manga: category == 'manga');
-
-  /// A ranked statistic ([part] other than `overview`) of [username]'s [category].
-  Future<List<AnilistRankedStat>> loadRanked(
-      String username, String category, AnilistStatsPart part) async {
-    assert(part != AnilistStatsPart.overview);
-    return parseRanked(await _statsRaw(username, category, part), part);
+    if (block is! Map) throw AnilistUserNotFound(username);
+    return parseStatsExtras(block, category);
   }
 
   @visibleForTesting
-  static AnilistStatsOverview parseStatsOverview(Map<dynamic, dynamic> raw,
-      {required bool manga}) {
-    int count(Object? v) => (v as num?)?.toInt() ?? 0;
-    List<AnilistStatCount> buckets(String key, String label) => [
-          for (final e in (raw[key] as List? ?? const []))
-            if (e is Map && e[label] != null)
-              AnilistStatCount('${e[label]}', count(e['count']),
-                  mean: ((e['meanScore'] as num?)?.toDouble() ?? 0) / 10),
-        ];
-    var planned = 0;
-    for (final st in (raw['statuses'] as List? ?? const [])) {
-      if (st is Map && st['status'] == 'PLANNING') {
-        planned += count(st[manga ? 'chaptersRead' : 'minutesWatched']);
-      }
-    }
-    final years = buckets('releaseYears', 'releaseYear')
-      ..sort((a, b) => a.label.compareTo(b.label));
-    final starts = buckets('startYears', 'startYear')..sort((a, b) => a.label.compareTo(b.label));
-    return AnilistStatsOverview(
-      standardDeviation: ((raw['standardDeviation'] as num?)?.toDouble() ?? 0) / 10,
-      episodesOrChapters: count(manga ? raw['chaptersRead'] : raw['episodesWatched']),
-      minutes: manga ? 0 : count(raw['minutesWatched']),
-      plannedAmount: planned,
-      lengths: buckets('lengths', 'length'),
-      releaseYears: years,
-      startYears: starts,
-      countries: buckets('countries', 'country'),
-    );
-  }
+  static AnilistStatsExtras parseStatsExtras(Map<dynamic, dynamic> raw, String category) =>
+      AnilistStatsExtras({for (final p in partsOf(category)) p: parseRanked(raw, p)});
 
   @visibleForTesting
   static List<AnilistRankedStat> parseRanked(Map<dynamic, dynamic> raw, AnilistStatsPart part) {
@@ -419,7 +483,7 @@ class AnilistProfileService {
       AnilistStatsPart.tags => 'tags',
       AnilistStatsPart.voiceActors => 'voiceActors',
       AnilistStatsPart.staff => 'staff',
-      _ => 'studios',
+      AnilistStatsPart.studios => 'studios',
     };
     int count(Object? v) => (v as num?)?.toInt() ?? 0;
     final out = <AnilistRankedStat>[];
@@ -439,7 +503,7 @@ class AnilistProfileService {
           final t = e['studio'];
           name = t is Map ? t['name'] as String? : null;
           id = t is Map ? count(t['id']) : null;
-        default:
+        case AnilistStatsPart.staff || AnilistStatsPart.voiceActors:
           final t = e[part == AnilistStatsPart.staff ? 'staff' : 'voiceActor'];
           name = t is Map ? ((t['name'] as Map?)?['userPreferred'] as String?) : null;
           id = t is Map ? count(t['id']) : null;
@@ -464,14 +528,24 @@ class AnilistProfileService {
   }
 
   /// The activity heatmap of user [userId]: AniList's `activityHistory` (a deprecated block
-  /// that still answers), one entry per active day.
-  Future<List<AnilistActivityDay>> loadActivityHistory(int userId) async {
-    final data = await _gql.query(
-      'query (\$id: Int) { User(id: \$id) { stats { activityHistory { date amount level } } } }',
-      variables: {'id': userId},
-      auth: signedIn,
-    );
-    return parseActivityHistory(((data['User'] as Map?)?['stats'] as Map?)?['activityHistory']);
+  /// that still answers), one entry per active day. Kept ten minutes.
+  Future<List<AnilistActivityDay>> loadActivityHistory(int userId) {
+    final kept = _history[userId];
+    if (kept != null && DateTime.now().difference(kept.at) < _keep) return kept.future;
+    final future = () async {
+      final data = await _gql.query(
+        'query (\$id: Int) { User(id: \$id) { stats { activityHistory { date amount level } } } }',
+        variables: {'id': userId},
+        auth: signedIn,
+      );
+      return parseActivityHistory(((data['User'] as Map?)?['stats'] as Map?)?['activityHistory']);
+    }();
+    _history[userId] = (at: DateTime.now(), future: future);
+    future.catchError((Object _) {
+      if (identical(_history[userId]?.future, future)) _history.remove(userId);
+      return const <AnilistActivityDay>[];
+    });
+    return future;
   }
 
   @visibleForTesting
@@ -622,16 +696,13 @@ class AnilistProfileService {
     final about = user['about'];
     final banner = user['bannerImage'];
     return AnilistProfile(
-      data: UserProfileData(
+      data: AnilistProfileUser(
         id: (user['id'] as num?)?.toInt() ?? 0,
         username: user['name'] as String? ?? '',
-        pictureUrl: avatar is Map ? avatar['large'] as String? : null,
+        pictureUrl: avatar is Map ? _text(avatar['large']) : null,
         joined: created is num && created > 0
             ? DateTime.fromMillisecondsSinceEpoch(created.toInt() * 1000, isUtc: true)
-                .toIso8601String()
             : null,
-        anime: anime.list,
-        manga: manga.list,
       ),
       about: about is String && about.trim().isNotEmpty ? about : null,
       bannerUrl: banner is String && banner.isNotEmpty ? banner : null,
@@ -662,22 +733,22 @@ class AnilistProfileService {
   static AnilistCategoryStats _category(Object? raw, {required bool manga}) {
     if (raw is! Map) return const AnilistCategoryStats();
     int count(Object? v) => (v as num?)?.toInt() ?? 0;
-    var current = 0, completed = 0, onHold = 0, dropped = 0, planned = 0;
+    final amountKey = manga ? 'chaptersRead' : 'minutesWatched';
+    final counts = [0, 0, 0, 0, 0];
+    final amounts = [0, 0, 0, 0, 0];
     for (final s in (raw['statuses'] as List? ?? const [])) {
       if (s is! Map) continue;
-      final n = count(s['count']);
-      switch (s['status']) {
-        case 'CURRENT' || 'REPEATING':
-          current += n;
-        case 'COMPLETED':
-          completed += n;
-        case 'PAUSED':
-          onHold += n;
-        case 'DROPPED':
-          dropped += n;
-        case 'PLANNING':
-          planned += n;
-      }
+      final slot = switch (s['status']) {
+        'CURRENT' || 'REPEATING' => 0,
+        'COMPLETED' => 1,
+        'PAUSED' => 2,
+        'DROPPED' => 3,
+        'PLANNING' => 4,
+        _ => -1,
+      };
+      if (slot < 0) continue;
+      counts[slot] += count(s['count']);
+      amounts[slot] += count(s[amountKey]);
     }
     final mean = (raw['meanScore'] as num?)?.toDouble() ?? 0;
     final minutes = count(raw['minutesWatched']);
@@ -685,42 +756,52 @@ class AnilistProfileService {
     final rawScores = <int, int>{};
     for (final s in (raw['scores'] as List? ?? const [])) {
       if (s is! Map) continue;
-      if (count(s['score']) > 0) {
-        rawScores[count(s['score'])] = (rawScores[count(s['score'])] ?? 0) + count(s['count']);
-      }
+      final score = count(s['score']);
+      if (score > 0) rawScores[score] = (rawScores[score] ?? 0) + count(s['count']);
       // AniList buckets 0-100 scores by tens (10, 20…100); 0 = unscored.
-      final bucket = (count(s['score']) / 10).round().clamp(0, 10).toInt();
+      final bucket = (score / 10).round().clamp(0, 10).toInt();
       if (bucket == 0) continue;
       scores[bucket] = (scores[bucket] ?? 0) + count(s['count']);
     }
+    List<AnilistStatCount> buckets(String key, String label) => [
+          for (final e in (raw[key] as List? ?? const []))
+            if (e is Map && e[label] != null && '${e[label]}'.isNotEmpty)
+              AnilistStatCount('${e[label]}', count(e['count']),
+                  mean: ((e['meanScore'] as num?)?.toDouble() ?? 0) / 10,
+                  amount: count(e[amountKey])),
+        ];
+    int byLabel(AnilistStatCount a, AnilistStatCount b) => a.label.compareTo(b.label);
     return AnilistCategoryStats(
-      list: ListStats(
+      list: AnilistListStats(
         meanScore: mean > 0 ? mean / 10 : null,
         totalEntries: count(raw['count']),
         days: manga ? null : minutes / 1440,
         progress: count(manga ? raw['chaptersRead'] : raw['episodesWatched']),
         volumes: manga ? count(raw['volumesRead']) : 0,
-        current: current,
-        completed: completed,
-        onHold: onHold,
-        dropped: dropped,
-        planned: planned,
+        current: counts[0],
+        completed: counts[1],
+        onHold: counts[2],
+        dropped: counts[3],
+        planned: counts[4],
       ),
-      genres: [
-        for (final g in (raw['genres'] as List? ?? const []))
-          if (g is Map && g['genre'] is String)
-            AnilistStatCount(g['genre'] as String, count(g['count']),
-                mean: ((g['meanScore'] as num?)?.toDouble() ?? 0) / 10),
-      ],
-      formats: [
-        for (final f in (raw['formats'] as List? ?? const []))
-          if (f is Map && f['format'] is String)
-            AnilistStatCount(f['format'] as String, count(f['count']),
-                mean: ((f['meanScore'] as num?)?.toDouble() ?? 0) / 10),
-      ],
+      standardDeviation: ((raw['standardDeviation'] as num?)?.toDouble() ?? 0) / 10,
+      statusAmounts: List.unmodifiable(amounts),
+      genres: buckets('genres', 'genre'),
+      formats: buckets('formats', 'format'),
+      lengths: _sortedLengths(buckets('lengths', 'length')),
+      releaseYears: buckets('releaseYears', 'releaseYear')..sort(byLabel),
+      startYears: buckets('startYears', 'startYear')..sort(byLabel),
+      countries: buckets('countries', 'country')..sort((a, b) => b.count.compareTo(a.count)),
       scores: scores,
       rawScores: rawScores,
     );
+  }
+
+  /// AniList's length buckets (`1`, `2-6`, `7-16`, `17-28`, `29-55`, `56-100`, `101+`, or for
+  /// manga `1-10`… ) in their numeric order.
+  static List<AnilistStatCount> _sortedLengths(List<AnilistStatCount> lengths) {
+    int start(String label) => int.tryParse(RegExp(r'\d+').stringMatch(label) ?? '') ?? 1 << 30;
+    return lengths..sort((a, b) => start(a.label).compareTo(start(b.label)));
   }
 
   static AnilistFavorites _favorites(Object? raw) {
