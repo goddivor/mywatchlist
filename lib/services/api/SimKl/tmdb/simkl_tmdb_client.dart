@@ -112,7 +112,7 @@ class SimklTmdbClient {
   /// its seasons part (what [SimklTmdbShowSeasons.fromJson] reads), without a new request.
   Future<Map<String, Object?>?> tv(int id) {
     final seasons = _touch(_titles, _titleKey('/tmdb/tv/$id'))?.seasons;
-    if (seasons != null) return SynchronousFuture(seasons);
+    if (seasons != null) return Future.value(seasons);
     return _map('/tmdb/tv/$id');
   }
 
@@ -156,7 +156,7 @@ class SimklTmdbClient {
       _done.removeWhere((k, _) => k.startsWith('${target.path}?'));
     }
     final known = _touch(_titles, key)?.title;
-    if (known != null) return SynchronousFuture(known);
+    if (known != null) return Future.value(known);
     final running = _runningTitles[key];
     if (running != null) return running;
     final future = _loadTitle(target, key).whenComplete(() {
@@ -233,7 +233,7 @@ class SimklTmdbClient {
     final params = {...query, 'lang': lang};
     final key = '$path?${Uri(queryParameters: params).query}';
     final done = _touch(_done, key);
-    if (done != null) return SynchronousFuture<Object?>(done);
+    if (done != null) return Future<Object?>.value(done);
     final running = _running[key];
     if (running != null) return running;
     final future = _load(Uri.https(_host, path, params)).then((value) {

@@ -302,7 +302,7 @@ class SimklRelationsService {
     final key = _key(simklId, kind);
     if (!force) {
       final hit = peek(simklId, kind);
-      if (hit != null) return SynchronousFuture(hit);
+      if (hit != null) return Future.value(hit);
       final running = _inflight[key];
       if (running != null) return running;
     }

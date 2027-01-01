@@ -12,6 +12,7 @@ import 'package:mywatchlist/screens/Simkl/seasons/simkl_seasons_routes.dart';
 import 'package:mywatchlist/screens/Simkl/seasons/simkl_seasons_screen.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_season.dart';
+import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_title.dart' show SimklTmdbTarget;
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -214,6 +215,27 @@ void main() {
       await tester.tap(find.byIcon(Icons.chevron_left_rounded));
       await tester.pumpAndSettle();
       expect(find.text('Mark as unwatched'), findsOneWidget);
+    });
+
+    testWidgets('a season opens once its show is cached by the title page', (tester) async {
+      final client = fakeTmdb();
+      await pump(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => openSimklSeason(context,
+                tmdbTvId: 1399, seasonNumber: 1, simklId: 7, title: 'Game of Thrones', client: client, watch: seeded()),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      // The title page loads the whole bundle first: the seasons part then comes from memory.
+      await tester.runAsync(() => client.title(const SimklTmdbTarget(1399, isTv: true)));
+      expect(client.peekTitle(const SimklTmdbTarget(1399, isTv: true)), isNotNull);
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't load this page"), findsNothing);
+      expect(find.text('1. Winter Is Coming'), findsOneWidget);
     });
 
     testWidgets('SimklSeasonsRow shows the season cards and View all opens the list', (tester) async {
