@@ -7,7 +7,6 @@ import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/utils/sidebar_bg_manager.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/Simkl/profile/simkl_history_section.dart';
 import 'package:mywatchlist/widgets/Simkl/profile/simkl_lists_section.dart';
@@ -48,9 +47,6 @@ class SimklProfileView extends StatefulWidget {
   /// Test hook: the custom lists' service.
   final SimklStatsService? listService;
 
-  /// Test hook: the chosen banner's file.
-  final Future<String?> Function()? bannerPath;
-
   /// The list statuses whose changes (an edit) make the profile stale; the shared cache by
   /// default.
   final ListStatusCache? statusCache;
@@ -61,7 +57,6 @@ class SimklProfileView extends StatefulWidget {
     this.loader,
     this.memo,
     this.listService,
-    this.bannerPath,
     this.statusCache,
   });
 
@@ -189,7 +184,6 @@ class _SimklProfileViewState extends State<SimklProfileView> {
           showBack: widget.showBack,
           memo: _memo,
           listService: widget.listService,
-          bannerPath: widget.bannerPath,
         ),
       );
     }
@@ -239,14 +233,12 @@ class _ProfileBody extends StatefulWidget {
   final bool showBack;
   final SimklProfileMemo? memo;
   final SimklStatsService? listService;
-  final Future<String?> Function()? bannerPath;
 
   const _ProfileBody({
     required this.data,
     required this.showBack,
     this.memo,
     this.listService,
-    this.bannerPath,
   });
 
   @override
@@ -351,22 +343,11 @@ class _ProfileBodyState extends State<_ProfileBody> with SingleTickerProviderSta
                     icon: Icons.edit_outlined,
                     onTap: () => openLink(context, 'https://simkl.com/settings/'),
                   ),
-                  // The app's banner (MAL's profile and the sidebar show the same picture).
-                  AppBarMenuItem(
-                    label: s.Prof_Banner_Change,
-                    icon: Icons.wallpaper_outlined,
-                    onTap: () => SidebarBackgroundManager.instance.setNewBackgroundImage(context: context),
-                  ),
-                  AppBarMenuItem(
-                    label: s.Prof_Banner_Remove,
-                    icon: Icons.hide_image_outlined,
-                    onTap: () => SidebarBackgroundManager.instance.removeBackgroundImage(context: context),
-                  ),
                 ],
               ),
               _SettingsButton(),
             ],
-            flexibleSpace: SimklProfileHeader(data: data, bottomInset: _tabBarHeight, bannerPath: widget.bannerPath),
+            flexibleSpace: SimklProfileHeader(data: data, bottomInset: _tabBarHeight),
             bottom: SimklProfileTabStrip(controller: _tabs, tabs: _tabList),
           ),
         ),
