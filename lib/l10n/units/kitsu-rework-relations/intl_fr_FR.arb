@@ -1,0 +1,5 @@
+{
+  "@@locale": "fr_FR",
+  "Kre_Rate_Limited": "Kitsu limite les requêtes : l’ordre montre ce qui est déjà chargé.",
+  "Kre_Rate_Limited_Root": "Kitsu limite les requêtes. Attendez une minute, puis réessayez."
+}

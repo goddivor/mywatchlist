@@ -1,0 +1,5 @@
+{
+  "@@locale": "en",
+  "Kre_Rate_Limited": "Kitsu is limiting requests: the order shows what has loaded so far.",
+  "Kre_Rate_Limited_Root": "Kitsu is limiting requests. Wait a minute, then try again."
+}
