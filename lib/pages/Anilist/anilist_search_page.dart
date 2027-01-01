@@ -1,18 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart' show AnilistMediaQuery;
-import 'package:mywatchlist/widgets/Anilist/anilist_browse_screen.dart';
+import 'package:mywatchlist/widgets/Anilist/search/anilist_search_view.dart';
 
-/// The Search tab of the AniList app.
-///
-/// Placeholder of the AniList rework: the search unit replaces it with the MAL-style search
-/// page (kinds, history, filters). The shell embeds it as is.
+/// The Search tab of the AniList app: MyAnimeList's search screen over AniList (kinds,
+/// autocomplete, history, filters, browse rows), [AnilistSearchView]. As a tab it has no back
+/// button; pushed, it gets one.
 class AnilistSearchPage extends StatelessWidget {
   const AnilistSearchPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const AnilistBrowseScreen(
-        title: '',
-        query: AnilistMediaQuery(category: 'anime', sort: 'SEARCH_MATCH'),
-        searchable: true,
-      );
+  Widget build(BuildContext context) => const AnilistSearchView();
 }

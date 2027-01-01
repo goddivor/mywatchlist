@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_catalog.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_browse_screen.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_result_tiles.dart';
@@ -449,7 +451,7 @@ void main() {
           'title': {'romaji': name},
         };
 
-    testWidgets('search: rows, filter bar, kinds', (tester) async {
+    testWidgets('search: MyAnimeList\'s search screen, filter chips, kinds', (tester) async {
       final log = <Sent>[];
       final gql = fakeGql(log, (sent) {
         if (sent.query.contains('characters(')) {
@@ -469,44 +471,45 @@ void main() {
           };
         }
         if (sent.query.contains('GenreCollection')) return http.Response('no', 500);
+        if (sent.query.contains('tagsAnime:')) return http.Response('no', 500);
         return page([title(1, 'First show'), title(2, 'Second show')]);
       });
       final service = AnilistDiscoverService(client: gql, signedIn: () => false, appAdult: () => false);
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: const [S.delegate],
-        supportedLocales: S.delegate.supportedLocales,
-        home: AnilistBrowseScreen(
-          title: '',
-          query: const AnilistMediaQuery(category: 'anime', sort: 'SEARCH_MATCH', genre: 'Drama'),
-          searchable: true,
-          service: service,
-          catalog: AnilistCatalog(client: gql),
+      final prefs = PreferencesBloc(store: PreferencesStore(await SharedPreferences.getInstance()));
+      addTearDown(prefs.close);
+      await tester.pumpWidget(MultiBlocProvider(
+        providers: [BlocProvider.value(value: prefs)],
+        child: MaterialApp(
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: S.delegate.supportedLocales,
+          home: AnilistBrowseScreen(
+            title: '',
+            query: const AnilistMediaQuery(category: 'anime', sort: 'SEARCH_MATCH', genre: 'Drama'),
+            searchable: true,
+            service: service,
+            catalog: AnilistCatalog(client: gql),
+          ),
         ),
       ));
       await tester.pumpAndSettle();
 
+      // A filter alone browses at once: the titles as the cards of the list.
       expect(find.text('First show'), findsOneWidget);
-      expect(find.text('#2'), findsOneWidget);
-      expect(find.text('72%'), findsNWidgets(2));
-      expect(find.text('TV · 12 eps'), findsNWidgets(2));
-      // Signed out: no pencil.
-      expect(find.byIcon(Icons.edit_rounded), findsNothing);
-      // Filter bar: filters, sort (popularity: no text yet), the genre chip.
-      expect(find.text('Filters'), findsOneWidget);
-      expect(find.text('Popularity'), findsOneWidget);
-      expect(find.text('Drama'), findsOneWidget);
+      expect(find.text('Second show'), findsOneWidget);
       final search = log.lastWhere((s) => s.query.contains('media('));
       expect(search.variables['genre_in'], ['Drama']);
+      // The filter button and the chip of the genre.
+      expect(find.byKey(const ValueKey('alx-search-filters')), findsOneWidget);
+      expect(find.widgetWithText(InputChip, 'Drama'), findsOneWidget);
 
-      // Removing the genre chip searches again without it.
-      await tester.tap(find.descendant(of: find.widgetWithText(InputChip, 'Drama'), matching: find.byType(Icon)));
+      await tester.tap(find.byKey(const ValueKey('alx-search-pill-characters')));
       await tester.pumpAndSettle();
-      expect(log.lastWhere((s) => s.query.contains('media(')).variables.containsKey('genre_in'), isFalse);
-
-      await tester.tap(find.text('Characters'));
+      // Characters have no title filters; the genre is dropped from the chips.
+      expect(find.byKey(const ValueKey('alx-search-filters')), findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('alx-search-field')), 'fri');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       expect(find.text('Frieren'), findsOneWidget);
-      expect(find.text('Filters'), findsNothing);
     });
   });
 }
