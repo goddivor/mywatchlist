@@ -14,7 +14,6 @@ import 'package:mywatchlist/pages/Simkl/simkl_tmdb_feed_page.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
-import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_feeds.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_client.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
