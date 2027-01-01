@@ -11,10 +11,8 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_media_detail.dart';
 import 'package:mywatchlist/user/language/language_bloc.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_media_row.dart';
-import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_cards.dart' show KitsuWatchedTick;
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_rows.dart';
-import 'package:mywatchlist/widgets/home/home_sections.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/no_network.dart';
@@ -170,104 +168,8 @@ void main() {
   });
 
   group('home', () {
-    Map<String, dynamic> quick({int progress = 5, int total = 28}) => {
-          'data': {
-            'currentProfile': {
-              'library': {
-                'current': {
-                  'nodes': [
-                    entryJson(progress: progress, nextNumber: progress + 1, media: {
-                      '__typename': 'Anime',
-                      'id': '46474',
-                      'slug': 'sousou-no-frieren',
-                      'titles': {'canonical': 'Sousou no Frieren'},
-                      'episodeCount': total,
-                    }),
-                  ]
-                }
-              }
-            }
-          }
-        };
-
-    testWidgets('Quick update marks the next episode on tap only', (tester) async {
-      final fake = FakeKitsu(graphql: {
-        'QuickUpdate': (_) => quick(),
-        'mutation Update': (_) => {
-              'data': {
-                'libraryEntry': {
-                  'update': {'errors': [], 'libraryEntry': entryJson(progress: 6, nextNumber: 7)}
-                }
-              }
-            },
-      });
-      await pump(tester, Scaffold(body: KitsuQuickUpdateRow(service: fake.my)));
-      expect(find.text('Continue watching'), findsOneWidget);
-      expect(find.text('Sousou no Frieren'), findsOneWidget);
-      expect(find.text('Episode 6'), findsOneWidget);
-      expect(fake.inputs('mutation'), isEmpty);
-      await tester.tap(find.text('Episode 6'));
-      await tester.pumpAndSettle();
-      expect(fake.inputs('mutation Update').single, {'id': '900', 'progress': 6});
-      expect(find.text('Episode 7'), findsOneWidget);
-    });
-
-    testWidgets('the last episode completes and asks for the rating', (tester) async {
-      final fake = FakeKitsu(graphql: {
-        'QuickUpdate': (_) => quick(progress: 27),
-        'mutation Update': (_) => {
-              'data': {
-                'libraryEntry': {
-                  'update': {'errors': [], 'libraryEntry': entryJson(progress: 28, status: 'COMPLETED')}
-                }
-              }
-            },
-      });
-      await pump(tester, Scaffold(body: KitsuQuickUpdateRow(service: fake.my)));
-      await tester.tap(find.text('Complete'));
-      await tester.pumpAndSettle();
-      expect(fake.inputs('mutation Update').single, {'id': '900', 'progress': 28, 'status': 'COMPLETED'});
-      expect(find.text('Completed! Rate it'), findsOneWidget);
-    });
-
-    testWidgets('Quick update draws nothing when the library cannot be read', (tester) async {
-      final fake = FakeKitsu(graphql: {'QuickUpdate': (_) => null});
-      await pump(tester, Scaffold(body: KitsuQuickUpdateRow(service: fake.my)));
-      expect(find.text('Continue watching'), findsNothing);
-    });
-
-    testWidgets('the latest reactions row opens nothing by itself and shows the votes', (tester) async {
-      HomeSectionCache.clear();
-      final reactions = FakeKitsu(rest: {
-        '/media-reactions': (_) => {
-              'data': [
-                {
-                  'id': 'r1',
-                  'type': 'mediaReactions',
-                  'attributes': {'reaction': 'Peak fiction', 'upVotesCount': 12},
-                  'relationships': {
-                    'user': {
-                      'data': {'type': 'users', 'id': 'u1'}
-                    },
-                    'anime': {
-                      'data': {'type': 'anime', 'id': '1'}
-                    },
-                  },
-                }
-              ],
-              'included': [
-                {'id': 'u1', 'type': 'users', 'attributes': {'name': 'Tamaya'}},
-                {'id': '1', 'type': 'anime', 'attributes': {'canonicalTitle': 'Frieren'}},
-              ],
-            },
-      });
-      await pump(tester,
-          Scaffold(body: KitsuReactionsRow(title: 'Latest reactions', load: () => reactions.catalog.recentReactions())));
-      expect(find.text('Peak fiction'), findsOneWidget);
-      expect(find.text('Tamaya'), findsOneWidget);
-      expect(find.text('12'), findsOneWidget);
-    });
-
+    // The Quick update and the latest reactions moved to the Kitsu home sections:
+    // test/units/kitsu-rework-home.
     testWidgets('home tiles show Kitsu\'s percentage, never a score out of 10', (tester) async {
       await pump(
         tester,
