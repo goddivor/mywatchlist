@@ -5,8 +5,9 @@ import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart' sho
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_character_page.dart' show openAnilistCharacter;
 import 'package:mywatchlist/pages/Anilist/anilist_staff_page.dart' show openAnilistStaff;
+import 'package:mywatchlist/widgets/Anilist/explore/anilist_explore_images.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
-import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart' show openAnilistTitle;
+import 'package:mywatchlist/pages/Anilist/anilist_media_page.dart' show openAnilistMediaPage;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
@@ -16,7 +17,7 @@ const double kAnilistExplorePadding = 16;
 
 /// Opens an AniList title of a strip: always the AniList title page.
 void openAnilistExploreMedia(BuildContext context, AnilistMedia media) =>
-    openAnilistTitle(context, category: media.category, id: media.id, title: media.title, coverUrl: media.coverUrl);
+    openAnilistMediaPage(context, id: media.id, title: media.title, coverUrl: media.coverUrl);
 
 /// Title row of a section (MyAnimeList's Explore): a regular-weight title and, when the
 /// section has a full list, an arrow button that opens it.
@@ -179,23 +180,20 @@ class AnilistPosterCard extends StatelessWidget {
   }
 }
 
-/// A strip of [AnilistPosterCard]s.
-class AnilistPosterStrip extends StatelessWidget {
-  final List<AnilistMedia> items;
-  final void Function(AnilistMedia media)? onOpen;
+/// Every title card of the AniList Explore tab and search (recent titles) is built here, so
+/// they all switch together to the shared AniList title card. A tap opens the AniList title
+/// page ([openAnilistMediaPage] through [openAnilistExploreMedia]) unless [onTap] is given.
+Widget anilistExploreTitleCard(
+  BuildContext context,
+  AnilistMedia media, {
+  Key? key,
+  double width = AnilistPosterCard.cardWidth,
+  VoidCallback? onTap,
+}) =>
+    AnilistPosterCard(key: key, media: media, width: width, onTap: onTap);
 
-  const AnilistPosterStrip({super.key, required this.items, this.onOpen});
-
-  @override
-  Widget build(BuildContext context) => AnilistStrip(
-        height: AnilistPosterCard.heightFor(context),
-        count: items.length,
-        itemBuilder: (context, i) => AnilistPosterCard(
-          media: items[i],
-          onTap: onOpen == null ? null : () => onOpen!(items[i]),
-        ),
-      );
-}
+/// Height of a strip of [anilistExploreTitleCard]s.
+double anilistExploreTitleCardHeight(BuildContext context) => AnilistPosterCard.heightFor(context);
 
 /// Placeholder of a strip while it loads: one shared shimmer, theme colours.
 class AnilistStripSkeleton extends StatelessWidget {
@@ -288,11 +286,12 @@ class AnilistExploreTile extends StatelessWidget {
   }
 }
 
-/// MyAnimeList's Explore card with a picture: an AniList banner or cover under the
-/// `imageScrim` token, the label centred on it. The picture is decoded at the card's size.
+/// MyAnimeList's Explore card: its bundled picture ([AnilistExploreImages]) under the
+/// `imageScrim` token with the label centred on it. The picture is decoded at the card's size
+/// (never above the 320 px source), so a row of cards scrolls without decoding full pictures.
 /// Without a picture the card is an [AnilistExploreTile].
 class AnilistPictureCard extends StatelessWidget {
-  final String? imageUrl;
+  final String? asset;
   final String label;
   final IconData icon;
   final VoidCallback onTap;
@@ -301,7 +300,7 @@ class AnilistPictureCard extends StatelessWidget {
 
   const AnilistPictureCard({
     super.key,
-    required this.imageUrl,
+    required this.asset,
     required this.label,
     required this.icon,
     required this.onTap,
@@ -314,8 +313,8 @@ class AnilistPictureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = imageUrl;
-    if (url == null) {
+    final asset = this.asset;
+    if (asset == null) {
       return AnilistExploreTile(icon: icon, label: label, onTap: onTap, width: width, height: height);
     }
     final scheme = Theme.of(context).colorScheme;
@@ -330,13 +329,19 @@ class AnilistPictureCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            AppImage(
-              url: url,
-              width: width,
-              height: height,
-              placeholderColor: scheme.surfaceContainerHighest,
-              errorWidget: (_) => const SizedBox.shrink(),
-            ),
+            LayoutBuilder(builder: (context, constraints) {
+              final ratio = MediaQuery.devicePixelRatioOf(context);
+              final w = constraints.maxWidth.isFinite ? constraints.maxWidth : width;
+              final decode = (w * ratio).round().clamp(32, AnilistExploreImages.sourceWidth);
+              return Image.asset(
+                asset,
+                fit: BoxFit.cover,
+                cacheWidth: decode,
+                excludeFromSemantics: true,
+                gaplessPlayback: true,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              );
+            }),
             ColoredBox(color: tokens.imageScrim),
             Center(
               child: Padding(
@@ -346,6 +351,7 @@ class AnilistPictureCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
+                  // MyAnimeList's card title: regular weight, 15.
                   style: TextStyle(color: tokens.onImageScrim, fontSize: 15, height: 1.15),
                 ),
               ),
@@ -541,6 +547,57 @@ class AnilistStatusBarScrim extends StatelessWidget {
           color: isScrolled ? under : base,
         ),
       ),
+    );
+  }
+}
+
+/// Loads a section when it is first built (a sliver builds it only near the viewport, so a
+/// section below the fold costs nothing until the user scrolls to it) and shows [skeleton],
+/// the data, an empty note, or a failure with "Try again" (MyAnimeList's `AsyncSection`).
+/// [load] is asked again when [reloadKey] changes; it reads the shared cache first, so a
+/// section built again (tab left and opened again) sends nothing.
+class AnilistAsyncSection<T> extends StatefulWidget {
+  final String reloadKey;
+  final Future<T> Function() load;
+  final bool Function(T data) isEmpty;
+  final Widget Function(BuildContext context, T data) builder;
+  final Widget skeleton;
+
+  const AnilistAsyncSection({
+    super.key,
+    required this.reloadKey,
+    required this.load,
+    required this.builder,
+    required this.skeleton,
+    required this.isEmpty,
+  });
+
+  @override
+  State<AnilistAsyncSection<T>> createState() => _AnilistAsyncSectionState<T>();
+}
+
+class _AnilistAsyncSectionState<T> extends State<AnilistAsyncSection<T>> {
+  late Future<T> _future = widget.load();
+
+  @override
+  void didUpdateWidget(AnilistAsyncSection<T> old) {
+    super.didUpdateWidget(old);
+    if (old.reloadKey != widget.reloadKey) _future = widget.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<T>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return AnilistSectionNote(failed: true, onRetry: () => setState(() => _future = widget.load()));
+        }
+        if (!snapshot.hasData) return widget.skeleton;
+        final data = snapshot.data as T;
+        if (widget.isEmpty(data)) return const AnilistSectionNote(failed: false);
+        return widget.builder(context, data);
+      },
     );
   }
 }

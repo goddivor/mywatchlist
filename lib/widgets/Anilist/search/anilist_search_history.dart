@@ -81,8 +81,11 @@ class AnilistSearchHistory {
     await _saveRecent();
   }
 
-  Future<void> clearRecent() async {
-    recent.value = const [];
+  /// Forgets the recent titles ([category] `anime` or `manga`: only those).
+  Future<void> clearRecent({String? category}) async {
+    recent.value = category == null
+        ? const []
+        : List.unmodifiable(recent.value.where((m) => m.category != category));
     await _saveRecent();
   }
 
