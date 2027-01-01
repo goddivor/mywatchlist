@@ -27,6 +27,8 @@ AnilistDetailSection? anilistCharactersSection(AnilistDetailData data, AnilistDe
             : AnilistRowPages(
                 length: cast.length,
                 itemHeight: AnilistCharacterRow.height,
+                // MAL's: a slice of the next page shows; manga rows (no voice actor) are narrower.
+                viewportFraction: d.isAnime ? .89 : .79,
                 itemBuilder: (i) => AnilistCharacterRow(edge: cast[i]),
               ),
     trailing: d.isAnime ? AnilistVoiceLanguageButton(value: host.voiceLanguage, onChanged: host.setVoiceLanguage) : null,
@@ -66,12 +68,16 @@ class AnilistVoiceLanguageButton extends StatelessWidget {
   }
 }
 
-/// One character row (the MAL page's): portrait, name and role on the left, the voice actor's
-/// name, language and portrait on the right.
+/// One character row, MyAnimeList's (DailyAL's) cast row copied: the character's portrait
+/// (100×120, rounded on the outer side), then the whole middle for the names (the character
+/// and its role at the top, the voice actor and the language at the bottom, end-aligned), then
+/// the voice actor's portrait. A tap on either side opens the character or the actor.
 class AnilistCharacterRow extends StatelessWidget {
-  static const double _pictureWidth = 82;
-  static const double _pictureHeight = 116;
-  static const double height = _pictureHeight + 8;
+  static const double _pictureWidth = 100;
+  static const double _pictureHeight = 120;
+  static const double _rowPadding = 4;
+  static const double height = _pictureHeight + 2 * _rowPadding;
+  static const Radius _radius = Radius.circular(8);
 
   final AnilistCastEdge edge;
 
@@ -82,64 +88,73 @@ class AnilistCharacterRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final va = edge.voiceActors.firstOrNull;
-    Widget picture(AnilistMediaPerson p) => AppImage(
-          url: p.imageUrl,
-          width: _pictureWidth,
-          height: _pictureHeight,
-          borderRadius: BorderRadius.circular(8),
-          placeholderColor: scheme.surfaceContainerHighest,
-          person: true,
-          semanticLabel: p.name,
+    Widget picture(AnilistMediaPerson p, BorderRadiusDirectional corners, VoidCallback onTap) => GestureDetector(
+          onTap: onTap,
+          child: ClipRRect(
+            borderRadius: corners.resolve(Directionality.of(context)),
+            child: AppImage(
+              url: p.imageUrl,
+              width: _pictureWidth,
+              height: _pictureHeight,
+              placeholderColor: scheme.surfaceContainerHighest,
+              person: true,
+              semanticLabel: p.name,
+            ),
+          ),
         );
-    Widget names(String name, String? sub, {bool end = false}) => Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+    Widget names(String name, String? role, {bool end = false}) => Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            Text(name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: end ? TextAlign.end : TextAlign.start,
-                style: theme.textTheme.titleSmall),
-            if (sub != null) ...[
-              const SizedBox(height: 6),
-              Text(sub,
+            Flexible(
+              child: Text(name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: end ? TextAlign.end : TextAlign.start,
+                  style: theme.textTheme.bodyMedium),
+            ),
+            if (role != null && role.isNotEmpty) ...[
+              const SizedBox(height: 5),
+              Text(role,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  textAlign: end ? TextAlign.end : TextAlign.start,
+                  style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
             ],
           ],
         );
+    void openCharacter() => openAnilistCharacter(context, edge.character.id);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: _rowPadding),
       child: Row(
         children: [
+          picture(edge.character, const BorderRadiusDirectional.horizontal(start: _radius), openCharacter),
           Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => openAnilistCharacter(context, edge.character.id),
-              child: Row(children: [
-                picture(edge.character),
-                const SizedBox(width: 10),
-                Expanded(child: names(edge.character.name, anilistRoleLabel(edge.role))),
-              ]),
-            ),
-          ),
-          if (va != null) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => openAnilistStaff(context, va.id),
-                child: Row(children: [
-                  Expanded(
-                    child: names(va.name, va.language == null ? null : anilistLanguageLabel(va.language!), end: true),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(
+                    child: InkWell(
+                      onTap: openCharacter,
+                      child: names(edge.character.name, anilistRoleLabel(edge.role)),
+                    ),
                   ),
-                  const SizedBox(width: 10),
-                  picture(va),
-                ]),
+                  if (va != null)
+                    Flexible(
+                      child: InkWell(
+                        onTap: () => openAnilistStaff(context, va.id),
+                        child: names(va.name, va.language == null ? null : anilistLanguageLabel(va.language!), end: true),
+                      ),
+                    ),
+                ],
               ),
             ),
-          ],
+          ),
+          if (va != null)
+            picture(va, const BorderRadiusDirectional.horizontal(end: _radius), () => openAnilistStaff(context, va.id)),
         ],
       ),
     );
