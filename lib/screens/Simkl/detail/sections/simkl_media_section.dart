@@ -74,8 +74,9 @@ SimklDetailSection? simklMediaSection(SimklDetailData data, SimklDetailHost host
   );
 }
 
-/// Where to watch: one row of service logos per kind of offer, the JustWatch credit and a tap
-/// on a logo opens TMDB's page of the offers (which links to the services).
+/// Where to watch: per kind of offer, a row of the services' logos with their names under them
+/// (the MAL page's platform tiles), scrolling sideways; the JustWatch credit. A tap on a service
+/// opens TMDB's page of the offers (which links to the services).
 class SimklWhereToWatch extends StatelessWidget {
   final SimklTmdbWatchRegion region;
   final void Function(String url, {bool external}) onOpen;
@@ -95,67 +96,150 @@ class SimklWhereToWatch extends StatelessWidget {
       (s.Skd_Buy, region.buy),
     ];
     final link = region.link;
+    const inset = simklDetailPadding + 10;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(simklDetailPadding + 10, 0, simklDetailPadding + 10, 14),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(s.Skd_Where_To_Watch, style: theme.textTheme.titleSmall),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: inset),
+            child: Text(s.Skd_Where_To_Watch, style: theme.textTheme.titleSmall),
+          ),
           const SizedBox(height: 8),
           for (final (label, providers) in groups)
-            if (providers.isNotEmpty)
+            if (providers.isNotEmpty) ...[
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 92,
-                      child: Text(label,
-                          style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
-                    ),
-                    Expanded(
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final p in providers.take(10))
-                            Tooltip(
-                              message: p.name,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
-                                onTap: link == null ? null : () => onOpen(link),
-                                child: AppImage(
-                                  url: p.logoUrl,
-                                  width: 40,
-                                  height: 40,
-                                  borderRadius: BorderRadius.circular(10),
-                                  placeholderColor: scheme.surfaceContainerHighest,
-                                  semanticLabel: p.name,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+                padding: const EdgeInsets.symmetric(horizontal: inset),
+                child: Text(label, style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: SimklProviderTile.height,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: inset - 4),
+                  itemCount: providers.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 4),
+                  itemBuilder: (context, i) => SimklProviderTile(
+                    provider: providers[i],
+                    onTap: link == null ? null : () => onOpen(link),
+                  ),
                 ),
               ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(s.Skd_JustWatch,
-                    style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
-              ),
-              if (link != null)
-                TextButton(
-                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                  onPressed: () => onOpen(link),
-                  child: Text(s.Skd_All_Offers),
-                ),
+              const SizedBox(height: 10),
             ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: inset),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(s.Skd_JustWatch,
+                      style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                ),
+                if (link != null)
+                  TextButton(
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                    onPressed: () => onOpen(link),
+                    child: Text(s.Skd_All_Offers),
+                  ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One service of Where to watch: its TMDB logo in a rounded square (a letter tile without
+/// one), its name under it.
+class SimklProviderTile extends StatelessWidget {
+  static const double logoSize = 52;
+  static const double width = 76;
+  static const double height = logoSize + 8 + 34;
+
+  final SimklTmdbProvider provider;
+  final VoidCallback? onTap;
+
+  const SimklProviderTile({super.key, required this.provider, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final radius = BorderRadius.circular(14);
+    final letter = SimklProviderLetter(provider.name, size: logoSize, radius: radius);
+    final url = provider.logoUrl;
+    return SizedBox(
+      width: width,
+      child: Tooltip(
+        message: provider.name,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Column(
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+                  ),
+                  child: url == null
+                      ? letter
+                      : AppImage(
+                          url: url,
+                          width: logoSize,
+                          height: logoSize,
+                          borderRadius: radius,
+                          placeholderColor: scheme.surfaceContainerHighest,
+                          errorWidget: (_) => letter,
+                          semanticLabel: provider.name,
+                        ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  provider.name,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(height: 1.2),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The first letter of a service without a logo, in a rounded square.
+class SimklProviderLetter extends StatelessWidget {
+  final String name;
+  final double size;
+  final BorderRadius radius;
+
+  const SimklProviderLetter(this.name, {super.key, required this.size, required this.radius});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final trimmed = name.trim();
+    final letter = trimmed.isEmpty ? '?' : String.fromCharCode(trimmed.runes.first).toUpperCase();
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: radius),
+      child: Text(
+        letter,
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: scheme.onSecondaryContainer,
+              fontWeight: FontWeight.w700,
+            ),
       ),
     );
   }
