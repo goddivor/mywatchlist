@@ -363,10 +363,10 @@ void main() {
         },
       });
       expect(p.data.username, 'me');
-      expect(p.data.anime.meanScore, 7.55);
-      expect(p.data.anime.days, 2);
-      expect(p.data.anime.current, 3);
-      expect(p.data.anime.statusCounts, [3, 5, 0, 0, 2]);
+      expect(p.anime.list.meanScore, 7.55);
+      expect(p.anime.list.days, 2);
+      expect(p.anime.list.current, 3);
+      expect(p.anime.list.statusCounts, [3, 5, 0, 0, 2]);
       expect(p.anime.scores, {8: 3});
       expect(p.anime.genres.single.mean, 8);
       expect(p.favorites.anime.single.malId, 50);
