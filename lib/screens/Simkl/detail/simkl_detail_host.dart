@@ -17,6 +17,9 @@ abstract interface class SimklDetailHost {
   bool get marking;
   bool get checkingIn;
 
+  /// Bumped by a pull to refresh: the lazy Forums blocks load again.
+  int get forumsGeneration;
+
   /// Simkl's own next episode to watch of [simklId], from the last list pull.
   SimklNextToWatch? nextToWatch(int simklId);
 
