@@ -66,7 +66,16 @@ class _SimklHomePageState extends State<SimklHomePage> {
     SimklDiscoverService.instance.cdn.invalidate();
     SimklTmdbClient.instance.forgetLists();
     setState(() => _refresh++);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    // The spinner stays until the user's lists are read again (the sections ask for them too:
+    // the requests are shared), at least 600 ms and at most 10 s.
+    final lists = <Future<Object?>>[];
+    if (simklSignedIn) {
+      SimklListService.forEach((s) => lists.add(s.entries().then<Object?>((v) => v, onError: (Object _) => null)));
+    }
+    await Future.wait<Object?>([
+      Future<void>.delayed(const Duration(milliseconds: 600)),
+      Future.any<Object?>([Future.wait(lists), Future<void>.delayed(const Duration(seconds: 10))]),
+    ]);
   }
 
   @override
