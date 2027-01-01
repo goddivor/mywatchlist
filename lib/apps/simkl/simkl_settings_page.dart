@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_home_settings_page.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
+import 'package:mywatchlist/user/Simkl/simkl_quick_add.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -12,6 +13,7 @@ import 'package:mywatchlist/widgets/common/tracker_youtube_player.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/widgets/common/tracker_add_status.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
+import 'package:mywatchlist/widgets/common/select/select.dart';
 
 /// The settings of the Simkl app: the Simkl account and what Simkl itself keeps (title
 /// language, notifications and the rest of the account on simkl.com), the tab the app opens on
@@ -118,6 +120,7 @@ class SimklSettingsPage extends StatelessWidget {
             trailing: const Icon(Icons.open_in_new_rounded),
             onTap: () => launchWebView(simklSettingsUrl, context: context),
           ),
+          const SimklQuickAddTile(),
           TrackerAddStatusTile(tracker: AccountType.simkl, anime: true, title: s.Tas_Add_Titles),
           const TrackerYoutubeSwitch(tracker: AccountType.simkl),
           header(s.Skm_Settings_App),
@@ -131,6 +134,63 @@ class SimklSettingsPage extends StatelessWidget {
           SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
         ],
       ),
+    );
+  }
+}
+
+/// What the "+" of a title off the list does on Simkl: add it at once or open the edit sheet
+/// (MyAnimeList's "Add to list action" row and picker, with Simkl's own saved choice).
+class SimklQuickAddTile extends StatelessWidget {
+  const SimklQuickAddTile({super.key});
+
+  static List<SelectOption<SimklQuickAddAction>> options() => [
+        SelectOption(SimklQuickAddAction.addToList, S.current.Prefs_Quick_Add_Direct,
+            icon: Icons.playlist_add_rounded),
+        SelectOption(SimklQuickAddAction.openSheet, S.current.Prefs_Quick_Add_Sheet, icon: Icons.edit_outlined),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final theme = Theme.of(context);
+    return ValueListenableBuilder<SimklQuickAddAction>(
+      valueListenable: SimklQuickAdd.notifier,
+      builder: (context, current, _) {
+        final all = options();
+        return ListTile(
+          key: const ValueKey('simkl-quick-add-action'),
+          leading: const Icon(Icons.add_circle_outline_rounded),
+          title: Text(s.Prefs_Quick_Add_Action),
+          subtitle: Text(s.Prefs_Quick_Add_Action_Desc),
+          trailing: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 132),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    labelOf(all, current) ?? '',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary),
+                  ),
+                ),
+                Icon(Icons.arrow_drop_down, color: theme.colorScheme.primary),
+              ],
+            ),
+          ),
+          onTap: () async {
+            final picked = await showSelectSheet<SimklQuickAddAction>(
+              context,
+              options: all,
+              selected: current,
+              title: s.Prefs_Quick_Add_Action,
+            );
+            if (picked != null) SimklQuickAdd.set(picked);
+          },
+        );
+      },
     );
   }
 }

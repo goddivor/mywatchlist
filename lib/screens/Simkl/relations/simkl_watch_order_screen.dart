@@ -149,9 +149,14 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
     widget.links.open(context, entry);
   }
 
-  Future<void> _editEntry(SimklRelationEntry entry) async {
+  /// The status button: the editor of a title on the list; for one off the list, Simkl's "Add
+  /// to list action" (added at once, or the editor). A long press always opens the editor.
+  Future<void> _statusTap(SimklRelationEntry entry) => _editEntry(entry, quickAdd: true);
+
+  Future<void> _editEntry(SimklRelationEntry entry, {bool quickAdd = false}) async {
     HapticFeedback.selectionClick();
-    final saved = await widget.links.edit(context, entry, _statusOf(entry));
+    final current = _statusOf(entry);
+    final saved = await widget.links.edit(context, entry, current, quickAdd: quickAdd && current?.status == null);
     if (!mounted || saved == null) return;
     setState(() {
       _lists = _lists.withResult(saved);
@@ -537,6 +542,7 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
           isCurrent: entry.simklId == widget.simklId && entry.kind == widget.kind,
           onTap: () => _openEntry(entry),
           onEdit: canEdit ? () => _editEntry(entry) : null,
+          onStatusTap: canEdit ? () => _statusTap(entry) : null,
         );
       case _DetourBranchRowDescriptor():
         final group = row.group;
@@ -560,6 +566,7 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
           },
           onOpenEntry: _openEntry,
           onEditEntry: _editEntry,
+          onStatusEntry: _statusTap,
         );
       case _DateDividerRowDescriptor():
         return _DateDividerRow(
@@ -981,6 +988,9 @@ class _TimelineMainRow extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onEdit;
 
+  /// The status button ([onEdit] when null).
+  final VoidCallback? onStatusTap;
+
   const _TimelineMainRow({
     super.key,
     required this.entry,
@@ -996,6 +1006,7 @@ class _TimelineMainRow extends StatelessWidget {
     this.isCurrent = false,
     required this.onTap,
     this.onEdit,
+    this.onStatusTap,
   });
 
   @override
@@ -1111,7 +1122,7 @@ class _TimelineMainRow extends StatelessWidget {
                           _ComfortableStatusButton(
                             status: status,
                             entryTitle: displayTitle,
-                            onPressed: onEdit!,
+                            onPressed: onStatusTap ?? onEdit!,
                           ),
                         ],
                       ],
@@ -1145,6 +1156,9 @@ class _TimelineDetourBranch extends StatefulWidget {
   final void Function(SimklRelationEntry) onOpenEntry;
   final void Function(SimklRelationEntry) onEditEntry;
 
+  /// The status button of an entry ([onEditEntry] when null).
+  final void Function(SimklRelationEntry)? onStatusEntry;
+
   /// The list editor opens on a long press (signed in).
   final bool canEdit;
 
@@ -1161,6 +1175,7 @@ class _TimelineDetourBranch extends StatefulWidget {
     required this.onToggle,
     required this.onOpenEntry,
     required this.onEditEntry,
+    this.onStatusEntry,
     required this.canEdit,
   });
 
@@ -1755,6 +1770,9 @@ class _TimelineDetourBranchState extends State<_TimelineDetourBranch>
               upcoming: widget.group.upcoming,
               onTap: () => widget.onOpenEntry(entries[i]),
               onEdit: widget.canEdit ? () => widget.onEditEntry(entries[i]) : null,
+              onStatusTap: widget.canEdit && widget.onStatusEntry != null
+                  ? () => widget.onStatusEntry!(entries[i])
+                  : null,
             ),
           ),
         _DetourCollapseFooterRow(
@@ -1996,6 +2014,9 @@ class _DetourEntryRow extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onEdit;
 
+  /// The status button ([onEdit] when null).
+  final VoidCallback? onStatusTap;
+
   const _DetourEntryRow({
     super.key,
     this.posterKey,
@@ -2013,6 +2034,7 @@ class _DetourEntryRow extends StatelessWidget {
     required this.upcoming,
     required this.onTap,
     this.onEdit,
+    this.onStatusTap,
   });
 
   @override
@@ -2130,13 +2152,13 @@ class _DetourEntryRow extends StatelessWidget {
                                   child: _ComfortableStatusButton(
                                     status: status,
                                     entryTitle: displayTitle,
-                                    onPressed: onEdit!,
+                                    onPressed: onStatusTap ?? onEdit!,
                                   ),
                                 )
                               : _ComfortableStatusButton(
                                   status: status,
                                   entryTitle: displayTitle,
-                                  onPressed: onEdit!,
+                                  onPressed: onStatusTap ?? onEdit!,
                                 ),
                         ],
                       ],
