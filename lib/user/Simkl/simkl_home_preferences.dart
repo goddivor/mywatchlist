@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show HomePageTileSize;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
+import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_feeds.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Kinds of Simkl home section. Saved by name: a kind a later build drops is skipped on load.
@@ -28,7 +29,10 @@ enum SimklHomeSectionType {
   soon,
 
   /// Simkl's best rated titles.
-  best;
+  best,
+
+  /// One TMDB list ([SimklHomeSection.tmdbFeed]): movies, shows or people, from the metadata API.
+  tmdb;
 
   /// The catalogues the section can show: Simkl has no premieres, upcoming or best list for
   /// movies, and movies have no next episode; "All" mixes the user's lists or the calendars.
@@ -37,6 +41,8 @@ enum SimklHomeSectionType {
         continueWatching => const [SimklHomeKind.all, SimklHomeKind.tv, SimklHomeKind.anime],
         trending => const [SimklHomeKind.tv, SimklHomeKind.anime, SimklHomeKind.movie],
         premieres || soon || best => const [SimklHomeKind.tv, SimklHomeKind.anime],
+        // The list decides what it holds.
+        tmdb => const [SimklHomeKind.all],
       };
 
   /// Whether the section reads the user's Simkl lists (hidden when signed out).
@@ -51,6 +57,7 @@ enum SimklHomeSectionType {
         premieres => S.current.Sk_Feed_Premieres,
         soon => S.current.Scf_Feed_Soon,
         best => S.current.Skh_Type_Best,
+        tmdb => S.current.Sht_Type_Tmdb,
       };
 
   IconData get icon => switch (this) {
@@ -61,6 +68,78 @@ enum SimklHomeSectionType {
         premieres => Icons.fiber_new_outlined,
         soon => Icons.upcoming,
         best => Icons.star,
+        tmdb => Icons.local_movies_outlined,
+      };
+}
+
+/// The TMDB lists a home section can show, grouped as the section settings offer them.
+enum SimklTmdbFeedGroup {
+  movies([
+    SimklTmdbFeed.popularMovie,
+    SimklTmdbFeed.topRatedMovie,
+    SimklTmdbFeed.nowPlayingMovie,
+    SimklTmdbFeed.upcomingMovie,
+    SimklTmdbFeed.trendingMovieDay,
+    SimklTmdbFeed.trendingMovieWeek,
+  ]),
+  shows([
+    SimklTmdbFeed.popularTv,
+    SimklTmdbFeed.topRatedTv,
+    SimklTmdbFeed.onTheAirTv,
+    SimklTmdbFeed.airingTodayTv,
+    SimklTmdbFeed.trendingTvDay,
+    SimklTmdbFeed.trendingTvWeek,
+  ]),
+  people([
+    SimklTmdbFeed.trendingPersonWeek,
+    SimklTmdbFeed.trendingPersonDay,
+    SimklTmdbFeed.popularPerson,
+  ]),
+  trending([SimklTmdbFeed.trendingAllDay, SimklTmdbFeed.trendingAllWeek]);
+
+  const SimklTmdbFeedGroup(this.feeds);
+
+  final List<SimklTmdbFeed> feeds;
+
+  String get label => switch (this) {
+        movies => S.current.Skm_Movies,
+        shows => S.current.Skm_Shows,
+        people => S.current.Sht_Group_People,
+        trending => S.current.Sk_Feed_Trending,
+      };
+}
+
+/// Names and icons of the TMDB lists on the Simkl home.
+extension SimklTmdbFeedLabel on SimklTmdbFeed {
+  /// The name of the list in the app language (read at each build).
+  String get label {
+    final s = S.current;
+    return switch (this) {
+      SimklTmdbFeed.trendingAllDay => s.Sht_Trending_All_Day,
+      SimklTmdbFeed.trendingAllWeek => s.Sht_Trending_All_Week,
+      SimklTmdbFeed.trendingMovieDay => s.Sht_Trending_Movie_Day,
+      SimklTmdbFeed.trendingMovieWeek => s.Sht_Trending_Movie_Week,
+      SimklTmdbFeed.trendingTvDay => s.Sht_Trending_Tv_Day,
+      SimklTmdbFeed.trendingTvWeek => s.Sht_Trending_Tv_Week,
+      SimklTmdbFeed.trendingPersonDay => s.Sht_Trending_Person_Day,
+      SimklTmdbFeed.trendingPersonWeek => s.Sht_Trending_Person_Week,
+      SimklTmdbFeed.popularMovie => s.Sht_Popular_Movie,
+      SimklTmdbFeed.popularTv => s.Sht_Popular_Tv,
+      SimklTmdbFeed.popularPerson => s.Sht_Popular_Person,
+      SimklTmdbFeed.topRatedMovie => s.Sht_Top_Rated_Movie,
+      SimklTmdbFeed.topRatedTv => s.Sht_Top_Rated_Tv,
+      SimklTmdbFeed.nowPlayingMovie => s.Sht_Now_Playing_Movie,
+      SimklTmdbFeed.upcomingMovie => s.Sht_Upcoming_Movie,
+      SimklTmdbFeed.onTheAirTv => s.Sht_On_The_Air_Tv,
+      SimklTmdbFeed.airingTodayTv => s.Sht_Airing_Today_Tv,
+    };
+  }
+
+  IconData get icon => switch (type) {
+        SimklTmdbItemType.movie => Icons.movie_outlined,
+        SimklTmdbItemType.tv => Icons.tv_rounded,
+        SimklTmdbItemType.person => Icons.person_outline_rounded,
+        null => Icons.trending_up,
       };
 }
 
@@ -108,13 +187,30 @@ class SimklHomeSection {
   final int itemCount;
   final String? customTitle;
 
+  /// The list of a [SimklHomeSectionType.tmdb] section (null for the others).
+  final SimklTmdbFeed? tmdbFeed;
+
   const SimklHomeSection({
     required this.type,
     required this.kind,
     this.enabled = true,
     this.itemCount = 15,
     this.customTitle,
+    this.tmdbFeed,
   });
+
+  /// A section showing the TMDB list [feed].
+  const SimklHomeSection.tmdb(
+    SimklTmdbFeed feed, {
+    this.enabled = true,
+    this.itemCount = 15,
+    this.customTitle,
+  })  : type = SimklHomeSectionType.tmdb,
+        kind = SimklHomeKind.all,
+        tmdbFeed = feed;
+
+  /// The list a TMDB section shows (popular movies when none was saved).
+  SimklTmdbFeed get feed => tmdbFeed ?? SimklTmdbFeed.popularMovie;
 
   SimklHomeSection copyWith({
     SimklHomeSectionType? type,
@@ -122,6 +218,7 @@ class SimklHomeSection {
     bool? enabled,
     int? itemCount,
     String? Function()? customTitle,
+    SimklTmdbFeed? tmdbFeed,
   }) =>
       SimklHomeSection(
         type: type ?? this.type,
@@ -129,6 +226,7 @@ class SimklHomeSection {
         enabled: enabled ?? this.enabled,
         itemCount: itemCount ?? this.itemCount,
         customTitle: customTitle == null ? this.customTitle : customTitle(),
+        tmdbFeed: tmdbFeed ?? this.tmdbFeed,
       );
 
   Map<String, dynamic> toJson() => {
@@ -137,10 +235,11 @@ class SimklHomeSection {
         'enabled': enabled,
         'itemCount': itemCount,
         if (customTitle != null) 'customTitle': customTitle,
+        if (type == SimklHomeSectionType.tmdb) 'tmdbFeed': feed.api,
       };
 
-  /// Null for a kind of section this build does not know. A catalogue the kind does not offer
-  /// becomes its first one.
+  /// Null for a kind of section (or a TMDB list) this build does not know. A catalogue the kind
+  /// does not offer becomes its first one.
   static SimklHomeSection? tryFromJson(Object? json) {
     if (json is! Map) return null;
     final type = SimklHomeSectionType.values.where((t) => t.name == json['type']).firstOrNull;
@@ -148,12 +247,18 @@ class SimklHomeSection {
     final saved = SimklHomeKind.values.where((k) => k.name == json['kind']).firstOrNull;
     final kind = saved != null && type.kinds.contains(saved) ? saved : type.kinds.first;
     final title = json['customTitle'];
+    SimklTmdbFeed? feed;
+    if (type == SimklHomeSectionType.tmdb) {
+      feed = SimklTmdbFeed.byApi(json['tmdbFeed'] as String?);
+      if (feed == null) return null;
+    }
     return SimklHomeSection(
       type: type,
       kind: kind,
       enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
       itemCount: ((json['itemCount'] as num?)?.toInt() ?? 15).clamp(kSimklHomeMinItems, kSimklHomeMaxItems),
       customTitle: title is String && title.trim().isNotEmpty ? title : null,
+      tmdbFeed: feed,
     );
   }
 
@@ -180,6 +285,7 @@ class SimklHomeSection {
       (SimklHomeSectionType.soon, _) => s.Skh_Soon_Anime,
       (SimklHomeSectionType.best, SimklHomeKind.tv) => s.Skh_Best_Tv,
       (SimklHomeSectionType.best, _) => s.Scf_Feed_Best,
+      (SimklHomeSectionType.tmdb, _) => feed.label,
     };
   }
 
@@ -195,13 +301,15 @@ class SimklHomeSection {
       other.kind == kind &&
       other.enabled == enabled &&
       other.itemCount == itemCount &&
-      other.customTitle == customTitle;
+      other.customTitle == customTitle &&
+      other.tmdbFeed == tmdbFeed;
 
   @override
-  int get hashCode => Object.hash(type, kind, enabled, itemCount, customTitle);
+  int get hashCode => Object.hash(type, kind, enabled, itemCount, customTitle, tmdbFeed);
 
   @override
-  String toString() => 'SimklHomeSection(${type.name}, ${kind.name}, $enabled, $itemCount)';
+  String toString() =>
+      'SimklHomeSection(${type.name}, ${tmdbFeed?.api ?? kind.name}, $enabled, $itemCount)';
 }
 
 /// The layout of the Simkl home: its sections in order and the size of the cards. Simkl's own
@@ -217,7 +325,9 @@ class SimklHomePreferences {
   static const String storageKey = 'simkl_home_preferences';
 
   /// The default home, in MyAnimeList's order: the schedule and the user's rows first, then the
-  /// charts of the three catalogues, the premieres, what comes next and the best titles.
+  /// charts of the three catalogues, the premieres, what comes next and the best titles, then
+  /// TMDB's trending people and popular movies. Added at the end: a saved layout is never
+  /// reordered (it keeps its own sections).
   static const List<SimklHomeSection> defaultSections = [
     SimklHomeSection(type: SimklHomeSectionType.airing, kind: SimklHomeKind.all),
     SimklHomeSection(type: SimklHomeSectionType.continueWatching, kind: SimklHomeKind.all),
@@ -231,6 +341,8 @@ class SimklHomePreferences {
     SimklHomeSection(type: SimklHomeSectionType.soon, kind: SimklHomeKind.anime),
     SimklHomeSection(type: SimklHomeSectionType.best, kind: SimklHomeKind.tv),
     SimklHomeSection(type: SimklHomeSectionType.best, kind: SimklHomeKind.anime),
+    SimklHomeSection.tmdb(SimklTmdbFeed.trendingPersonWeek),
+    SimklHomeSection.tmdb(SimklTmdbFeed.popularMovie),
   ];
 
   List<SimklHomeSection> get enabledSections => [
