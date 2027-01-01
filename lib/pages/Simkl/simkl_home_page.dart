@@ -44,12 +44,12 @@ class _SimklHomePageState extends State<SimklHomePage> {
   void initState() {
     super.initState();
     _preferences.ensureLoaded();
-    // The profile's title language (once per run); the rows reload when it is not the default.
+    // The profile's title language (once per run). Only the CDN rows are titled in it: their
+    // keys carry the language, so a rebuild reads them again from the CDN cache, without a
+    // request, and the other rows keep their answers.
     if (simklSignedIn) {
       SimklTitlePreference.ensureLoaded().then((_) {
-        if (mounted && SimklTitlePreference.language != SimklTitleLanguage.english) {
-          setState(() => _refresh++);
-        }
+        if (mounted && SimklTitlePreference.language != SimklTitleLanguage.english) setState(() {});
       });
     }
   }
