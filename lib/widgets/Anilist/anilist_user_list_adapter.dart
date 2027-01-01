@@ -580,6 +580,7 @@ class AnilistUserListAdapter extends UserListAdapter {
     await runBulkWithProgress(
       context,
       total: picked.length,
+      progressLabel: S.current.Alfb_Progress,
       work: (onProgress) async {
         try {
           final saved =
@@ -607,10 +608,14 @@ class AnilistUserListAdapter extends UserListAdapter {
     required void Function(ListEntryView removed) onRemoved,
   }) async {
     if (picked.isEmpty) return;
-    if (!await confirmBulkRemove(context, picked.length) || !context.mounted) return;
+    if (!await confirmBulkRemove(context, picked.length, description: S.current.Alfb_Remove_Desc) ||
+        !context.mounted) {
+      return;
+    }
     await runBulkWithProgress(
       context,
       total: picked.length,
+      progressLabel: S.current.Alfb_Progress,
       work: (onProgress) async {
         var done = 0;
         var failed = 0;
