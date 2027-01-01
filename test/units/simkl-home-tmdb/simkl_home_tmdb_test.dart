@@ -97,12 +97,33 @@ void main() {
       expect(prefs.sections.map((s) => s.type), [
         SimklHomeSectionType.best,
         SimklHomeSectionType.airing,
+        SimklHomeSectionType.week,
         SimklHomeSectionType.tmdb,
         SimklHomeSectionType.tmdb,
       ]);
-      // A layout saved before the TMDB lists gets their default sections once, at the end.
-      expect(prefs.sections.skip(2).map((s) => s.tmdbFeed), [SimklTmdbFeed.trendingPersonWeek, SimklTmdbFeed.popularMovie]);
+      // A layout saved before the TMDB lists gets their default sections once, at the end, and
+      // "Airing this week" after "Airing today".
+      expect(prefs.sections.skip(3).map((s) => s.tmdbFeed), [SimklTmdbFeed.trendingPersonWeek, SimklTmdbFeed.popularMovie]);
       expect(prefs.sections[1].enabled, isFalse);
+    });
+
+    test('a layout of version 2 gets "Airing this week" once, after "Airing today"', () {
+      final prefs = SimklHomePreferences.fromJson({
+        'layout': 2,
+        'sections': [
+          {'type': 'trending', 'kind': 'tv'},
+          {'type': 'airing', 'kind': 'all'},
+          {'type': 'tmdb', 'kind': 'all', 'tmdbFeed': 'popular_movie'},
+        ],
+      });
+      expect(prefs.sections.map((s) => s.type), [
+        SimklHomeSectionType.trending,
+        SimklHomeSectionType.airing,
+        SimklHomeSectionType.week,
+        SimklHomeSectionType.tmdb,
+      ]);
+      final again = SimklHomePreferences.fromJson(prefs.copyWith(sections: prefs.sections.take(2).toList()).toJson());
+      expect(again.sections.map((s) => s.type), [SimklHomeSectionType.trending, SimklHomeSectionType.airing]);
     });
 
     test('a layout saved with the TMDB lists keeps their removal', () {
@@ -120,6 +141,7 @@ void main() {
           {'type': 'tmdb', 'kind': 'all'},
           {'type': 'tmdb', 'kind': 'movie', 'tmdbFeed': 'popular_person'},
         ],
+        'layout': SimklHomePreferences.layoutVersion,
       });
       expect(prefs.sections, const [SimklHomeSection.tmdb(SimklTmdbFeed.popularPerson)]);
     });

@@ -13,6 +13,10 @@ enum SimklHomeSectionType {
   /// Today's episodes (movies: today's releases) from Simkl's calendar, the user's titles first.
   airing,
 
+  /// The week's episodes of the user's Watching and Plan to watch titles, Monday to Sunday,
+  /// from Simkl's calendar (MyAnimeList's "Airing this week").
+  week,
+
   /// The user's paused sessions and the next episode of every title being watched.
   continueWatching,
 
@@ -38,6 +42,7 @@ enum SimklHomeSectionType {
   /// movies, and movies have no next episode; "All" mixes the user's lists or the calendars.
   List<SimklHomeKind> get kinds => switch (this) {
         airing || planned => SimklHomeKind.values,
+        week => const [SimklHomeKind.all, SimklHomeKind.tv, SimklHomeKind.anime],
         continueWatching => const [SimklHomeKind.all, SimklHomeKind.tv, SimklHomeKind.anime],
         trending => const [SimklHomeKind.tv, SimklHomeKind.anime, SimklHomeKind.movie],
         premieres || soon || best => const [SimklHomeKind.tv, SimklHomeKind.anime],
@@ -51,6 +56,7 @@ enum SimklHomeSectionType {
   /// Name of the kind of section in the home settings.
   String get label => switch (this) {
         airing => S.current.Sk_Feed_Airing,
+        week => S.current.Upv2_Airing_This_Week,
         continueWatching => S.current.Sk_Continue_Watching,
         planned => S.current.Smp_Plan_To_Watch,
         trending => S.current.Sk_Feed_Trending,
@@ -62,6 +68,7 @@ enum SimklHomeSectionType {
 
   IconData get icon => switch (this) {
         airing => Icons.calendar_month_rounded,
+        week => Icons.view_week_outlined,
         continueWatching => Icons.play_circle_outline_rounded,
         planned => Icons.bookmark_border_rounded,
         trending => Icons.trending_up,
@@ -270,6 +277,8 @@ class SimklHomeSection {
       (SimklHomeSectionType.airing, SimklHomeKind.tv) => s.Skh_Airing_Tv,
       (SimklHomeSectionType.airing, SimklHomeKind.anime) => s.Skh_Airing_Anime,
       (SimklHomeSectionType.airing, SimklHomeKind.movie) => s.Skm_Feed_Releases_Today,
+      (SimklHomeSectionType.week, SimklHomeKind.all) => s.Upv2_Airing_This_Week,
+      (SimklHomeSectionType.week, _) => s.Skh_With_Kind(s.Upv2_Airing_This_Week, kind.label),
       (SimklHomeSectionType.continueWatching, SimklHomeKind.all) => s.Skr_Up_Next,
       (SimklHomeSectionType.continueWatching, _) => s.Skh_With_Kind(s.Skr_Up_Next, kind.label),
       (SimklHomeSectionType.planned, SimklHomeKind.all) => s.Smp_Plan_To_Watch,
@@ -308,8 +317,7 @@ class SimklHomeSection {
   int get hashCode => Object.hash(type, kind, enabled, itemCount, customTitle, tmdbFeed);
 
   @override
-  String toString() =>
-      'SimklHomeSection(${type.name}, ${tmdbFeed?.api ?? kind.name}, $enabled, $itemCount)';
+  String toString() => 'SimklHomeSection(${type.name}, ${tmdbFeed?.api ?? kind.name}, $enabled, $itemCount)';
 }
 
 /// The layout of the Simkl home: its sections in order and the size of the cards. Simkl's own
@@ -330,6 +338,7 @@ class SimklHomePreferences {
   /// reordered (it keeps its own sections).
   static const List<SimklHomeSection> defaultSections = [
     SimklHomeSection(type: SimklHomeSectionType.airing, kind: SimklHomeKind.all),
+    SimklHomeSection(type: SimklHomeSectionType.week, kind: SimklHomeKind.all),
     SimklHomeSection(type: SimklHomeSectionType.continueWatching, kind: SimklHomeKind.all),
     SimklHomeSection(type: SimklHomeSectionType.planned, kind: SimklHomeKind.movie),
     SimklHomeSection(type: SimklHomeSectionType.trending, kind: SimklHomeKind.tv),
@@ -362,10 +371,10 @@ class SimklHomePreferences {
     return copyWith(sections: list);
   }
 
-  /// Version of the saved layout: 2 once the TMDB lists exist. A layout saved before (version 1)
+  /// Version of the saved layout: 2 brought the TMDB lists, 3 "Airing this week". A layout saved before (version 1)
   /// gets the default TMDB sections appended once, at the end, so the new sections show up
   /// without touching the user's order; removing them later is kept.
-  static const int layoutVersion = 2;
+  static const int layoutVersion = 3;
 
   Map<String, dynamic> toJson() => {
         'layout': layoutVersion,
@@ -386,6 +395,11 @@ class SimklHomePreferences {
     final version = json['layout'] is int ? json['layout'] as int : 1;
     if (version < 2 && sections.isNotEmpty && sections.every((s) => s.type != SimklHomeSectionType.tmdb)) {
       sections.addAll(defaultSections.where((s) => s.type == SimklHomeSectionType.tmdb));
+    }
+    // Version 3 brought "Airing this week": placed once after the first "Airing today".
+    if (version < 3 && sections.isNotEmpty && sections.every((s) => s.type != SimklHomeSectionType.week)) {
+      final at = sections.indexWhere((s) => s.type == SimklHomeSectionType.airing);
+      sections.insert(at + 1, const SimklHomeSection(type: SimklHomeSectionType.week, kind: SimklHomeKind.all));
     }
     return SimklHomePreferences(
       sections: sections.isEmpty ? null : sections,

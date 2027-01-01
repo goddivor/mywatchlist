@@ -22,7 +22,8 @@ void main() {
       final sections = SimklHomePreferences().sections;
       expect(sections.first.type, SimklHomeSectionType.airing);
       expect(sections.first.kind, SimklHomeKind.all);
-      expect(sections[1].type, SimklHomeSectionType.continueWatching);
+      expect(sections[1].type, SimklHomeSectionType.week);
+      expect(sections[2].type, SimklHomeSectionType.continueWatching);
       expect(sections.map((s) => s.type).toSet(), SimklHomeSectionType.values.toSet());
       final kinds = sections.map((s) => s.kind).toSet();
       expect(kinds, containsAll([SimklHomeKind.tv, SimklHomeKind.anime, SimklHomeKind.movie]));

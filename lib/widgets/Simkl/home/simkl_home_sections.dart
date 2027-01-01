@@ -13,6 +13,7 @@ import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart';
 import 'package:mywatchlist/widgets/Simkl/home/simkl_home_card.dart';
 import 'package:mywatchlist/widgets/Simkl/home/simkl_home_tmdb.dart';
+import 'package:mywatchlist/widgets/Simkl/home/simkl_home_week.dart';
 import 'package:mywatchlist/widgets/Simkl/media/simkl_media_format.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_feeds.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart' show openSimklMedia;
@@ -69,6 +70,9 @@ class SimklHomeSectionView extends StatelessWidget {
     }
     if (section.type == SimklHomeSectionType.tmdb) {
       return SimklHomeTmdbSection(section: section, cardWidth: cardWidth, cardHeight: cardHeight, refresh: refresh);
+    }
+    if (section.type == SimklHomeSectionType.week) {
+      return SimklHomeWeekSection(section: section, refresh: refresh);
     }
     if (section.type == SimklHomeSectionType.airing) {
       return _AiringSection(section: section, cardWidth: cardWidth, cardHeight: cardHeight, refresh: refresh);
