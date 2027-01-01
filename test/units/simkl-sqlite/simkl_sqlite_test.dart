@@ -331,6 +331,27 @@ void main() {
     });
   });
 
+  group('paused sessions', () {
+    // What Simkl really answers: `playback: null` in every kind, and 404 with no paused session.
+    Map<String, Object? Function(Uri)> realRoutes() => {
+          '/sync/activities': (_) => {
+                'tv_shows': {'all': 's1', 'removed_from_list': 'r0', 'playback': null},
+              },
+        };
+
+    test('no paused session (404) is kept like an empty answer: a restart asks nothing', () async {
+      final first = FakeSimkl(realRoutes());
+      expect(await listOf(first, kind: SimklKind.tv).playback(), isEmpty);
+      expect(first.paths, ['/sync/activities', '/sync/playback/shows']);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      now = now.add(const Duration(minutes: 10));
+      final again = FakeSimkl(realRoutes());
+      expect(await listOf(again, kind: SimklKind.tv).playback(), isEmpty);
+      expect(again.paths, ['/sync/activities']);
+    });
+  });
+
   group('title pages', () {
     const html = '<html><head><script>var big = "${'x'}";</script><style>.a{}</style></head>'
         '<body><!-- note --><h1>Title</h1></body></html>';

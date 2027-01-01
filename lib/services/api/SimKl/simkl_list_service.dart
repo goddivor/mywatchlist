@@ -730,7 +730,14 @@ class SimklListService {
       final saved = await SimklStore.readJson(key, maxAge: savedFor, now: _clock());
       if (saved is Map && saved['s'] == stamp) return SimklPlayback.parseAll(saved['data']);
     }
-    final data = await _client.getAuth('/sync/playback/${kind.syncKey}');
+    Object? data;
+    try {
+      data = await _client.getAuth('/sync/playback/${kind.syncKey}');
+    } on SimklHttpError catch (e) {
+      // Simkl answers 404 when the user has no paused session: an empty answer, kept like one.
+      if (e.statusCode != 404) rethrow;
+      data = const <Object>[];
+    }
     if (key != null && stamp != null && _owner() == who) {
       unawaited(SimklStore.writeJson(key, {'s': stamp, 'data': data}, maxAge: savedFor, now: _clock()));
     }
