@@ -36,9 +36,17 @@ String kitsuRoleFromJsonApi(Object? role) => switch (_str(role)?.toLowerCase()) 
 
 /// A JSON:API picture (`{tiny, small, medium, large, original}`) as a GraphQL `Image`: the small
 /// view for lists, and [big] (`large` by default, lighter than the original) as `original`.
-Map<String, dynamic>? _image(Object? json, {String big = 'large'}) {
+///
+/// [people]: a character's or a person's picture is the original only. Kitsu's resized copies of
+/// those (tiny to large) are broken on its CDN (washed-out line art: Spike Spiegel), while the
+/// original is fine and small (225×350).
+Map<String, dynamic>? _image(Object? json, {String big = 'large', bool people = false}) {
   final m = _map(json);
   if (m == null) return null;
+  if (people) {
+    final url = _str(m['original']) ?? _str(m['large']) ?? _str(m['medium']) ?? _str(m['small']);
+    return url == null ? null : {'original': {'url': url}};
+  }
   final small = _str(m['small']) ?? _str(m['medium']);
   final original = _str(m[big]) ?? _str(m['original']) ?? small;
   if (original == null) return null;
@@ -87,7 +95,7 @@ Map<String, dynamic>? _voice(KitsuDocument doc, Map<String, dynamic> voice) {
   if (person == null || id == null || name == null) return null;
   return {
     'locale': _str(kitsuAttrs(voice)['locale']),
-    'person': {'id': id, 'name': name, 'image': _image(kitsuAttrs(person)['image'])},
+    'person': {'id': id, 'name': name, 'image': _image(kitsuAttrs(person)['image'], people: true)},
   };
 }
 
@@ -115,7 +123,7 @@ Map<String, dynamic> kitsuCastFromJsonApi(Map<String, dynamic> json, {required i
         'id': id,
         'slug': _str(a['slug']),
         'names': {'canonical': name},
-        'image': _image(a['image']),
+        'image': _image(a['image'], people: true),
       },
       'voices': _voices(doc, mc),
     });
@@ -219,7 +227,7 @@ Map<String, dynamic>? kitsuCharacterFromJsonApi(Map<String, dynamic> json) {
       },
     },
     'description': description == null ? null : {'en': description},
-    'image': _image(a['image'], big: 'original'),
+    'image': _image(a['image'], people: true),
     'media': {
       'totalCount': nodes.length,
       'pageInfo': {'hasNextPage': false, 'endCursor': null},

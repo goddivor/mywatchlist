@@ -58,7 +58,8 @@ void main() {
       expect(spike.name, 'Spike Spiegel');
       expect(spike.characterId, '2');
       expect(spike.characterSlug, 'spike-spiegel');
-      expect(spike.image?.url, contains('/character/2/'));
+      // The original: Kitsu's resized copies of character pictures are broken.
+      expect(spike.image?.url, 'https://media.kitsu.app/characters/images/2/original.jpg');
       expect(spike.voice!.name, 'Kouichi Yamadera');
       expect(spike.voice!.id, '47');
       expect(spike.voice!.image?.url, isNotNull);

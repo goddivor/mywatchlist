@@ -666,7 +666,9 @@ class KitsuPeopleService {
   /// Voices and staff credits of a person's first screen, and of each next page.
   static const int rolesPage = 200;
 
-  static const String _image = 'views(names: ["small"]) { url } original { url }';
+  // Original only: Kitsu's resized views of character and person pictures are broken (see
+  // `kitsu_cast_jsonapi.dart`); the originals are small.
+  static const String _image = 'original { url }';
   static const String _pageInfo = 'totalCount pageInfo { hasNextPage endCursor }';
 
   @visibleForTesting
