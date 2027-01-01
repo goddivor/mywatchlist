@@ -227,10 +227,13 @@ void main() {
       expect((await a.statusCounts('anime'))![ListEntryStatus.completed], 2);
     });
 
-    test('the same first page twice is a refresh and asks AniList again', () async {
+    test('the same first page twice reads the kept list; a pull to refresh asks AniList', () async {
       final log = <String>[];
       final a = adapter(log: log);
       await a.fetch(category: 'anime', status: null, offset: 0, limit: 1000);
+      await a.fetch(category: 'anime', status: null, offset: 0, limit: 1000);
+      expect(log.length, 1);
+      a.pulledToRefresh('anime', null);
       await a.fetch(category: 'anime', status: null, offset: 0, limit: 1000);
       expect(log.length, 2);
     });

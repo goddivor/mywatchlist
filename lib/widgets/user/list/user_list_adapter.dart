@@ -126,6 +126,11 @@ abstract class UserListAdapter extends ListEntryLook {
     }
   }
 
+  /// The viewer pulled the [status] tab of [category] to refresh: the [fetch] of its first
+  /// page that follows must ask the tracker even when a recent copy is kept. Every other read
+  /// (a tab shown again, a quiet reload) may answer from that copy. Nothing by default.
+  void pulledToRefresh(String category, ListEntryStatus? status) {}
+
   /// Fires when the tracker's list changed without the screen asking (a list saved on the
   /// device brought up to date in the background): the loaded tabs and counts are read again.
   /// Null when the tracker never does that.
