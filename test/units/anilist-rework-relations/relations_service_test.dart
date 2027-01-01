@@ -8,14 +8,13 @@ void main() {
   setUpAll(forbidNetwork);
   final now = DateTime(2026, 12, 31);
 
-  test('the walk follows the same media type in few batched requests', () async {
+  test('the walk follows the same media type, two rings per request', () async {
     final anilist = FakeAnilist();
     final graph = (await relationsService(anilist).load(1))!;
     expect(anilist.requests, [
       [1],
-      [2, 10, 11],
       [3],
-    ]);
+    ], reason: 'the answer for 1 holds the relations of 2, 10 and 11: only 3 is left');
     expect(graph.nodes.keys.toSet(), {1, 2, 3, 10, 11, 100},
         reason: 'no character, no OTHER past the opened title, no adult title');
     expect(anilist.askedIds.contains(100), isFalse, reason: 'the source manga is shown, never walked');
@@ -64,19 +63,27 @@ void main() {
 
   test('bounded walk', () async {
     final anilist = FakeAnilist();
-    final graph = (await relationsService(anilist, maxNodes: 2).load(1))!;
+    final graph = (await relationsService(anilist, maxNodes: 1).load(1))!;
     expect(graph.bounded, isTrue);
-    expect(anilist.asked, 2);
+    expect(anilist.asked, 1);
   });
 
-  test('batch size splits the asks', () async {
-    final anilist = FakeAnilist();
-    await relationsService(anilist, batchSize: 2).load(1);
+  test('AniList refusing the deep query: one level for the session, batch size splits the asks', () async {
+    final anilist = FakeAnilist(refuseDeep: true);
+    final service = relationsService(anilist, batchSize: 2);
+    final graph = (await service.load(1))!;
     expect(anilist.requests, [
+      [1], // deep, refused
       [1],
       [2, 10],
       [11, 3],
     ]);
+    expect(graph.complete, isTrue);
+    expect(graph.nodes.keys.toSet(), {1, 2, 3, 10, 11, 100});
+
+    final before = anilist.requests.length;
+    await service.load(2, force: true);
+    expect(anilist.requests[before], [2], reason: 'no deep query again in the session');
   });
 
   test('memory, in-flight sharing, disk and aliases; the title language is in the key', () async {
@@ -86,7 +93,7 @@ void main() {
     final a = service.load(1);
     final b = service.load(1);
     expect(identical(await a, await b), isTrue);
-    expect(anilist.requests, hasLength(3));
+    expect(anilist.requests, hasLength(2));
     expect(service.peek(2), isNotNull, reason: 'another season finds the franchise');
     expect(service.peek(100), isNull, reason: 'the manga walks its own franchise');
 
@@ -99,7 +106,7 @@ void main() {
     final romaji = FakeAnilist();
     final other = relationsService(romaji, store: store, lang: 'ro');
     final graph = (await other.load(1))!;
-    expect(romaji.requests, hasLength(3));
+    expect(romaji.requests, hasLength(2));
     expect(graph.nodes[1]!.title, 'Romaji 1');
   });
 

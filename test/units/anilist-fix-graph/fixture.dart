@@ -18,27 +18,57 @@ Map<int, Map<String, dynamic>> hamefuraMedia() {
 
 const int hamefuraTv = 104647;
 
-/// Answers the aliased `Media(id:)` parts of each batch from [media]; never the network.
+/// Answers `Page { media(id_in: \$ids) }` from [media] (two levels of relations when the
+/// query asks for them: the relations of a related title are those of its own fixture
+/// answer, when the fixture has it); never the network.
 class FixtureAnilist {
   FixtureAnilist(this.media);
 
   final Map<int, Map<String, dynamic>> media;
   final List<List<int>> requests = [];
 
-  static final RegExp _part = RegExp(r'(m\d+): Media\(id: (\d+)\)');
-
   Future<http.Response?> send(String body, {required bool auth}) async {
-    final query = (jsonDecode(body) as Map)['query'] as String;
-    final parts = [for (final m in _part.allMatches(query)) (m.group(1)!, int.parse(m.group(2)!))];
-    requests.add([for (final p in parts) p.$2]);
-    final data = <String, Object?>{};
-    final errors = <Object>[];
-    for (final (alias, id) in parts) {
-      final m = media[id];
-      data[alias] = m;
-      if (m == null) errors.add({'message': 'Not Found.', 'status': 404, 'path': [alias]});
+    final decoded = jsonDecode(body) as Map;
+    final deep = (decoded['query'] as String).contains('node { id type isAdult }');
+    final ids = [for (final id in ((decoded['variables'] as Map)['ids'] as List)) id as int];
+    requests.add(ids);
+    Map<String, dynamic> withLevelTwo(Map<String, dynamic> m) {
+      final edges = (m['relations'] as Map?)?['edges'] as List? ?? const [];
+      return {
+        ...m,
+        'relations': {
+          'edges': [
+            for (final e in edges.cast<Map<String, dynamic>>())
+              {
+                ...e,
+                'node': {
+                  ...e['node'] as Map<String, dynamic>,
+                  if (media[(e['node'] as Map)['id']] case final own?)
+                    'relations': {
+                      'edges': [
+                        for (final f in ((own['relations'] as Map?)?['edges'] as List? ?? const []).cast<Map>())
+                          {
+                            'relationType': f['relationType'],
+                            'node': {
+                              'id': (f['node'] as Map)['id'],
+                              'type': (f['node'] as Map)['type'],
+                              'isAdult': (f['node'] as Map)['isAdult'],
+                            },
+                          },
+                      ],
+                    },
+                },
+              },
+          ],
+        },
+      };
     }
-    return http.Response(jsonEncode({'data': data, if (errors.isNotEmpty) 'errors': errors}), 200,
+
+    final page = [
+      for (final id in ids)
+        if (media[id] case final m?) deep ? withLevelTwo(m) : m,
+    ];
+    return http.Response(jsonEncode({'data': {'Page': {'media': page}}}), 200,
         headers: {'content-type': 'application/json'});
   }
 }

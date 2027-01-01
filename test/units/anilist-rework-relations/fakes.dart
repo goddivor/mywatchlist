@@ -62,51 +62,79 @@ final Map<int, List<(String, int)>> relations = {
   200: [],
 };
 
-/// Fake AniList endpoint: answers the aliased `Media(id:)` parts of each batch, records the
-/// ids of every request and can answer 429 from a given request on.
+/// Fake AniList endpoint: answers `Page { media(id_in: \$ids) }` (the relations of each
+/// related title too when the query goes two levels down), records the ids of every request
+/// and can answer 429 from a given request on.
 class FakeAnilist {
   final List<List<int>> requests = [];
 
   /// 1-based request number from which AniList answers 429 (null: never).
   int? rateLimitFrom;
 
-  /// Ids AniList does not know (the alias is null, with a 404 error).
+  /// Ids AniList does not know (left out of the page).
   final Set<int> missing;
 
-  FakeAnilist({this.rateLimitFrom, this.missing = const {}});
+  /// Refuses the two-level query (as AniList would for a too complex one).
+  final bool refuseDeep;
 
-  static final RegExp _part = RegExp(r'(m\d+): Media\(id: (\d+)\)');
+  FakeAnilist({this.rateLimitFrom, this.missing = const {}, this.refuseDeep = false});
+
+  static bool isDeep(String query) => query.contains('node { id type isAdult }');
+
+  /// The `Page` answer for [ids] from [media] and [relations] of the franchise.
+  static Map<String, Object?> page(
+    List<int> ids, {
+    required bool deep,
+    required Map<int, Map<String, Object?>> media,
+    required Map<int, List<(String, int)>> relations,
+    Set<int> missing = const {},
+  }) {
+    Map<String, Object?> edgesOf(int id, Map<String, Object?> Function(int to) node) => {
+          'edges': [
+            for (final (type, to) in relations[id] ?? const <(String, int)>[])
+              if (media[to] != null) {'relationType': type, 'node': node(to)},
+          ],
+        };
+    return {
+      'Page': {
+        'media': [
+          for (final id in ids)
+            if (media[id] != null && !missing.contains(id))
+              {
+                ...media[id]!,
+                'relations': edgesOf(
+                  id,
+                  (to) => {
+                    ...media[to]!,
+                    if (deep)
+                      'relations': edgesOf(
+                        to,
+                        (t) => {'id': t, 'type': media[t]!['type'], 'isAdult': media[t]!['isAdult']},
+                      ),
+                  },
+                ),
+              },
+        ],
+      },
+    };
+  }
 
   Future<http.Response?> send(String body, {required bool auth}) async {
-    final query = (jsonDecode(body) as Map)['query'] as String;
-    final parts = [for (final m in _part.allMatches(query)) (m.group(1)!, int.parse(m.group(2)!))];
-    requests.add([for (final p in parts) p.$2]);
+    final decoded = jsonDecode(body) as Map;
+    final query = decoded['query'] as String;
+    final ids = [for (final id in ((decoded['variables'] as Map)['ids'] as List)) id as int];
+    requests.add(ids);
     await Future<void>.delayed(const Duration(milliseconds: 1));
     if (rateLimitFrom != null && requests.length >= rateLimitFrom!) {
       return http.Response('{"errors":[{"message":"Too Many Requests","status":429}]}', 429,
           headers: {'retry-after': '30'});
     }
-    final data = <String, Object?>{};
-    final errors = <Object>[];
-    for (final (alias, id) in parts) {
-      final media = franchise[id];
-      if (media == null || missing.contains(id)) {
-        data[alias] = null;
-        errors.add({'message': 'Not Found.', 'status': 404, 'path': [alias]});
-        continue;
-      }
-      data[alias] = {
-        ...media,
-        'relations': {
-          'edges': [
-            for (final (type, to) in relations[id] ?? const <(String, int)>[])
-              {'relationType': type, 'node': franchise[to]},
-          ],
-        },
-      };
+    if (refuseDeep && isDeep(query)) {
+      return http.Response('{"data":null,"errors":[{"message":"Max query complexity","status":400}]}', 400,
+          headers: {'content-type': 'application/json'});
     }
-    return http.Response(jsonEncode({'data': data, if (errors.isNotEmpty) 'errors': errors}), 200,
-        headers: {'content-type': 'application/json'});
+    final data = page(ids, deep: isDeep(query), media: franchise, relations: relations, missing: missing);
+    return http.Response(jsonEncode({'data': data}), 200, headers: {'content-type': 'application/json'});
   }
 
   int get asked => requests.fold(0, (n, r) => n + r.length);
@@ -134,8 +162,8 @@ class MemoryRelationsStore implements AnilistRelationsStore {
 AnilistRelationsService relationsService(
   FakeAnilist anilist, {
   MemoryRelationsStore? store,
-  int maxNodes = 64,
-  int batchSize = 8,
+  int maxNodes = 120,
+  int batchSize = 50,
   String lang = 'en',
   bool adult = false,
 }) =>
