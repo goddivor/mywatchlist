@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
@@ -458,10 +460,13 @@ class AnilistListService {
   /// The account's list settings, asked with the first chunk only.
   static const String _userFields = 'user { $_listOptions }';
 
-  static const String _mediaFields = '${AnilistMedia.fields} volumes synonyms duration season '
-      'source startDate { year month day } endDate { year month day }';
+  /// The media fields of a list row: the shared ones but the banner (no list row shows it),
+  /// plus what the rows, filters and the time line use.
+  static final String _mediaFields = '${AnilistMedia.fields.replaceFirst('bannerImage', '')} '
+      'volumes synonyms duration season source startDate { year month day } '
+      'endDate { year month day }';
 
-  static const String _entryFields = '''
+  static final String _entryFields = '''
     id status progress progressVolumes repeat priority private notes hiddenFromStatusLists
     updatedAt createdAt
     scoreRaw: score(format: POINT_100)
@@ -472,8 +477,25 @@ class AnilistListService {
     media { $_mediaFields }
   ''';
 
-  /// The key of the saved list of [who]'s [category].
+  /// The key of the saved list of [who]'s [category]: its header row (owner, last whole
+  /// read, entry count, list settings, number of parts); the entries are in [chunkKey] rows.
   static String diskKey(String who, String category) => 'list:${who.toLowerCase()}|$category';
+
+  /// The row of part [index] of the saved list under [key] ([diskKey]).
+  static String chunkKey(String key, int index) => '$key#$index';
+
+  /// At most this many entries per saved row.
+  static const int chunkEntries = 300;
+
+  /// At most this many bytes (UTF-8) per saved row: Android reads a row through a 2 MB
+  /// window, a bigger one cannot be read back at all.
+  static const int chunkBytes = 512 * 1024;
+
+  /// The number of parts of each saved list as last read or written ([diskKey] → count),
+  /// so a shorter list deletes the parts it no longer uses.
+  final Map<String, int> _chunksOf = {};
+
+  static final Random _random = Random();
 
   /// Every entry of [category] (`anime` | `manga`), any status.
   Future<List<ListEntryView>> all(String category, {bool force = false}) {
@@ -516,7 +538,7 @@ class AnilistListService {
     // The account's name not known yet (not saved on the device at sign in): the shared
     // Viewer read gives it, a small request where the whole list would be several.
     final name = who.isNotEmpty ? who : await _viewerName();
-    final saved = await _readSaved(category, name);
+    final saved = await _readSaved(category, name, migrate: true);
     if (saved == null || epoch != _epoch) return _load(category, who);
     final kept = await _keptOf(saved, category, who, at: saved.at);
     if (epoch != _epoch) return _load(category, who);
@@ -550,7 +572,7 @@ class AnilistListService {
   Future<bool> _runRefresh(String category, String who, _SavedList? known) async {
     final epoch = _epoch;
     final diskEpoch = AnilistDiskCache.epoch;
-    final saved = known ?? await _readSaved(category, who);
+    final saved = known ?? await _readSaved(category, who, migrate: true);
     if (saved == null || _clock().difference(saved.fullAt) >= fullEvery) {
       await _load(category, who);
       return true;
@@ -748,23 +770,108 @@ class AnilistListService {
   static List<AnilistRow> _parseJob((List<Map<String, dynamic>>, String, String) job) =>
       parseAnilistRows(job.$1, category: job.$2, titleLang: job.$3);
 
-  Future<_SavedList?> _readSaved(String category, String who) async {
-    if (who.isEmpty) return null;
-    final hit = await _store.read(diskKey(who, category));
-    final saved = _SavedList.fromJson(hit?.json, at: hit?.at);
-    return saved != null && saved.owner.toLowerCase() == who.toLowerCase() ? saved : null;
+  /// The saved list of [who]'s [category], null when there is none or it cannot be read
+  /// whole (a part missing or of another write: the whole list is then read again).
+  /// [migrate]: a list saved in the old single row is saved again in parts.
+  Future<_SavedList?> _readSaved(String category, String who, {bool migrate = false}) async {
+    final read = await _readSavedRows(category, who);
+    if (read == null) return null;
+    if (read.legacy && migrate) {
+      final since = AnilistDiskCache.epoch;
+      // Read again in the queue: a write queued before this one is not lost.
+      _queue(() async {
+        final again = await _readSavedRows(category, who);
+        if (again != null && again.legacy) {
+          await _save(category, again.saved, at: again.saved.at, since: since);
+        }
+      });
+    }
+    return read.saved;
   }
 
-  Future<void> _save(String category, _SavedList saved, {required DateTime at, required int since}) {
-    if (saved.owner.isEmpty) return Future.value();
-    return (_store.write(
-      diskKey(saved.owner, category),
-      saved.toJson(),
+  Future<({_SavedList saved, bool legacy})?> _readSavedRows(String category, String who) async {
+    if (who.isEmpty) return null;
+    final key = diskKey(who, category);
+    final head = await _store.readText(key);
+    if (head == null) return null;
+    try {
+      final text = head.payload;
+      final json =
+          text.length > AnilistDiskCache.isolateBytes ? await compute(_decodeJson, text) : jsonDecode(text);
+      if (json is! Map) return null;
+      final _SavedList? saved;
+      var legacy = false;
+      if (json['v'] == 1) {
+        // The old format: the whole list in this one row.
+        saved = _SavedList.fromJson(json, at: head.at);
+        legacy = true;
+        _chunksOf[key] = 0;
+      } else {
+        final chunks = json['chunks'];
+        final id = json['id'];
+        if (json['v'] != 2 || chunks is! int || chunks < 0 || id is! String) return null;
+        final parts = await Future.wait([
+          for (var i = 0; i < chunks; i++) _store.readText(chunkKey(key, i)),
+        ]);
+        final texts = <String>[];
+        for (final p in parts) {
+          if (p == null) return null;
+          texts.add(p.payload);
+        }
+        final size = texts.fold<int>(0, (n, t) => n + t.length);
+        final job = (texts, id);
+        final entries = size > AnilistDiskCache.isolateBytes ? await compute(_decodeChunks, job) : _decodeChunks(job);
+        if (entries == null) return null;
+        _chunksOf[key] = chunks;
+        saved = _SavedList.fromHeader(json, at: head.at, entries: entries);
+      }
+      if (saved == null || saved.owner.toLowerCase() != who.toLowerCase()) return null;
+      return (saved: saved, legacy: legacy);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Saves [saved] in parts of at most [chunkEntries] entries and [chunkBytes] bytes, encoded
+  /// off the UI isolate: the parts first, then the header that names them (a header never
+  /// points to parts of an older write: each write has its own id), then the parts a longer
+  /// list used are deleted.
+  Future<void> _save(String category, _SavedList saved, {required DateTime at, required int since}) async {
+    if (saved.owner.isEmpty || since != AnilistDiskCache.epoch || !_store.available) return;
+    final key = diskKey(saved.owner, category);
+    final id = '${at.microsecondsSinceEpoch.toRadixString(36)}-${_random.nextInt(1 << 32).toRadixString(36)}';
+    final job = (saved.entries, id, chunkEntries, chunkBytes);
+    final parts = saved.entries.length > 200 ? await compute(_encodeChunks, job) : _encodeChunks(job);
+    if (since != AnilistDiskCache.epoch) return;
+    final before = _chunksOf[key] ?? await _savedChunkCount(key);
+    await _store.writeTexts(
+      [
+        for (var i = 0; i < parts.length; i++) (chunkKey(key, i), parts[i]),
+        (key, jsonEncode(saved.headerJson(chunks: parts.length, id: id))),
+      ],
       maxAge: keepFor,
       at: at,
       since: since,
-      large: saved.entries.length > 200,
-    ));
+    );
+    if (since != AnilistDiskCache.epoch) return;
+    _chunksOf[key] = parts.length;
+    for (var i = parts.length; i < before; i++) {
+      await _store.forget(chunkKey(key, i));
+    }
+  }
+
+  /// The number of parts the header under [key] names (0: none, or the old single row).
+  Future<int> _savedChunkCount(String key) async {
+    final head = await _store.readText(key);
+    // The old single row is large and has no parts: not decoded for that.
+    if (head == null || head.payload.length > AnilistDiskCache.isolateBytes) return 0;
+    try {
+      final json = jsonDecode(head.payload);
+      final chunks = json is Map ? json['chunks'] : null;
+      return chunks is int ? chunks : 0;
+    } catch (_) {
+      return 0;
+    }
   }
 
   Future<String> _viewerName() async {
@@ -1052,15 +1159,34 @@ class _SavedList {
     return max;
   }
 
-  Map<String, dynamic> toJson() => {
-        'v': 1,
+  /// The header row: everything but the entries, with the number of parts and the write's id.
+  Map<String, dynamic> headerJson({required int chunks, required String id}) => {
+        'v': 2,
         'owner': owner,
         'fullAt': fullAt.millisecondsSinceEpoch,
         if (count != null) 'count': count,
         'options': options,
-        'entries': entries,
+        'chunks': chunks,
+        'id': id,
       };
 
+  static _SavedList? fromHeader(Map<dynamic, dynamic> json,
+      {required DateTime at, required List<Map<String, dynamic>> entries}) {
+    final owner = json['owner'];
+    final fullAt = json['fullAt'];
+    if (owner is! String || fullAt is! num) return null;
+    final count = json['count'];
+    return _SavedList(
+      owner: owner,
+      at: at,
+      fullAt: DateTime.fromMillisecondsSinceEpoch(fullAt.toInt()),
+      count: count is num ? count.toInt() : null,
+      options: json['options'],
+      entries: entries,
+    );
+  }
+
+  /// The old format (`v` 1): the whole list in one row, read once then saved in parts.
   static _SavedList? fromJson(Object? json, {DateTime? at}) {
     if (json is! Map || json['v'] != 1 || at == null) return null;
     final owner = json['owner'];
@@ -1080,4 +1206,63 @@ class _SavedList {
       ],
     );
   }
+}
+
+Object? _decodeJson(String text) => jsonDecode(text);
+
+/// [job]'s entries (trimmed to what the rows use) cut into parts of at most `maxEntries`
+/// entries and `maxBytes` UTF-8 bytes, each `{"id": <write id>, "entries": [...]}`. An entry
+/// alone above `maxBytes` is a part of its own.
+List<String> _encodeChunks((List<Map<String, dynamic>>, String, int, int) job) {
+  final (entries, id, maxEntries, maxBytes) = job;
+  final head = '{"id":${jsonEncode(id)},"entries":[';
+  const tail = ']}';
+  final overhead = utf8.encode(head).length + tail.length;
+  final parts = <String>[];
+  var current = <String>[];
+  var bytes = overhead;
+  void close() {
+    if (current.isEmpty) return;
+    parts.add('$head${current.join(',')}$tail');
+    current = <String>[];
+    bytes = overhead;
+  }
+
+  for (final e in entries) {
+    final text = jsonEncode(_trimmed(e));
+    final size = utf8.encode(text).length + 1;
+    if (current.isNotEmpty && (current.length >= maxEntries || bytes + size > maxBytes)) close();
+    current.add(text);
+    bytes += size;
+  }
+  close();
+  return parts;
+}
+
+/// [value] without what no list row reads: null fields (absent reads the same) and the
+/// banner of copies saved before the list stopped asking it.
+Object? _trimmed(Object? value) {
+  if (value is Map) {
+    return {
+      for (final e in value.entries)
+        if (e.value != null && e.key != 'bannerImage') e.key: _trimmed(e.value),
+    };
+  }
+  if (value is List) return [for (final v in value) _trimmed(v)];
+  return value;
+}
+
+/// The entries of the saved parts [job] (texts, write id), in order; null when a part is of
+/// another write or cannot be read.
+List<Map<String, dynamic>>? _decodeChunks((List<String>, String) job) {
+  final (texts, id) = job;
+  final out = <Map<String, dynamic>>[];
+  for (final t in texts) {
+    final json = jsonDecode(t);
+    if (json is! Map || json['id'] != id || json['entries'] is! List) return null;
+    for (final e in json['entries'] as List) {
+      if (e is Map<String, dynamic>) out.add(e);
+    }
+  }
+  return out;
 }
