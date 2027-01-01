@@ -50,7 +50,6 @@ import 'package:mywatchlist/widgets/Simkl/simkl_profile_view.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_states.dart' show simklSignedIn;
 import 'package:mywatchlist/widgets/user/profile/user_pop_sheet.dart';
 import 'package:mywatchlist/pages/Kitsu/kitsu_browse_screen.dart';
-import 'package:mywatchlist/pages/Kitsu/kitsu_explore_page.dart';
 import 'package:mywatchlist/pages/Simkl/simkl_search_all_page.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_chips.dart' show openAnilistSearch;
 import 'package:mywatchlist/screens/mal_web/notifications_screen.dart' show MalNotificationsScreen;

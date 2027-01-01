@@ -15,7 +15,7 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_page.dart';
 import 'package:mywatchlist/widgets/Kitsu/cards/kitsu_title_card.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_feed_list.dart';
-import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_post_card.dart';
+import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_post_tile.dart' show KitsuFeedPostTile;
 import 'package:mywatchlist/widgets/Kitsu/home/kitsu_home_common.dart';
 import 'package:mywatchlist/widgets/Kitsu/home/kitsu_home_week.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
@@ -615,9 +615,10 @@ class _Following extends StatelessWidget {
             : Column(
                 children: [
                   for (final p in posts)
-                    KitsuPostCard(
+                    KitsuFeedPostTile(
                       key: ValueKey('following:${p.id}'),
                       post: p,
+                      service: KitsuFeedService.instance,
                       onTap: () => AppRoutes.push<void>(context, KitsuPostPage(postId: p.id)),
                     ),
                 ],

@@ -4,7 +4,7 @@ import 'package:mywatchlist/pages/Kitsu/kitsu_post_page.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_profile.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_feed_parts.dart' show KitsuListFooter;
-import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_post_card.dart';
+import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_post_tile.dart' show KitsuFeedPostTile;
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_activity_tab.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_states.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_stats.dart' show KitsuHeatmap;
@@ -165,9 +165,10 @@ class _FeedListState extends State<_FeedList> {
                 return KitsuListFooter(loading: _feed.isLoading, failed: _feed.loadMoreFailed, onRetry: _feed.loadMore);
               }
               final post = _feed[i];
-              return KitsuPostCard(
+              return KitsuFeedPostTile(
                 key: ValueKey(post.id),
                 post: post,
+                service: KitsuFeedService.instance,
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute<void>(builder: (_) => KitsuPostPage(postId: post.id))),
               );
