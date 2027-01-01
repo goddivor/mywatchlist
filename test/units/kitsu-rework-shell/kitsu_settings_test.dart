@@ -180,7 +180,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the hub shows its groups and one tile per page; the home tile waits for its page', (tester) async {
+  testWidgets('the hub shows its groups and one tile per page, the Kitsu home settings included', (tester) async {
     await pumpPage(tester, const KitsuAppSettingsPage());
     expect(find.byKey(const ValueKey('kitsu-settings-search')), findsOneWidget);
     for (final header in ['Account', 'On Kitsu', 'Kitsu', 'Appearance', 'Content', 'Data and storage', 'Information']) {
@@ -195,8 +195,8 @@ void main() {
     }
     expect(find.byKey(const ValueKey('kitsu-settings-web')), findsOneWidget);
     expect(find.byKey(const ValueKey('kitsu-preferences')), findsOneWidget);
-    expect(KitsuAppSettingsPage.showHomeSettings, isFalse);
-    expect(find.byKey(const ValueKey('kitsu-home-settings')), findsNothing);
+    expect(KitsuAppSettingsPage.showHomeSettings, isTrue);
+    expect(find.byKey(const ValueKey('kitsu-home-settings')), findsOneWidget);
   });
 
   testWidgets('the account page shows what Kitsu has and saves a pick', (tester) async {
@@ -222,8 +222,8 @@ void main() {
         isTrue);
     final start = searchKitsuSettings('start');
     expect(start.any((h) => h.target == KitsuSettingsTarget.preferences), isTrue);
-    expect(searchKitsuSettings('home').where((h) => h.target == KitsuSettingsTarget.home), isEmpty,
-        reason: 'hidden until the Kitsu home settings exist');
+    expect(searchKitsuSettings('home').where((h) => h.target == KitsuSettingsTarget.home), isNotEmpty,
+        reason: "Kitsu's own home settings");
     const malOnly = {
       SettingsSection.animeManga,
       SettingsSection.dub,
