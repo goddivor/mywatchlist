@@ -460,40 +460,12 @@ class SimklListService {
     return [for (final e in list) _scored(e)];
   }
 
+  /// [e] with Simkl's community score; every other field is kept (airing, own schedule,
+  /// episode length, notes…).
   ListEntryView _scored(ListEntryView e) {
     final r = _ratings[e.id];
     if (r == null) return e;
-    return ListEntryView(
-      id: e.id,
-      malId: e.malId,
-      category: e.category,
-      title: e.title,
-      otherTitles: e.otherTitles,
-      imageUrl: e.imageUrl,
-      largeImageUrl: e.largeImageUrl,
-      mediaType: e.mediaType,
-      releaseState: e.releaseState,
-      meanScore: r.rating,
-      members: e.members,
-      scoringUsers: r.votes > 0 ? r.votes : e.scoringUsers,
-      popularity: e.popularity,
-      total: e.total,
-      totalVolumes: e.totalVolumes,
-      genres: e.genres,
-      releaseStart: e.releaseStart,
-      releaseEnd: e.releaseEnd,
-      broadcast: e.broadcast,
-      status: e.status,
-      score: e.score,
-      progress: e.progress,
-      progressVolumes: e.progressVolumes,
-      repeating: e.repeating,
-      priority: e.priority,
-      updatedAt: e.updatedAt,
-      listStartDate: e.listStartDate,
-      listFinishDate: e.listFinishDate,
-      tags: e.tags,
-    );
+    return e.copyWith(meanScore: r.rating, scoringUsers: r.votes > 0 ? r.votes : null);
   }
 
   /// The user's paused viewing sessions (`GET /sync/playback/anime`), latest first. Not kept:

@@ -389,6 +389,8 @@ class ListEntryView {
   }
 
   ListEntryView copyWith({
+    double? meanScore,
+    int? scoringUsers,
     ListEntryStatus? status,
     bool clearStatus = false,
     int? score,
@@ -416,9 +418,9 @@ class ListEntryView {
         largeImageUrl: largeImageUrl,
         mediaType: mediaType,
         releaseState: releaseState,
-        meanScore: meanScore,
+        meanScore: meanScore ?? this.meanScore,
         members: members,
-        scoringUsers: scoringUsers,
+        scoringUsers: scoringUsers ?? this.scoringUsers,
         popularity: popularity,
         total: total,
         totalVolumes: totalVolumes,
