@@ -26,7 +26,7 @@ import 'package:mywatchlist/widgets/Anilist/list/anilist_entry_editor.dart';
 import 'package:mywatchlist/widgets/Anilist/media/anilist_media_format.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_activity_feed.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_reviews_feed.dart' show openAnilistReviews;
-import 'package:mywatchlist/widgets/forum/forum_common.dart' show ForumSkeleton;
+import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart' show AnilistSkeleton;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 /// The AniList catalogue query of a section (trending, seasons, top rated, popular,
@@ -657,7 +657,7 @@ class _Reviews extends StatelessWidget {
         maxAge: const Duration(minutes: 15),
         build: (_) => AnilistFeedsService.reviewsPart(section.isManga ? 'MANGA' : 'ANIME', perPage: section.itemCount),
         parse: (feed) => feed.reviews(AnilistHomeParts.one),
-        loading: const ForumSkeleton(count: 2),
+        loading: const AnilistSkeleton(count: 2),
         builder: (context, items) =>
             items.isEmpty ? _empty(context, icon: Icons.rate_review_outlined) : AnilistReviewCardRow(items: items),
       ),
@@ -734,7 +734,7 @@ class _Following extends StatelessWidget {
         maxAge: const Duration(minutes: 10),
         build: (_) => AnilistFeedsService.followingPart(perPage: count),
         parse: (feed) => feed.activities(AnilistHomeParts.one),
-        loading: ForumSkeleton(count: count.clamp(1, 3)),
+        loading: AnilistSkeleton(count: count.clamp(1, 3)),
         builder: (context, items) => items.isEmpty
             ? _empty(context, icon: Icons.people_alt_outlined)
             : AnilistFollowingPreview(items: items, count: count),
@@ -760,7 +760,7 @@ class _Forum extends StatelessWidget {
         maxAge: const Duration(minutes: 10),
         build: (_) => AnilistFeedsService.threadsPart(perPage: count),
         parse: (feed) => feed.threads(AnilistHomeParts.one),
-        loading: ForumSkeleton(count: count.clamp(1, 3)),
+        loading: AnilistSkeleton(count: count.clamp(1, 3)),
         builder: (context, threads) => threads.isEmpty
             ? _empty(context, icon: Icons.forum_outlined)
             : Column(children: [for (final t in threads) AnilistThreadTile(thread: t)]),

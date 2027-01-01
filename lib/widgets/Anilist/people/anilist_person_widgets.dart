@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart';
-import 'package:mywatchlist/widgets/Anilist/list/anilist_status.dart';
+import 'package:mywatchlist/widgets/Anilist/list/anilist_edit_fields.dart' show anilistEditStatusColor;
 import 'package:mywatchlist/widgets/Anilist/people/anilist_people_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_html.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart' show anilistErrorText;
@@ -700,6 +700,17 @@ List<AnilistFactRow> anilistDescriptionFactRows(List<AnilistFact> facts, {Set<St
 // Titles
 // =============================================================================
 
+/// Translated label of an AniList status ("Rewatching" / "Rereading" for REPEATING).
+String _statusLabel(String? status, {required bool isAnime}) => switch (status) {
+      'CURRENT' => isAnime ? S.current.Edit_Watching : S.current.Edit_Reading,
+      'REPEATING' => isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading,
+      'COMPLETED' => S.current.Edit_Completed,
+      'PAUSED' => S.current.Alf_Status_Paused,
+      'DROPPED' => S.current.Edit_Dropped,
+      'PLANNING' => isAnime ? S.current.Edit_Plan_To_Watch : S.current.Edit_Plan_To_Read,
+      _ => S.current.Alf_Not_On_List,
+    };
+
 /// The signed-in user's status of a title, as a small coloured pill.
 class AnilistListBadge extends StatelessWidget {
   const AnilistListBadge({super.key, required this.status, required this.anime});
@@ -709,14 +720,14 @@ class AnilistListBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = anilistStatusColor(context, status);
+    final color = anilistEditStatusColor(context, status);
     final onColor = ThemeData.estimateBrightnessForColor(color) == Brightness.dark ? Colors.white : Colors.black;
     return DecoratedBox(
       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Text(
-          anilistStatusLabel(status, isAnime: anime),
+          _statusLabel(status, isAnime: anime),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
