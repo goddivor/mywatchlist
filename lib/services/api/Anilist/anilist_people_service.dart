@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/user/base_user.dart';
@@ -656,10 +659,11 @@ enum AnilistPeopleSort {
 /// Reads carry the token when an account is signed in (`isFavourite`, `mediaListEntry` and
 /// the "on my list" filter need it). A page's first screen is one request (aliases).
 class AnilistPeopleService {
-  AnilistPeopleService({AnilistGraphql? client, AnilistActions? actions, bool? signedIn})
+  AnilistPeopleService({AnilistGraphql? client, AnilistActions? actions, bool? signedIn, AnilistDiskCache? disk})
       : _client = client,
         _actions = actions,
-        _signedIn = signedIn;
+        _signedIn = signedIn,
+        _disk = disk;
 
   /// The service every page uses; tests replace it.
   static AnilistPeopleService instance = AnilistPeopleService();
@@ -693,10 +697,34 @@ class AnilistPeopleService {
     _characters.clear();
     _staff.clear();
     _studios.clear();
+    unawaited(_store.forgetPrefix('people:'));
   }
 
-  Future<Map<String, dynamic>> _read(String query, Map<String, dynamic> variables) =>
-      _gql.query(query, variables: variables, auth: signedIn);
+  Future<Map<String, dynamic>> _read(String query, Map<String, dynamic> variables) {
+    requests++;
+    return _gql.query(query, variables: variables, auth: signedIn);
+  }
+
+  final AnilistDiskCache? _disk;
+  AnilistDiskCache get _store => _disk ?? AnilistDiskCache.instance;
+
+  /// Requests this service sent (tests, diagnostics).
+  int requests = 0;
+
+  /// The first screen of a [kind] page: AniList's raw answer saved on the device
+  /// [keepPagesFor] (per account, like the memory copy), else a request. [force] asks again.
+  Future<Map<String, dynamic>> _readPage(
+      String kind, String root, int id, bool force, String query, Map<String, dynamic> variables) async {
+    final read = await _store.rawOr(
+      'people:$kind:${_pageKey(id)}',
+      maxAge: keepPagesFor,
+      force: force,
+      keep: (json) => json is Map && json[root] is Map,
+      fetch: () => _read(query, variables),
+    );
+    final json = read.json;
+    return json is Map<String, dynamic> ? json : const {};
+  }
 
   static bool _hasNext(Object? page) {
     if (page is! Map) return false;
@@ -757,10 +785,10 @@ class AnilistPeopleService {
   /// The character and the first page of its anime (most popular first, voice actors in
   /// every language) and manga: the whole first screen of the page in one request.
   Future<AnilistCharacterBundle> characterPage(int id, {bool force = false}) =>
-      _characters.get(_pageKey(id), () => _characterPage(id), force: force);
+      _characters.get(_pageKey(id), () => _characterPage(id, force: force), force: force);
 
-  Future<AnilistCharacterBundle> _characterPage(int id) async {
-    final data = await _read('''
+  Future<AnilistCharacterBundle> _characterPage(int id, {bool force = false}) async {
+    final data = await _readPage('character', 'Character', id, force, '''
       query (\$id: Int, \$perPage: Int) {
         Character(id: \$id) {
           $_characterFields
@@ -874,10 +902,10 @@ class AnilistPeopleService {
   /// The staff member and the first page of their voice roles and production credits (the
   /// newest first): the whole first screen of the page in one request.
   Future<AnilistStaffBundle> staffPage(int id, {bool force = false}) =>
-      _staff.get(_pageKey(id), () => _staffPage(id), force: force);
+      _staff.get(_pageKey(id), () => _staffPage(id, force: force), force: force);
 
-  Future<AnilistStaffBundle> _staffPage(int id) async {
-    final data = await _read('''
+  Future<AnilistStaffBundle> _staffPage(int id, {bool force = false}) async {
+    final data = await _readPage('staff', 'Staff', id, force, '''
       query (\$id: Int, \$perPage: Int) {
         Staff(id: \$id) {
           $_staffFields
@@ -991,10 +1019,10 @@ class AnilistPeopleService {
 
   /// The studio and the first page of its titles (the newest first), in one request.
   Future<AnilistStudioBundle> studioPage(int id, {bool force = false}) =>
-      _studios.get(_pageKey(id), () => _studioPage(id), force: force);
+      _studios.get(_pageKey(id), () => _studioPage(id, force: force), force: force);
 
-  Future<AnilistStudioBundle> _studioPage(int id) async {
-    final data = await _read('''
+  Future<AnilistStudioBundle> _studioPage(int id, {bool force = false}) async {
+    final data = await _readPage('studio', 'Studio', id, force, '''
       query (\$id: Int, \$perPage: Int) {
         Studio(id: \$id) {
           $_studioFields
@@ -1125,10 +1153,13 @@ class AnilistPeopleService {
     switch (kind) {
       case AnilistFavouriteKind.character:
         _characters.forget(_pageKey(id));
+        unawaited(_store.forget('people:character:${_pageKey(id)}'));
       case AnilistFavouriteKind.staff:
         _staff.forget(_pageKey(id));
+        unawaited(_store.forget('people:staff:${_pageKey(id)}'));
       case AnilistFavouriteKind.studio:
         _studios.forget(_pageKey(id));
+        unawaited(_store.forget('people:studio:${_pageKey(id)}'));
       default:
         break;
     }

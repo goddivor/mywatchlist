@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart' show AnilistFavouriteKind;
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart' show AnilistFavouriteKind;
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_settings_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
@@ -322,9 +325,14 @@ String titleLangOf(AnilistTitleLanguage language) => switch (language) {
 /// sends nothing; concurrent asks share one request; the pull to refresh forgets it all; a
 /// sign-out or an account switch empties it.
 class AnilistProfileService {
-  AnilistProfileService({AnilistGraphql? client, bool? signedIn, DateTime Function()? clock})
-      : _client = client,
+  AnilistProfileService({
+    AnilistGraphql? client,
+    bool? signedIn,
+    DateTime Function()? clock,
+    AnilistDiskCache? disk,
+  })  : _client = client,
         _signedIn = signedIn,
+        _disk = disk,
         _clock = clock ?? DateTime.now {
     SessionScopedCaches.register(AccountType.anilist, _clearInstance);
   }
@@ -343,7 +351,39 @@ class AnilistProfileService {
 
   final AnilistGraphql? _client;
   final bool? _signedIn;
+  final AnilistDiskCache? _disk;
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
+  AnilistDiskCache get _store => _disk ?? AnilistDiskCache.instance;
+
+  /// Who reads: the answers carry the reader's follow flags and title language.
+  String get _reader =>
+      signedIn ? 'u:${(UserAnilistV2.instance.username ?? '').toLowerCase()}' : 'anon';
+
+  /// [query]'s answer: AniList's raw answer saved on the device [keepFor] under [key] (and
+  /// the reader) when [keep] accepts it, else a request. [force] asks AniList again.
+  Future<({Map<String, dynamic> data, DateTime at})> _read(
+    String key,
+    String query, {
+    Map<String, dynamic> variables = const {},
+    required bool auth,
+    bool force = false,
+    Duration maxAge = keepFor,
+    bool Function(Map<dynamic, dynamic> data)? keep,
+  }) async {
+    final read = await _store.rawOr(
+      'profile:$key|$_reader',
+      maxAge: maxAge,
+      force: force,
+      clock: _clock,
+      keep: (json) => json is Map && (keep?.call(json) ?? true),
+      fetch: () {
+        requests++;
+        return _gql.query(query, variables: variables, auth: auth);
+      },
+    );
+    final json = read.json;
+    return (data: json is Map<String, dynamic> ? json : const <String, dynamic>{}, at: read.at);
+  }
 
   /// Reads that can use the account do (titles follow its title language, the follow flags
   /// exist only then).
@@ -404,10 +444,11 @@ class AnilistProfileService {
       final running = _loading[key];
       if (running != null) return running;
     }
-    final future = _fetch(username).then((profile) {
-      _kept[key] = (at: _clock(), profile: profile);
+    final future = _fetch(username, force: force, maxAge: maxAge).then((read) {
+      final profile = read.profile;
+      _kept[key] = (at: read.at, profile: profile);
       // The own profile is also the profile of its name.
-      if (key.isEmpty) _kept[profile.data.username.toLowerCase()] = (at: _clock(), profile: profile);
+      if (key.isEmpty) _kept[profile.data.username.toLowerCase()] = (at: read.at, profile: profile);
       return profile;
     });
     _loading[key] = future;
@@ -427,19 +468,25 @@ class AnilistProfileService {
     _extras.clear();
     _history.clear();
     _favourites.clear();
+    unawaited(_store.forgetPrefix('profile:'));
   }
 
-  Future<AnilistProfile> _fetch(String? username) async {
-    requests++;
+  Future<({AnilistProfile profile, DateTime at})> _fetch(String? username,
+      {bool force = false, Duration maxAge = keepFor}) async {
     final self = username == null;
-    final data = await _gql.query(
+    final root = self ? 'Viewer' : 'User';
+    final read = await _read(
+      self ? 'self' : 'user:${username.toLowerCase()}',
       self ? 'query { Viewer { $_fields } }' : 'query (\$name: String) { User(name: \$name) { $_fields } }',
       variables: self ? const {} : {'name': username},
       auth: self || signedIn,
+      force: force,
+      maxAge: maxAge,
+      keep: (data) => data[root] is Map,
     );
-    final user = data[self ? 'Viewer' : 'User'];
+    final user = read.data[root];
     if (user is! Map<String, dynamic>) throw AnilistUserNotFound(username ?? '');
-    return parseProfile(user);
+    return (profile: parseProfile(user), at: read.at);
   }
 
   // Ranked statistics -------------------------------------------------------------------
@@ -473,7 +520,7 @@ class AnilistProfileService {
     if (!force && kept != null && _clock().difference(kept.at) < _keep) {
       return kept.future;
     }
-    final future = _readExtras(username, category);
+    final future = _readExtras(username, category, force: force);
     _extras[key] = (at: _clock(), future: future);
     // A failed read is not kept: the next ask tries again.
     future.catchError((Object _) {
@@ -483,16 +530,19 @@ class AnilistProfileService {
     return future;
   }
 
-  Future<AnilistStatsExtras> _readExtras(String username, String category) async {
-    requests++;
+  Future<AnilistStatsExtras> _readExtras(String username, String category, {bool force = false}) async {
     final manga = category == 'manga';
     final selection = [for (final p in partsOf(category)) _partSelection(p, manga: manga)];
-    final data = await _gql.query(
+    final data = (await _read(
+      'extras:${username.toLowerCase()}/$category',
       'query (\$name: String) { User(name: \$name) { statistics { $category { '
       '${selection.join(' ')} } } } }',
       variables: {'name': username},
       auth: signedIn,
-    );
+      force: force,
+      keep: (data) => data['User'] is Map,
+    ))
+        .data;
     final stats = (data['User'] as Map?)?['statistics'];
     final block = stats is Map ? stats[category] : null;
     if (block is! Map) throw AnilistUserNotFound(username);
@@ -560,12 +610,14 @@ class AnilistProfileService {
     final kept = _history[userId];
     if (kept != null && _clock().difference(kept.at) < _keep) return kept.future;
     final future = () async {
-      requests++;
-      final data = await _gql.query(
+      final data = (await _read(
+        'history:$userId',
         'query (\$id: Int) { User(id: \$id) { stats { activityHistory { date amount level } } } }',
         variables: {'id': userId},
         auth: signedIn,
-      );
+        keep: (data) => data['User'] is Map,
+      ))
+          .data;
       return parseActivityHistory(((data['User'] as Map?)?['stats'] as Map?)?['activityHistory']);
     }();
     _history[userId] = (at: _clock(), future: future);
@@ -649,16 +701,22 @@ class AnilistProfileService {
     required int page,
     required int perPage,
   }) async {
-    requests++;
     final key = _favouriteKey(kind);
-    final data = await _gql.query('''
+    final data = (await _read(
+      'favourites:${username.toLowerCase()}/${kind.name}/$page/$perPage',
+      '''
       query (\$name: String, \$page: Int, \$perPage: Int) {
         User(name: \$name) {
           favourites { $key(page: \$page, perPage: \$perPage) {
             pageInfo { hasNextPage } ${_favouriteSelection(kind)} } }
         }
       }
-    ''', variables: {'name': username, 'page': page, 'perPage': perPage}, auth: signedIn);
+    ''',
+      variables: {'name': username, 'page': page, 'perPage': perPage},
+      auth: signedIn,
+      keep: (data) => data['User'] is Map,
+    ))
+        .data;
     final block = ((data['User'] as Map?)?['favourites'] as Map?)?[key];
     if (block is! Map) return const AnilistFavouritePage([], hasNext: false);
     final info = block['pageInfo'];
@@ -703,6 +761,7 @@ class AnilistProfileService {
   Future<void> saveFavouriteOrder(AnilistFavouriteKind kind, List<int> ids) async {
     _favourites.removeWhere((k, _) => k.contains('/${kind.name}/'));
     _kept.clear(); // the profile's favourite shelves follow the new order on the next read
+    unawaited(_store.forgetPrefix('profile:'));
     final prefix = kind.name;
     await _gql.mutate(
       'mutation (\$ids: [Int], \$order: [Int]) { '
@@ -726,16 +785,30 @@ class AnilistProfileService {
     if (kept != null) return kept;
     final fallback = Preferences.general.preferredTitle.name;
     if (!signedIn) return fallback;
+    // Saved on the device too: a cold start parses the saved list without asking the settings.
+    final diskKey = 'titlelang|$_reader';
+    final saved = (await _store.read(diskKey, maxAge: titleLangKeptFor))?.json;
+    if (saved is String && saved.isNotEmpty) return _accountTitleLang = saved;
     try {
+      final since = AnilistDiskCache.epoch;
       final viewer = await AnilistViewer.instance.get(maxAge: null);
-      return _accountTitleLang = titleLangOf(viewer.titleLanguage);
+      final lang = _accountTitleLang = titleLangOf(viewer.titleLanguage);
+      unawaited(_store.write(diskKey, lang, maxAge: titleLangKeptFor, since: since));
+      return lang;
     } catch (_) {
       return fallback;
     }
   }
 
+  /// How long the account's title language is kept on the device: a change made on
+  /// anilist.co shows the next day at the latest (a restart read the settings each time).
+  static const Duration titleLangKeptFor = Duration(days: 1);
+
   /// Forgets the kept title language (the settings page changed it, or sign out).
-  static void forgetTitleLang() => _accountTitleLang = null;
+  static void forgetTitleLang() {
+    _accountTitleLang = null;
+    unawaited(AnilistDiskCache.instance.forgetPrefix('titlelang|'));
+  }
 
   @visibleForTesting
   static AnilistProfile parseProfile(Map<String, dynamic> user) {

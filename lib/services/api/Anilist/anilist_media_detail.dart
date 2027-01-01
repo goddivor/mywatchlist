@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
@@ -993,7 +996,9 @@ class AnilistMediaDetailService {
     int maxCacheEntries = defaultMaxCacheEntries,
     this.ttl = const Duration(minutes: 30),
     DateTime Function()? clock,
+    AnilistDiskCache? disk,
   })  : _client = client,
+        _disk = disk,
         _signedIn = signedIn,
         _userScope = userScope,
         _adultScope = adultScope,
@@ -1020,7 +1025,9 @@ class AnilistMediaDetailService {
   final int _maxCacheEntries;
   final DateTime Function() _clock;
   final Duration ttl;
+  final AnilistDiskCache? _disk;
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
+  AnilistDiskCache get _store => _disk ?? AnilistDiskCache.instance;
 
   bool get signedIn => _signedIn ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
@@ -1063,11 +1070,13 @@ class AnilistMediaDetailService {
 
   /// Keeps [detail] so the next open shows it. After a write ([fresh] false) the page keeps
   /// the age of its read: an edit does not make the rest of the page look newer.
-  void keep(AnilistMediaDetail detail, {bool fresh = false}) {
+  void keep(AnilistMediaDetail detail, {bool fresh = false, DateTime? at}) {
     _ensureRegistered();
     final key = _cacheKey(detail.id);
     final old = _cache.remove(key);
-    _cache[key] = (at: fresh || old == null ? _clock() : old.at, value: detail);
+    _cache[key] = (at: at ?? (fresh || old == null ? _clock() : old.at), value: detail);
+    // An edit (or a newer entry from the list): the saved answer is older than the page.
+    if (!fresh) unawaited(_store.forget(_diskKey(detail.id)));
     while (_cache.length > _maxCacheEntries) {
       _cache.remove(_cache.keys.first);
     }
@@ -1085,6 +1094,7 @@ class AnilistMediaDetailService {
   /// Forgets what is kept of title [id] (pull to refresh): the page and its later parts.
   void invalidate(int id) {
     _cache.remove(_cacheKey(id));
+    unawaited(_store.forget(_diskKey(id)));
     final scope = _scopeKey();
     _memo.removeWhere((k, _) => k.startsWith('$id|') && k.endsWith('|$scope'));
   }
@@ -1163,7 +1173,7 @@ class AnilistMediaDetailService {
       final running = _inflight[key];
       if (running != null) return running;
     }
-    final future = _detail(id);
+    final future = _detail(id, force: force);
     _inflight[key] = future;
     future.whenComplete(() {
       if (identical(_inflight[key], future)) _inflight.remove(key);
@@ -1171,28 +1181,54 @@ class AnilistMediaDetailService {
     return future;
   }
 
-  Future<AnilistMediaDetail?> _detail(int id) async {
+  /// The key of title [id]'s saved answer: the memory key (title, user, adult, language).
+  String _diskKey(int id) => 'detail:${_cacheKey(id)}';
+
+  Future<AnilistMediaDetail?> _detail(int id, {bool force = false}) async {
     final epoch = _epoch;
-    AnilistBatch result;
-    try {
-      result = await _read(id, auth: signedIn);
-    } on AnilistSessionExpired {
-      // A dead session must not hide a public page: read it anonymously.
-      result = await _read(id, auth: false);
+    var partial = false;
+    // AniList's raw answer is kept on the device [ttl] like the page in memory: a restart
+    // within it opens the page without a request.
+    final read = await _store.rawOr(
+      _diskKey(id),
+      maxAge: ttl,
+      force: force,
+      clock: _clock,
+      keep: (json) => !partial && json is Map && json['media'] is Map,
+      fetch: () async {
+        AnilistBatch result;
+        try {
+          result = await _read(id, auth: signedIn);
+        } on AnilistSessionExpired {
+          // A dead session must not hide a public page: read it anonymously (not kept: the
+          // user's parts are missing).
+          partial = signedIn;
+          result = await _read(id, auth: false);
+        }
+        if (result['media'] == null) {
+          final error = result.errors['media'];
+          if (error == null || error.statusCode == 404) return null;
+          throw error;
+        }
+        return result.data;
+      },
+    );
+    final json = read.json;
+    if (json is! Map) return null;
+    Map<String, dynamic>? part(String name) {
+      final v = json[name];
+      return v is Map<String, dynamic> ? v : null;
     }
-    final media = result['media'];
-    if (media == null) {
-      final error = result.errors['media'];
-      if (error == null || error.statusCode == 404) return null;
-      throw error;
-    }
+
+    final media = part('media');
+    if (media == null) return null;
     final found = await parse(
       media,
-      viewer: result['viewer'],
-      following: result['following'],
-      threads: result['threads'],
+      viewer: part('viewer'),
+      following: part('following'),
+      threads: part('threads'),
     );
-    if (epoch == _epoch) keep(found, fresh: true);
+    if (epoch == _epoch) keep(found, fresh: true, at: read.at);
     return found;
   }
 

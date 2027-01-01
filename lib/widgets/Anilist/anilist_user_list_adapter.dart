@@ -262,8 +262,12 @@ class AnilistUserListAdapter extends UserListAdapter {
     String? apiSort,
   }) async {
     // A tab loads once when shown and again only on a pull to refresh: asking for the first
-    // page of a status a second time is that refresh, so AniList is asked again then.
-    final first = offset == 0 && !_firstPages.add('$category/${status?.name}');
+    // page of a status a second time is that refresh, so AniList is asked again then. A read
+    // after the saved list was brought up to date in the background ([listChanges]) is not.
+    final key = '$category/${status?.name}';
+    final revision = lists.revision.value;
+    final first = offset == 0 && _firstPages[key] == revision;
+    if (offset == 0) _firstPages[key] = revision;
     final all = await lists.all(category, force: first);
     // As on anilist.co, an entry hidden from the status lists is only in "All" (and its
     // custom lists, the filter).
@@ -275,7 +279,12 @@ class AnilistUserListAdapter extends UserListAdapter {
     return ListPage(inStatus.sublist(from, end), hasMore: end < inStatus.length);
   }
 
-  final Set<String> _firstPages = {};
+  /// The service's [AnilistListService.revision] when each tab last read its first page.
+  final Map<String, int> _firstPages = {};
+
+  /// A saved list shown at a cold start was brought up to date: the tabs read it again.
+  @override
+  Listenable? get listChanges => lists.revision;
 
   @override
   Future<Map<ListEntryStatus, int>?> statusCounts(String category) async {

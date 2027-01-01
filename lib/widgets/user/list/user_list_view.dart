@@ -134,7 +134,25 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     _tabs.addListener(_onTabChanged);
     DubInfo.instance.addListener(_onDubChanged);
     _cache.addListener(_onCacheChanged);
+    _listChanges = _adapter.listChanges?..addListener(_onListChanged);
     _init();
+  }
+
+  Listenable? _listChanges;
+
+  /// The tracker's list changed in the background: the loaded tabs and counts read it again
+  /// (quietly: what is on screen stays until the new rows are there).
+  void _onListChanged() {
+    if (!mounted || !_ready) return;
+    for (final tabs in _controllers.entries) {
+      var any = false;
+      for (final controller in tabs.value.values) {
+        if (!controller.isStarted) continue;
+        any = true;
+        unawaited(controller.refresh(quiet: true));
+      }
+      if (any || _counts.containsKey(tabs.key)) unawaited(_reloadCounts(tabs.key));
+    }
   }
 
   @override
@@ -571,6 +589,7 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
     _scrollChrome.dispose();
     if (_shellNav != null) _shellNav!.value = true;
     _cache.removeListener(_onCacheChanged);
+    _listChanges?.removeListener(_onListChanged);
     DubInfo.instance.removeListener(_onDubChanged);
     _tabs.removeListener(_onTabChanged);
     _tabs.dispose();

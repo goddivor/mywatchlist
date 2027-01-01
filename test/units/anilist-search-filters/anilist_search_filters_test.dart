@@ -5,9 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:mywatchlist/data/cache/query_cache.dart';
+import 'package:mywatchlist/data/db/app_database.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_catalog.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_browse_screen.dart';
@@ -15,6 +18,7 @@ import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_result_tiles.dart';
 import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../helpers/no_network.dart';
 
@@ -331,7 +335,21 @@ void main() {
   });
 
   group('AnilistCatalog', () {
-    setUp(() => SharedPreferences.setMockInitialValues({}));
+    // The device copy lives in the app's database (an in-memory one here).
+    late AppDatabase db;
+    late AnilistDiskCache disk;
+    var diskNow = DateTime(2026, 10, 29, 12);
+    setUpAll(sqfliteFfiInit);
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      diskNow = DateTime(2026, 10, 29, 12);
+      db = await AppDatabase.inMemoryForTest(databaseFactoryFfi);
+      disk = AnilistDiskCache(cache: QueryCache(database: db, clock: () => diskNow), clock: () => diskNow);
+    });
+    tearDown(() async {
+      await AnilistDiskCache.flush();
+      await db.close();
+    });
 
     test('one batched request, kept a day in memory and on the device', () async {
       final log = <Sent>[];
@@ -339,6 +357,7 @@ void main() {
       AnilistCatalog make() => AnilistCatalog(
             client: fakeGql(log, (_) => fixture('catalog')),
             clock: () => now,
+            disk: disk,
           );
       final catalog = make();
       final data = await catalog.load();
@@ -359,12 +378,14 @@ void main() {
       expect(log, hasLength(1));
 
       // A new instance (next launch) reads the device copy.
+      await AnilistDiskCache.flush();
       final again = await make().load();
       expect(log, hasLength(1));
       expect(again.tags.length, data.tags.length);
 
       // A day later it asks again.
       now = now.add(const Duration(days: 1, minutes: 1));
+      diskNow = now;
       await make().load();
       expect(log, hasLength(2));
     });
@@ -372,6 +393,7 @@ void main() {
     test('a failure serves the last copy, else the built-in genres', () async {
       final failing = AnilistCatalog(
         client: AnilistGraphql(sender: (_, {required auth}) async => http.Response('nope', 500)),
+        disk: disk,
       );
       final fallback = await failing.load();
       expect(fallback.isFallback, isTrue);
@@ -379,10 +401,12 @@ void main() {
       expect(fallback.tags, isEmpty);
 
       final old = DateTime(2026, 10, 1);
-      final ok = AnilistCatalog(client: fakeGql([], (_) => fixture('catalog')), clock: () => old);
+      final ok = AnilistCatalog(client: fakeGql([], (_) => fixture('catalog')), clock: () => old, disk: disk);
       await ok.load();
+      await AnilistDiskCache.flush();
       final stale = await AnilistCatalog(
         client: AnilistGraphql(sender: (_, {required auth}) async => http.Response('nope', 500)),
+        disk: disk,
       ).load();
       expect(stale.isFallback, isFalse);
       expect(stale.tags, isNotEmpty);
