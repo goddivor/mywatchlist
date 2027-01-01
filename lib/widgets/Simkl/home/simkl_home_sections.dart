@@ -158,7 +158,7 @@ class _AiringSection extends StatelessWidget {
   const _AiringSection({required this.section, required this.cardWidth, required this.cardHeight, required this.refresh});
 
   static Future<_AiringData> _load(List<SimklKind> kinds) async {
-    final list = simklListById();
+    final list = simklListByIdOf(kinds);
     final answers = await Future.wait([
       for (final k in kinds)
         SimklFeed.airing.load(SimklDiscoverService.instance, k).then<List<SimklMedia>?>(
@@ -207,7 +207,7 @@ class _AiringSection extends StatelessWidget {
         )),
       ),
       body: HomeAsync<_AiringData>(
-        cacheKey: 'simkl_home_airing_${section.kind.name}',
+        cacheKey: simklDayKey(simklTitledKey('simkl_home_airing_${section.kind.name}')),
         maxAge: const Duration(minutes: 30),
         refresh: refresh,
         load: () => _load(kinds),
