@@ -126,6 +126,11 @@ abstract class UserListAdapter extends ListEntryLook {
     }
   }
 
+  /// Fires when the tracker's list changed without the screen asking (a list saved on the
+  /// device brought up to date in the background): the loaded tabs and counts are read again.
+  /// Null when the tracker never does that.
+  Listenable? get listChanges => null;
+
   /// The status tabs of [category] in display order, null = "All". Every status by default.
   List<ListEntryStatus?> statusTabs(String category) => userListTabs;
 
