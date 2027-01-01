@@ -71,6 +71,7 @@ void main() {
           'junk',
         ],
         'tileSize': 'huge',
+        'layout': SimklHomePreferences.layoutVersion,
       });
       expect(prefs.sections, hasLength(1));
       expect(prefs.sections.single.kind, SimklHomeKind.tv);
