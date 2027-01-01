@@ -4,15 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_review_page.dart' show openAnilistReview;
-import 'package:mywatchlist/services/api/Anilist/anilist_catalog.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_explore_feed.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_explore_feed.dart' show anilistRandomTitle;
 import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
-import 'package:mywatchlist/widgets/Anilist/anilist_chips.dart' show openAnilistBrowse;
 import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_page.dart';
 import 'package:mywatchlist/widgets/Anilist/explore/anilist_explore_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/home/anilist_season_screen.dart' show openAnilistSeason;
@@ -22,108 +20,19 @@ import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart' show open
 import 'package:mywatchlist/widgets/Anilist/social/anilist_reviews_feed.dart' show openAnilistReviews;
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
-import 'package:mywatchlist/widgets/common/custombutton.dart' show ShadowButton;
+import 'package:mywatchlist/widgets/common/custombutton.dart' show PlainButton, ShadowButton;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
-IconData anilistGenreIcon(String genre) => switch (genre) {
-      'Action' => Icons.sports_martial_arts_rounded,
-      'Adventure' => Icons.explore_rounded,
-      'Comedy' => Icons.sentiment_very_satisfied_rounded,
-      'Drama' => Icons.theater_comedy_rounded,
-      'Ecchi' || 'Hentai' => Icons.local_fire_department_rounded,
-      'Fantasy' || 'Mahou Shoujo' => Icons.auto_awesome_rounded,
-      'Horror' => Icons.nightlight_rounded,
-      'Mecha' || 'Sci-Fi' => Icons.rocket_launch_rounded,
-      'Music' => Icons.music_note_rounded,
-      'Mystery' || 'Psychological' || 'Thriller' => Icons.search_rounded,
-      'Romance' => Icons.favorite_rounded,
-      'Slice of Life' => Icons.local_cafe_rounded,
-      'Sports' => Icons.sports_soccer_rounded,
-      'Supernatural' => Icons.visibility_rounded,
-      _ => Icons.category_rounded,
-    };
-
-IconData anilistFormatIcon(String format) => switch (format) {
-      'TV' || 'TV_SHORT' => Icons.tv_rounded,
-      'MOVIE' => Icons.movie_rounded,
-      'SPECIAL' => Icons.star_rounded,
-      'OVA' => Icons.album_rounded,
-      'ONA' => Icons.public_rounded,
-      'MUSIC' => Icons.music_note_rounded,
-      'NOVEL' => Icons.auto_stories_rounded,
-      'ONE_SHOT' => Icons.looks_one_rounded,
-      _ => Icons.menu_book_rounded,
-    };
-
-/// The genres of [category] as MyAnimeList's picture cards; each opens its titles by
-/// popularity. [pictures] gives the card pictures (AniList banners), null while they load.
-class AnilistGenresRow extends StatelessWidget {
-  final String category;
-  final List<String> genres;
-  final AnilistCategoryPicturesData? pictures;
-
-  const AnilistGenresRow({super.key, required this.category, required this.genres, this.pictures});
-
-  @override
-  Widget build(BuildContext context) {
-    return AnilistStrip(
-      height: AnilistPictureCard.cardHeight,
-      count: genres.length,
-      itemBuilder: (context, i) {
-        final g = genres[i];
-        return AnilistPictureCard(
-          key: ValueKey('alx-genre-$g'),
-          imageUrl: pictures?.genre(category, g),
-          icon: anilistGenreIcon(g),
-          label: g,
-          onTap: () => openAnilistBrowse(
-            context,
-            g,
-            AnilistMediaQuery(category: category, sort: 'POPULARITY_DESC', genre: g),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// The formats of [category] (TV, movie… or manga, light novel, one shot) as picture cards;
-/// each opens its titles by popularity.
-class AnilistFormatsRow extends StatelessWidget {
-  final String category;
-  final AnilistCategoryPicturesData? pictures;
-
-  const AnilistFormatsRow({super.key, required this.category, this.pictures});
-
-  @override
-  Widget build(BuildContext context) {
-    final formats = AnilistFilterValues.formatsFor(category);
-    return AnilistStrip(
-      height: AnilistPictureCard.cardHeight,
-      count: formats.length,
-      itemBuilder: (context, i) {
-        final f = formats[i];
-        final label = AnilistLabels.format(f);
-        return AnilistPictureCard(
-          key: ValueKey('alx-format-$f'),
-          imageUrl: pictures?.format(category, f),
-          icon: anilistFormatIcon(f),
-          label: label,
-          onTap: () => openAnilistBrowse(
-            context,
-            label,
-            AnilistMediaQuery(category: category, sort: 'POPULARITY_DESC', formats: [f]),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// The seasonal picker of MyAnimeList's Explore: a row of years, the four seasons under it,
-/// then "Search by season" (the AniList season page) and "Weekly anime" (the AniList
-/// calendar).
+/// The seasonal picker of MyAnimeList's Explore page: a row of years, the four seasons under
+/// it, then "Search by season" (the AniList season page of the picked season) and "Weekly
+/// anime" (the AniList calendar). Same rows, font sizes, gaps and margins as MyAnimeList's; the
+/// rows grow with the text size and the two buttons go one under the other when they do not
+/// fit side by side.
 class AnilistSeasonPicker extends StatefulWidget {
+  /// MyAnimeList's side margin of the picker.
+  static const horizPadding = 20.0;
+
   const AnilistSeasonPicker({super.key, this.now});
 
   final DateTime Function()? now;
@@ -134,73 +43,103 @@ class AnilistSeasonPicker extends StatefulWidget {
 
 class _AnilistSeasonPickerState extends State<AnilistSeasonPicker> {
   late final (String, int) _current = AnilistDiscoverService.seasonOf((widget.now ?? DateTime.now)());
-  late int _year = _current.$2;
-  late String _season = _current.$1;
   late final List<int> _years = [
     for (var y = _current.$2 + 1; y >= AnilistFilterValues.firstYear; y--) y,
   ];
+  late int _yearIndex = _years.indexOf(_current.$2).clamp(0, _years.length - 1);
+  late int _seasonIndex = AnilistFilterValues.seasons.indexOf(_current.$1).clamp(0, 3);
+
+  // The years row is a ScrollablePositionedList: it saves an `ItemPosition` in the page
+  // storage, which a plain scroll view of the page would read back as its offset. It scrolls
+  // to the selected year whenever it is built, so it needs no memory.
+  final PageStorageBucket _bucket = PageStorageBucket();
+  final ItemScrollController _yearsScroll = ItemScrollController();
+
+  String get _season => AnilistFilterValues.seasons[_seasonIndex];
+  int get _year => _years[_yearIndex];
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    Widget chip(String label, bool selected, VoidCallback onTap, Key key) => Padding(
-          padding: const EdgeInsetsDirectional.only(end: 8),
-          child: ChoiceChip(
-            key: key,
-            label: Text(label),
-            selected: selected,
-            showCheckmark: false,
-            onSelected: (_) => onTap(),
-          ),
+    // MyAnimeList's rows are 45 high; they follow the text size so large text is not clipped.
+    final rowHeight = MediaQuery.textScalerOf(context).scale(45);
+    const listPadding = EdgeInsets.symmetric(horizontal: AnilistSeasonPicker.horizPadding);
+    final base = Theme.of(context).textTheme.bodyMedium;
+    Widget label(String text, bool selected, double size) => Text(
+          text,
+          style: base?.copyWith(fontSize: size, color: base.color?.withValues(alpha: selected ? 1.0 : 0.4)),
         );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: 48,
-          child: ListView.builder(
-            key: const PageStorageKey('alx-season-years'),
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: kAnilistExplorePadding),
-            itemCount: _years.length,
-            itemBuilder: (_, i) => Center(
-              child: chip('${_years[i]}', _years[i] == _year, () => setState(() => _year = _years[i]),
-                  ValueKey('alx-year-${_years[i]}')),
+    Widget item(String text, bool selected, VoidCallback onTap, EdgeInsets padding, double size, Key key) => Padding(
+          key: key,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: selected
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: ShadowButton(onPressed: onTap, padding: padding, child: label(text, true, size)),
+                )
+              : PlainButton(onPressed: onTap, padding: padding, child: label(text, false, size)),
+        );
+    return PageStorage(
+      bucket: _bucket,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: rowHeight,
+            child: ScrollablePositionedList.builder(
+              key: const ValueKey('alx-season-years'),
+              initialScrollIndex: _yearIndex,
+              itemScrollController: _yearsScroll,
+              itemCount: _years.length,
+              scrollDirection: Axis.horizontal,
+              padding: listPadding,
+              itemBuilder: (context, i) => item('${_years[i]}', i == _yearIndex, () => setState(() => _yearIndex = i),
+                  const EdgeInsets.symmetric(horizontal: 17), 19, ValueKey('alx-year-${_years[i]}')),
             ),
           ),
-        ),
-        const SizedBox(height: 4),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: kAnilistExplorePadding),
-          child: Row(
-            children: [
-              for (final s in AnilistFilterValues.seasons)
-                chip(AnilistLabels.season(s), s == _season, () => setState(() => _season = s),
-                    ValueKey('alx-season-$s')),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: kAnilistExplorePadding),
-          child: OverflowBar(
-            alignment: MainAxisAlignment.spaceEvenly,
-            overflowAlignment: OverflowBarAlignment.center,
-            overflowSpacing: 8,
-            children: [
-              ShadowButton(
-                onPressed: () => openAnilistSeason(context, season: _season, year: _year),
-                child: Text(S.current.Search_By_Season, style: theme.textTheme.labelLarge),
+          const SizedBox(height: 15),
+          SizedBox(
+            height: rowHeight,
+            child: SingleChildScrollView(
+              key: const ValueKey('alx-season-seasons'),
+              scrollDirection: Axis.horizontal,
+              padding: listPadding,
+              child: Row(
+                children: [
+                  for (var i = 0; i < AnilistFilterValues.seasons.length; i++)
+                    item(
+                        AnilistLabels.season(AnilistFilterValues.seasons[i]),
+                        i == _seasonIndex,
+                        () => setState(() => _seasonIndex = i),
+                        const EdgeInsets.symmetric(horizontal: 20),
+                        13,
+                        ValueKey('alx-season-${AnilistFilterValues.seasons[i]}')),
+                ],
               ),
-              ShadowButton(
-                onPressed: () => AppRoutes.push<void>(context, const AnilistCalendarPage()),
-                child: Text(S.current.WeeklyAnime, style: theme.textTheme.labelLarge),
-              ),
-            ],
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: 15),
+          Padding(
+            padding: listPadding,
+            child: OverflowBar(
+              alignment: MainAxisAlignment.spaceEvenly,
+              overflowAlignment: OverflowBarAlignment.center,
+              overflowSpacing: 8,
+              children: [
+                ShadowButton(
+                  key: const ValueKey('alx-season-open'),
+                  onPressed: () => openAnilistSeason(context, season: _season, year: _year),
+                  child: Text(S.current.Search_By_Season),
+                ),
+                ShadowButton(
+                  onPressed: () => AppRoutes.push<void>(context, const AnilistCalendarPage()),
+                  child: Text(S.current.WeeklyAnime),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -399,7 +338,8 @@ class AnilistReviewCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(media?.title ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
+                      Text(media?.title ?? '',
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
                       const SizedBox(height: 4),
                       Expanded(
                         child: Text(
@@ -640,7 +580,8 @@ Future<void> pickAnilistRandom(
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context, rootNavigator: true);
   final label = source.label(category);
-  final text = source == AnilistRandomSource.anywhere ? S.current.Sxp_Picking_Random : S.current.Explore_Picking_From(label);
+  final text =
+      source == AnilistRandomSource.anywhere ? S.current.Sxp_Picking_Random : S.current.Explore_Picking_From(label);
   showDialog<void>(
     context: context,
     barrierDismissible: false,

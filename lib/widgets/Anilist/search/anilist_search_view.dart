@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_catalog.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_explore_feed.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_filter_sheet.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
@@ -16,7 +16,7 @@ import 'package:mywatchlist/widgets/Anilist/search/anilist_search_results.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_tag_explorer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Where the search is: before a search (history, autocomplete, browse rows), running, with
+/// Where the search is: before a search (history, autocomplete, season picker, rankings), running, with
 /// results, with none, or failed.
 enum AnilistSearchStage { notStarted, started, loaded, empty, error }
 
@@ -24,7 +24,7 @@ enum AnilistSearchStage { notStarted, started, loaded, empty, error }
 /// with the layout toggle and the filter button, the Anime / Manga / Characters / Staff /
 /// Studios / Users pills and the active filter chips; before a search the autocomplete (a
 /// short pause after typing), the recent searches, the recently opened titles and AniList's
-/// browse rows ([AnilistSearchHomeView]); results as the cards of the list (titles) or rows of
+/// season picker and the ranking cards ([AnilistSearchHomeView], no request); results as the cards of the list (titles) or rows of
 /// people, the next page loaded as the end comes near.
 ///
 /// A text searches AniList (`Page.media(search:)`, `Page.characters(search:)`…); without one,
@@ -40,7 +40,6 @@ class AnilistSearchView extends StatefulWidget {
     this.browse = false,
     this.showBackButton,
     this.service,
-    this.feeds,
     this.catalog,
     this.history,
   });
@@ -62,7 +61,6 @@ class AnilistSearchView extends StatefulWidget {
 
   /// Test hooks.
   final AnilistDiscoverService? service;
-  final AnilistFeedsService? feeds;
   final AnilistCatalog? catalog;
   final AnilistSearchHistory? history;
 
@@ -74,6 +72,8 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
   static const Duration _suggestDelay = Duration(milliseconds: 450);
   static const String _layoutKey = 'anilist_search_layout_v1';
   static const int _perPage = 30;
+  static const int _minSuggest = 2;
+  static const Duration _suggestMaxAge = Duration(minutes: 10);
 
   late final TextEditingController _controller = TextEditingController(text: widget.query.search ?? '');
   final FocusNode _focus = FocusNode();
@@ -95,14 +95,15 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
   int _token = 0;
   int _suggestToken = 0;
   Timer? _suggestTimer;
-  Future<AnilistFeed>? _browse;
-
-  /// The results are a "view all" of a kind without a text ([_browseKind]).
-  bool _browsing = false;
 
   AnilistDiscoverService get _service => widget.service ?? AnilistDiscoverService.instance;
-  AnilistFeedsService get _feeds => widget.feeds ?? AnilistFeedsService.instance;
   AnilistCatalog get _catalogSource => widget.catalog ?? AnilistCatalog.instance;
+
+  Future<AnilistCatalogData> _loadCatalog() async {
+    final c = await _catalogSource.load();
+    if (mounted && !identical(c, _catalog)) setState(() => _catalog = c);
+    return c;
+  }
   AnilistSearchHistory get _history => widget.history ?? AnilistSearchHistory.instance;
 
   @override
@@ -110,9 +111,9 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
     super.initState();
     _history.load();
     _catalog = _catalogSource.cached;
-    _catalogSource.load().then((c) {
-      if (mounted) setState(() => _catalog = c);
-    });
+    // The genres, tags and services (kept a day) are only needed to name a tag or a service
+    // chip, or by the filter sheet: the search home opens without a request.
+    if (_catalog == null && (widget.query.tag != null || widget.query.licensedByIds.isNotEmpty)) _loadCatalog();
     SharedPreferences.getInstance().then((p) {
       final grid = p.getString(_layoutKey) == 'grid';
       if (mounted && grid != _grid) setState(() => _grid = grid);
@@ -136,11 +137,6 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
     super.dispose();
   }
 
-  Future<AnilistFeed> _browseFeed({bool force = false}) {
-    if (force || _browse == null) _browse = loadAnilistSearchBrowse(_feeds, force: force);
-    return _browse!;
-  }
-
   // --- Logic ------------------------------------------------------------------------------------
 
   void _onChanged(String value) {
@@ -154,7 +150,8 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
         _stage = AnilistSearchStage.notStarted;
       });
     }
-    if (text.isEmpty) {
+    // One letter matches too much to be worth a request.
+    if (text.length < _minSuggest) {
       _suggestions.value = AnilistSuggestions.idle;
       return;
     }
@@ -173,14 +170,30 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
     final token = ++_suggestToken;
     final kind = _kind;
     try {
+      // Each text is asked once: typing it again (or erasing back to it) reads the cache.
+      final key = 'anilist-suggest|${kind.name}|${kind.isMedia ? _query.key : ''}|${text.toLowerCase()}';
       if (kind.isMedia) {
-        final page = await _service.search(_query.copyWith(search: text), perPage: 8);
+        final items = await QueryCache.instance.fetch<List<AnilistSearchMedia>>(
+          key: key,
+          fetcher: () async => (await _service.search(_query.copyWith(search: text), perPage: 8)).items,
+          staleAfter: _suggestMaxAge,
+          expireAfter: _suggestMaxAge,
+          tracker: AccountType.anilist,
+          staleWhileRevalidate: false,
+        );
         if (!mounted || token != _suggestToken) return;
-        _suggestions.value = AnilistSuggestions(query: text, items: page.items);
+        _suggestions.value = AnilistSuggestions(query: text, items: items);
       } else {
-        final page = await _service.people(kind, text, perPage: 8);
+        final hits = await QueryCache.instance.fetch<List<AnilistSearchHit>>(
+          key: key,
+          fetcher: () async => (await _service.people(kind, text, perPage: 8)).items,
+          staleAfter: _suggestMaxAge,
+          expireAfter: _suggestMaxAge,
+          tracker: AccountType.anilist,
+          staleWhileRevalidate: false,
+        );
         if (!mounted || token != _suggestToken) return;
-        _suggestions.value = AnilistSuggestions(query: text, hits: page.items);
+        _suggestions.value = AnilistSuggestions(query: text, hits: hits);
       }
     } catch (_) {
       if (!mounted || token != _suggestToken) return;
@@ -196,7 +209,6 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
     _suggestions.value = AnilistSuggestions.idle;
     _focus.unfocus();
     if (query.isNotEmpty) {
-      _browsing = false;
       if (record) _history.addQuery(query);
       if (_controller.text.trim() != query) _controller.text = query;
     }
@@ -274,7 +286,7 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
   /// a browse page; with none of them, back to the screen before a search.
   void _rerun() {
     final text = _controller.text.trim();
-    if (text.isNotEmpty || (_kind.isMedia && _query.hasFilters) || widget.browse || _browsing) {
+    if (text.isNotEmpty || (_kind.isMedia && _query.hasFilters) || widget.browse) {
       _run(text, record: false);
       return;
     }
@@ -300,23 +312,6 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
     }
   }
 
-  /// Every result of [kind] without a text (a browse row's "view all").
-  void _browseKind(AnilistSearchKind kind) {
-    _controller.clear();
-    setState(() {
-      _browsing = true;
-      _kind = kind;
-      if (kind.isMedia) _query = _query.forCategory(kind == AnilistSearchKind.manga ? 'manga' : 'anime');
-    });
-    _run('', record: false);
-  }
-
-  void _browseWith(AnilistMediaQuery query) {
-    _controller.clear();
-    setState(() => _query = query);
-    _run('', record: false);
-  }
-
   void _clearAll() {
     _controller.clear();
     _suggestTimer?.cancel();
@@ -324,7 +319,6 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
     _suggestions.value = AnilistSuggestions.idle;
     _token++;
     setState(() {
-      _browsing = false;
       _query = _query.cleared().copyWith(search: null);
       _text = '';
       _stage = AnilistSearchStage.notStarted;
@@ -337,7 +331,7 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
 
   Future<void> _openFilters() async {
     _focus.unfocus();
-    final catalog = _catalog ?? await _catalogSource.load();
+    final catalog = _catalog ?? await _loadCatalog();
     final adult = await _service.adultAllowed().catchError((_) => false);
     if (!mounted) return;
     final picked = await showAnilistFilterSheet(
@@ -594,19 +588,11 @@ class _AnilistSearchViewState extends State<AnilistSearchView> {
   Widget _body(BuildContext context) {
     switch (_stage) {
       case AnilistSearchStage.notStarted:
-        final catalog = _catalog;
         return AnilistSearchHomeView(
           history: _history,
           suggestions: _suggestions,
-          kind: _kind,
-          browse: _kind == AnilistSearchKind.users ? null : _browseFeed(),
-          genres: catalog == null ? AnilistDiscoverService.genres : catalog.genresFor(adult: false),
           onQuery: _run,
           onOpen: _openMedia,
-          onBrowse: _browseKind,
-          onGenre: (g) => _browseWith(_query.cleared().copyWith(genre: g, sort: 'POPULARITY_DESC')),
-          onTag: (t) => _browseWith(_query.cleared().copyWith(tag: t, sort: 'POPULARITY_DESC')),
-          onRetry: () => setState(() => _browseFeed(force: true)),
         );
       case AnilistSearchStage.started:
         return const Align(
