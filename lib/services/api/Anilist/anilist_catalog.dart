@@ -275,3 +275,181 @@ class AnilistCatalog {
     }
   }
 }
+
+/// The picture of every genre and format card of the AniList Explore tab, as of [fetchedAt]:
+/// for each card, the banner (else the cover) of its most popular title that no earlier card
+/// of the same category already shows. Keys: [keyOf].
+@immutable
+class AnilistCategoryPicturesData {
+  final Map<String, String> urls;
+  final DateTime fetchedAt;
+
+  /// Adult titles were allowed when it was read (the `Hentai` card has a picture).
+  final bool adult;
+
+  const AnilistCategoryPicturesData({required this.urls, required this.fetchedAt, this.adult = false});
+
+  /// The key of the card [value] (a genre name or a `MediaFormat`) of [kind] (`genre` |
+  /// `format`) in [category] (`anime` | `manga`).
+  static String keyOf(String category, String kind, String value) => '$category|$kind|$value';
+
+  String? genre(String category, String genre) => urls[keyOf(category, 'genre', genre)];
+  String? format(String category, String format) => urls[keyOf(category, 'format', format)];
+
+  Map<String, dynamic> toJson() => {'at': fetchedAt.millisecondsSinceEpoch, 'adult': adult, 'urls': urls};
+
+  static AnilistCategoryPicturesData? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final at = json['at'];
+    final urls = json['urls'];
+    if (at is! num || urls is! Map) return null;
+    return AnilistCategoryPicturesData(
+      urls: {
+        for (final e in urls.entries)
+          if (e.key is String && e.value is String) e.key as String: e.value as String,
+      },
+      fetchedAt: DateTime.fromMillisecondsSinceEpoch(at.toInt()),
+      adult: json['adult'] == true,
+    );
+  }
+}
+
+/// Loads [AnilistCategoryPicturesData] in ONE request (one alias per card, the first titles of
+/// each genre and format by popularity, a few fields each) and keeps it a day, in memory and
+/// on the device. AniList data only. Never throws: a failed read keeps the last copy, or no
+/// pictures at all (the cards then keep their tonal look).
+class AnilistCategoryPictures {
+  AnilistCategoryPictures({
+    AnilistGraphql? client,
+    AnilistCatalog? catalog,
+    Future<SharedPreferences> Function()? prefs,
+    DateTime Function()? clock,
+  })  : _client = client,
+        _catalog = catalog,
+        _prefs = prefs ?? SharedPreferences.getInstance,
+        _clock = clock ?? DateTime.now;
+
+  static AnilistCategoryPictures instance = AnilistCategoryPictures();
+
+  static const Duration maxAge = Duration(days: 1);
+  static const String storageKey = 'anilist_explore_pictures_v1';
+
+  /// Titles read per card: enough to skip the ones an earlier card already shows.
+  static const int perCard = 5;
+
+  final AnilistGraphql? _client;
+  final AnilistCatalog? _catalog;
+  final Future<SharedPreferences> Function() _prefs;
+  final DateTime Function() _clock;
+
+  AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
+
+  AnilistCategoryPicturesData? _data;
+  Future<AnilistCategoryPicturesData?>? _loading;
+
+  /// The last loaded pictures, null before the first [load] ends.
+  AnilistCategoryPicturesData? get cached => _data;
+
+  bool _fresh(AnilistCategoryPicturesData d, bool adult) =>
+      d.adult == adult && _clock().difference(d.fetchedAt) < maxAge;
+
+  /// The pictures: the kept copy while it is less than a day old (read with the same [adult]
+  /// setting), else AniList's. Null when AniList never answered.
+  Future<AnilistCategoryPicturesData?> load({required bool adult}) {
+    final kept = _data;
+    if (kept != null && _fresh(kept, adult)) return Future.value(kept);
+    return _loading ??= _load(adult).whenComplete(() => _loading = null);
+  }
+
+  Future<AnilistCategoryPicturesData?> _load(bool adult) async {
+    final stored = _data ?? await _readDisk();
+    if (stored != null) _data = stored;
+    if (stored != null && _fresh(stored, adult)) return stored;
+    try {
+      final catalog = await (_catalog ?? AnilistCatalog.instance).load();
+      final (parts, keys) = requestParts(catalog.genresFor(adult: adult), adult: adult);
+      final batch = await _gql.batch(parts);
+      final urls = pick(batch.data, keys);
+      if (urls.isEmpty) throw const AnilistError(200, 'No pictures');
+      final fetched = AnilistCategoryPicturesData(urls: urls, fetchedAt: _clock(), adult: adult);
+      _data = fetched;
+      await _writeDisk(fetched);
+      return fetched;
+    } catch (_) {
+      return _data;
+    }
+  }
+
+  /// The aliases of the request and the card key of each alias, categories and cards in the
+  /// order the Explore tab shows them (that order decides which card keeps a shared title).
+  @visibleForTesting
+  static (Map<String, String>, Map<String, String>) requestParts(List<String> genres, {required bool adult}) {
+    final parts = <String, String>{};
+    final keys = <String, String>{};
+    void add(String category, String kind, String value, String filter) {
+      final alias = 'c${parts.length}';
+      final type = category == 'manga' ? 'MANGA' : 'ANIME';
+      // Hentai is adult only: asking it with isAdult false would answer nothing.
+      final adultArg = adult ? '' : ', isAdult: false';
+      parts[alias] = 'Page(perPage: $perCard) { media(type: $type, $filter, sort: [POPULARITY_DESC]$adultArg) '
+          '{ id bannerImage coverImage { large } } }';
+      keys[alias] = AnilistCategoryPicturesData.keyOf(category, kind, value);
+    }
+
+    for (final category in const ['anime', 'manga']) {
+      for (final g in genres) {
+        add(category, 'genre', g, 'genre: ${json.encode(g)}');
+      }
+      for (final f in AnilistFilterValues.formatsFor(category)) {
+        add(category, 'format', f, 'format: $f');
+      }
+    }
+    return (parts, keys);
+  }
+
+  /// One picture per card of [data] (aliases of [keys], in order): the banner of the first
+  /// title no earlier card of the same category shows, else its cover.
+  @visibleForTesting
+  static Map<String, String> pick(Map<String, dynamic> data, Map<String, String> keys) {
+    String? text(Object? v) => v is String && v.isNotEmpty ? v : null;
+    final used = <String, Set<int>>{};
+    final out = <String, String>{};
+    for (final e in keys.entries) {
+      final page = data[e.key];
+      final media = page is Map ? page['media'] : null;
+      if (media is! List) continue;
+      final category = e.value.split('|').first;
+      final seen = used.putIfAbsent(category, () => <int>{});
+      final items = [
+        for (final m in media)
+          if (m is Map && m['id'] is num)
+            (
+              id: (m['id'] as num).toInt(),
+              banner: text(m['bannerImage']),
+              cover: m['coverImage'] is Map ? text((m['coverImage'] as Map)['large']) : null,
+            ),
+      ].where((m) => m.banner != null || m.cover != null).toList();
+      final fresh = items.where((m) => !seen.contains(m.id));
+      final chosen = fresh.where((m) => m.banner != null).firstOrNull ?? fresh.firstOrNull ?? items.firstOrNull;
+      if (chosen == null) continue;
+      seen.add(chosen.id);
+      out[e.value] = (chosen.banner ?? chosen.cover)!;
+    }
+    return out;
+  }
+
+  Future<AnilistCategoryPicturesData?> _readDisk() async {
+    try {
+      final raw = (await _prefs()).getString(storageKey);
+      return raw == null ? null : AnilistCategoryPicturesData.fromJson(json.decode(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _writeDisk(AnilistCategoryPicturesData data) async {
+    try {
+      await (await _prefs()).setString(storageKey, json.encode(data.toJson()));
+    } catch (_) {}
+  }
+}

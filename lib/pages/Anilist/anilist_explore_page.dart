@@ -1,45 +1,60 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/apps/anilist/anilist_top_bar.dart';
-import 'package:mywatchlist/constants/constants.dart' show HomePageTileSize, getTileSizeValues;
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/screens/explore/explore_widgets.dart' show ExploreSectionHeader, kExplorePadding;
 import 'package:mywatchlist/services/api/Anilist/anilist_catalog.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_explore_feed.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart';
+import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_chips.dart';
-import 'package:mywatchlist/widgets/Anilist/home/anilist_home_cards.dart';
+import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_page.dart';
+import 'package:mywatchlist/widgets/Anilist/explore/anilist_explore_sections.dart';
+import 'package:mywatchlist/widgets/Anilist/explore/anilist_explore_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/home/anilist_season_screen.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_tag_explorer.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_reviews_feed.dart';
-import 'package:mywatchlist/widgets/MAL/home/homeappbar.dart';
+import 'package:mywatchlist/widgets/common/category_toggle.dart';
 
-/// What a row of the Explore tab draws.
-enum _Kind { media, airing, trends, reviews, recommendations, characters, staff }
+/// What a strip of the Explore tab draws.
+enum _Kind { media, reviews, recommendations, characters, staff }
 
-/// One row of the AniList Explore tab: its alias in the request, title, kind and "View all".
-class _Row {
+/// One strip of the Explore tab: its alias in the request, title, kind and "view all".
+class _Strip {
   final String alias;
-  final String Function() title;
+  final String title;
   final _Kind kind;
-  final AnilistMediaQuery? query;
-  const _Row(this.alias, this.title, this.kind, [this.query]);
+  final VoidCallback? onViewAll;
+  const _Strip(this.alias, this.title, this.kind, this.onViewAll);
 }
 
-/// The Explore tab for AniList (AniHyou / anilist.co's Discover): search, Anime / Manga, the
-/// Season view and Tags entries, then the rows: today's trends with the episode behind them,
-/// what airs in the next 24 hours, trending, this and next season (manga: publishing and
-/// manhwa), best rated, most popular, the latest reviews and recommendations, the most loved
-/// characters and staff, and AniList's live genre list. Every row of a type comes in one
-/// request kept ten minutes, so switching Anime / Manga or coming back costs nothing.
+/// The Explore tab of the AniList app, MyAnimeList's Explore page over AniList's data: the
+/// Anime / Manga toggle, a random pick, the strips (trending, airing in the next 24 hours,
+/// this and next season, top, popular, upcoming; manga: publishing and manhwa), the seasonal
+/// picker, the genres and formats as picture cards (AniList banners, [AnilistCategoryPictures]),
+/// the tag explorer, AniList's community (forum, reviews, recommendations, activity), the
+/// latest reviews and recommendations and the most loved characters and staff.
+///
+/// Every strip of a category comes in one request kept ten minutes ([loadAnilistExplore]), the
+/// card pictures in one more kept a day on the device. Searching lives in the search screen
+/// (the app bar's search icon), as on MyAnimeList.
 class AnilistExplorePage extends StatefulWidget {
-  const AnilistExplorePage({super.key, this.service, this.catalog, this.embedded = false});
+  const AnilistExplorePage({
+    super.key,
+    this.service,
+    this.catalog,
+    this.pictures,
+    this.embedded = false,
+    this.now,
+  });
 
-  /// The AniList app's "Browse" tab: the AniList app bar instead of the shared one.
+  /// The AniList app's tab (no back button); a pushed page gets one.
   final bool embedded;
 
   /// Replaced in tests.
   final AnilistFeedsService? service;
   final AnilistCatalog? catalog;
+  final AnilistCategoryPictures? pictures;
+  final DateTime Function()? now;
 
   @override
   State<AnilistExplorePage> createState() => _AnilistExplorePageState();
@@ -48,270 +63,266 @@ class AnilistExplorePage extends StatefulWidget {
 class _AnilistExplorePageState extends State<AnilistExplorePage> {
   String _category = 'anime';
   final Map<String, Future<AnilistFeed>> _feeds = {};
-  late final Future<(AnilistCatalogData, bool)> _genres = _loadGenres();
+  late final Future<(AnilistCatalogData, bool)> _catalog = _loadCatalog();
+  Future<AnilistCategoryPicturesData?>? _pictures;
+  final _scrolled = ValueNotifier<bool>(false);
 
   AnilistFeedsService get _service => widget.service ?? AnilistFeedsService.instance;
+  DateTime _now() => (widget.now ?? DateTime.now)();
+
+  @override
+  void dispose() {
+    _scrolled.dispose();
+    super.dispose();
+  }
 
   Future<AnilistFeed> _feed({bool force = false}) {
     if (force) _feeds.remove(_category);
-    return _feeds.putIfAbsent(_category, () => _service.explore(_category, force: force));
+    return _feeds.putIfAbsent(_category, () => loadAnilistExplore(_service, _category, force: force, now: _now()));
   }
 
-  Future<(AnilistCatalogData, bool)> _loadGenres() async {
-    final catalog = await (widget.catalog ?? AnilistCatalog.instance).load();
+  Future<(AnilistCatalogData, bool)> _loadCatalog() async {
     final adult = await _service.discover.adultAllowed().catchError((_) => false);
+    final catalog = await (widget.catalog ?? AnilistCatalog.instance).load();
     return (catalog, adult);
   }
 
-  List<_Row> _rows() {
+  Future<AnilistCategoryPicturesData?> _loadPictures(bool adult) =>
+      _pictures ??= (widget.pictures ?? AnilistCategoryPictures.instance).load(adult: adult);
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) _scrolled.value = n.metrics.extentBefore > 0;
+    return false;
+  }
+
+  List<_Strip> _strips(BuildContext context) {
     final s = S.current;
-    final (season, year) = AnilistDiscoverService.seasonOf(DateTime.now());
-    final (next, nextYear) = AnilistFeedsService.nextSeason(season, year);
     final c = _category;
-    final common = [
-      _Row(AnilistExploreRows.top, () => c == 'manga' ? s.Hw_Sec_Top_Manga : s.Hw_Sec_Top_Score, _Kind.media,
-          AnilistMediaQuery(category: c, sort: 'SCORE_DESC')),
-      _Row(AnilistExploreRows.popular, () => c == 'manga' ? s.Hw_Sec_Popular_Manga : s.Hw_Sec_Popular,
-          _Kind.media, AnilistMediaQuery(category: c, sort: 'POPULARITY_DESC')),
-      _Row(AnilistExploreRows.reviews, () => s.Ahx_Sec_Latest_Reviews, _Kind.reviews),
-      _Row(AnilistExploreRows.recommendations, () => s.Ahx_Sec_Latest_Recommendations, _Kind.recommendations),
-      _Row(AnilistExploreRows.topCharacters, () => s.Ahx_Sec_Top_Characters, _Kind.characters),
-      _Row(AnilistExploreRows.topStaff, () => s.Ahx_Sec_Top_Staff, _Kind.staff),
-    ];
-    if (c == 'manga') {
-      return [
-        _Row(AnilistExploreRows.trending, () => s.Al_Sec_Trending, _Kind.media,
-            const AnilistMediaQuery(category: 'manga', sort: 'TRENDING_DESC')),
-        _Row(AnilistExploreRows.publishing, () => s.Al_Sec_Publishing, _Kind.media,
-            const AnilistMediaQuery(category: 'manga', sort: 'POPULARITY_DESC', status: 'RELEASING')),
-        _Row(AnilistExploreRows.manhwa, () => s.Ahx_Sec_Manhwa, _Kind.media,
-            const AnilistMediaQuery(category: 'manga', sort: 'POPULARITY_DESC', country: 'KR')),
-        ...common,
-      ];
-    }
+    final manga = c == 'manga';
+    final queries = anilistExploreQueries(c, _now());
+    final (season, year) = AnilistDiscoverService.seasonOf(_now());
+    final (next, nextYear) = AnilistFeedsService.nextSeason(season, year);
+    _Strip media(String alias, String title, {VoidCallback? viewAll}) =>
+        _Strip(alias, title, _Kind.media, viewAll ?? () => openAnilistBrowse(context, title, queries[alias]!));
     return [
-      _Row(AnilistExploreRows.trendsToday, () => s.Ahx_Sec_Trends_Today, _Kind.trends),
-      _Row(AnilistExploreRows.airing, () => s.Al_Sec_Airing_Soon, _Kind.airing),
-      _Row(AnilistExploreRows.trending, () => s.Al_Sec_Trending, _Kind.media,
-          const AnilistMediaQuery(category: 'anime', sort: 'TRENDING_DESC')),
-      _Row(AnilistExploreRows.season, () => s.Hw_Sec_Season(anilistSeasonLabel(season), '$year'), _Kind.media,
-          AnilistMediaQuery(category: 'anime', sort: 'POPULARITY_DESC', season: season, seasonYear: year)),
-      _Row(AnilistExploreRows.nextSeason, () => s.Hw_Sec_Season(anilistSeasonLabel(next), '$nextYear'),
-          _Kind.media,
-          AnilistMediaQuery(category: 'anime', sort: 'POPULARITY_DESC', season: next, seasonYear: nextYear)),
-      ...common,
+      media(AnilistExploreStrips.trending, s.Al_Sec_Trending),
+      if (!manga) ...[
+        _Strip(AnilistExploreStrips.airing, s.Al_Sec_Airing_Soon, _Kind.media,
+            () => AppRoutes.push<void>(context, const AnilistCalendarPage())),
+        media(AnilistExploreStrips.season, s.Hw_Sec_Season(anilistSeasonLabel(season), '$year'),
+            viewAll: () => openAnilistSeason(context, season: season, year: year)),
+        media(AnilistExploreStrips.nextSeason, s.Hw_Sec_Season(anilistSeasonLabel(next), '$nextYear'),
+            viewAll: () => openAnilistSeason(context, season: next, year: nextYear)),
+      ] else
+        media(AnilistExploreStrips.publishing, s.Al_Sec_Publishing),
+      media(AnilistExploreStrips.top, manga ? s.Hw_Sec_Top_Manga : s.Hw_Sec_Top_Score),
+      media(AnilistExploreStrips.popular, manga ? s.Hw_Sec_Popular_Manga : s.Hw_Sec_Popular),
+      media(AnilistExploreStrips.upcoming, manga ? s.Alx_Sec_Upcoming_Manga : s.Hw_Sec_Upcoming),
+      if (manga) media(AnilistExploreStrips.manhwa, s.Ahx_Sec_Manhwa),
     ];
   }
 
-  VoidCallback? _viewAll(_Row row) {
-    final query = row.query;
-    return switch (row.kind) {
-      _Kind.media when query != null => () => openAnilistBrowse(context, row.title(), query),
-      _Kind.reviews => () => openAnilistReviews(context, title: row.title()),
-      _Kind.characters => () => openAnilistSearch(context, kind: AnilistSearchKind.characters),
-      _Kind.staff => () => openAnilistSearch(context, kind: AnilistSearchKind.staff),
-      _ => null,
-    };
+  List<_Strip> _communityStrips(BuildContext context) {
+    final s = S.current;
+    return [
+      _Strip(AnilistExploreStrips.reviews, s.Ahx_Sec_Latest_Reviews, _Kind.reviews,
+          () => openAnilistReviews(context, title: s.Ahx_Sec_Latest_Reviews)),
+      _Strip(AnilistExploreStrips.recommendations, s.Ahx_Sec_Latest_Recommendations, _Kind.recommendations,
+          () => openAnilistRecommendations(context, service: widget.service)),
+      _Strip(AnilistExploreStrips.topCharacters, s.Ahx_Sec_Top_Characters, _Kind.characters,
+          () => openAnilistSearch(context,
+              kind: AnilistSearchKind.characters, browse: true, title: s.Ahx_Sec_Top_Characters)),
+      _Strip(AnilistExploreStrips.topStaff, s.Ahx_Sec_Top_Staff, _Kind.staff,
+          () => openAnilistSearch(context,
+              kind: AnilistSearchKind.staff, browse: true, title: s.Ahx_Sec_Top_Staff)),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
     final s = S.of(context);
-    final tile = getTileSizeValues(HomePageTileSize.m);
-    final cardHeight = tile.containerHeight;
-    final cardWidth = cardHeight * (2 / 3);
-    final rows = _rows();
     final category = _category;
-
-    return CustomScrollView(
-      key: PageStorageKey('al-explore-$category'),
-      slivers: [
-        SliverAppBar(
-          automaticallyImplyLeading: false,
-          // Empty list does not suppress the automatic endDrawer button; a placeholder does.
-          actions: const [SizedBox.shrink()],
-          floating: true,
-          snap: true,
-          titleSpacing: 0,
-          toolbarHeight: kToolbarHeight,
-          title: widget.embedded
-              ? Row(
-                  children: [
-                    const SizedBox(width: 16),
-                    Expanded(child: Text(s.Ala_Tab_Browse, style: Theme.of(context).textTheme.titleLarge)),
-                    // The search tile below is the search of this page.
-                    const AnilistBarActions(showSearch: false),
-                  ],
-                )
-              : AppBarHome(title: s.Explore_Title, transparent: true, showSettings: true),
+    final feed = _feed();
+    final canPop = !widget.embedded && (ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
+    final slivers = <Widget>[
+      SliverAppBar(
+        automaticallyImplyLeading: canPop,
+        // Empty list does not suppress the automatic endDrawer button; a placeholder does.
+        actions: const [SizedBox.shrink()],
+        floating: true,
+        snap: true,
+        titleSpacing: canPop ? 0 : 16,
+        toolbarHeight: kToolbarHeight,
+        title: Row(
+          children: [
+            Expanded(child: Text(s.Explore_Title, style: Theme.of(context).textTheme.titleLarge)),
+            const AnilistBarActions(),
+          ],
         ),
-        SliverToBoxAdapter(
-          child: _SearchTile(onTap: () => openAnilistSearch(context, category: category)),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(kExplorePadding, 14, kExplorePadding, 4),
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                    value: 'anime', icon: const Icon(Icons.tv_rounded, size: 18), label: Text(s.Explore_Anime)),
-                ButtonSegment(
-                    value: 'manga',
-                    icon: const Icon(Icons.menu_book_rounded, size: 18),
-                    label: Text(s.Explore_Manga)),
+      ),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(kAnilistExplorePadding, 14, kAnilistExplorePadding, 14),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: CategoryToggle<String>(
+              key: const ValueKey('alx-explore-toggle'),
+              fontSize: 19,
+              items: [
+                CategoryToggleItem(value: 'anime', label: s.Explore_Anime),
+                CategoryToggleItem(value: 'manga', label: s.Explore_Manga),
               ],
-              selected: {category},
-              onSelectionChanged: (v) => setState(() => _category = v.first),
-            ),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(kExplorePadding, 8, kExplorePadding, 0),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (category == 'anime')
-                  ActionChip(
-                    avatar: const Icon(Icons.calendar_view_month_rounded, size: 18),
-                    label: Text(s.Ahx_Entry_Season),
-                    onPressed: () => openAnilistSeason(context),
-                  ),
-                ActionChip(
-                  avatar: const Icon(Icons.sell_outlined, size: 18),
-                  label: Text(s.Ahx_Entry_Tags),
-                  onPressed: () => openAnilistTagExplorer(context, category: category),
-                ),
-              ],
-            ),
-          ),
-        ),
-        FutureBuilder<AnilistFeed>(
-          key: ValueKey('al-explore-feed-$category'),
-          future: _feed(),
-          builder: (context, snapshot) => SliverList.builder(
-            itemCount: rows.length,
-            itemBuilder: (context, i) {
-              final row = rows[i];
-              return RepaintBoundary(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ExploreSectionHeader(title: row.title(), onViewAll: _viewAll(row)),
-                    _body(row, snapshot, cardWidth, cardHeight),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-        SliverToBoxAdapter(child: ExploreSectionHeader(title: s.Hw_Chip_Genres)),
-        SliverToBoxAdapter(
-          child: FutureBuilder<(AnilistCatalogData, bool)>(
-            future: _genres,
-            builder: (context, snapshot) {
-              final data = snapshot.data;
-              final genres = data == null ? AnilistDiscoverService.genres : data.$1.genresFor(adult: data.$2);
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: kExplorePadding),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final genre in genres)
-                      ActionChip(
-                        label: Text(genre),
-                        onPressed: () => openAnilistBrowse(
-                          context,
-                          genre,
-                          AnilistMediaQuery(category: category, sort: 'POPULARITY_DESC', genre: genre),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: 32)),
-      ],
-    );
-  }
-
-  Widget _body(_Row row, AsyncSnapshot<AnilistFeed> snapshot, double cardWidth, double cardHeight) {
-    void retry() => setState(() => _feed(force: true));
-    if (snapshot.hasError) return AnilistRowMessage(failed: true, onRetry: retry);
-    final feed = snapshot.data;
-    if (feed == null) {
-      return switch (row.kind) {
-        _Kind.reviews => const SizedBox(height: AnilistReviewCardRow.height),
-        _Kind.recommendations => const SizedBox(height: AnilistRecommendationPairRow.height),
-        _Kind.characters || _Kind.staff => const SizedBox(height: AnilistPeopleRow.height),
-        _ => anilistRowSkeleton(cardWidth: cardWidth, cardHeight: cardHeight),
-      };
-    }
-    Widget orMessage<T>(List<T>? items, Widget Function(List<T> items) builder) {
-      if (items == null || items.isEmpty) return AnilistRowMessage(failed: items == null, onRetry: retry);
-      return builder(items);
-    }
-
-    return switch (row.kind) {
-      _Kind.media => orMessage(feed.media(row.alias),
-          (items) => AnilistMediaCardRow(items: items, cardWidth: cardWidth, cardHeight: cardHeight)),
-      _Kind.airing => orMessage(feed.airing(row.alias),
-          (items) => AnilistMediaCardRow(items: items, cardWidth: cardWidth, cardHeight: cardHeight)),
-      _Kind.trends => orMessage(feed.trends(row.alias),
-          (items) => AnilistTrendRow(items: items, cardWidth: cardWidth, cardHeight: cardHeight)),
-      _Kind.reviews => orMessage(feed.reviews(row.alias), (items) => AnilistReviewCardRow(items: items)),
-      _Kind.recommendations => orMessage(
-          feed.recommendations(row.alias), (items) => AnilistRecommendationPairRow(items: items)),
-      _Kind.characters =>
-        orMessage(feed.people(row.alias, isStaff: false), (items) => AnilistPeopleRow(items: items)),
-      _Kind.staff => orMessage(feed.people(row.alias, isStaff: true), (items) => AnilistPeopleRow(items: items)),
-    };
-  }
-}
-
-class _SearchTile extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _SearchTile({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: kExplorePadding),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(28),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: 52,
-            child: Row(
-              children: [
-                const SizedBox(width: 18),
-                Icon(Icons.search_rounded, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    S.current.Al_Search_Hint,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
-                ),
-                const SizedBox(width: 18),
-              ],
+              selected: category,
+              onSelected: (v) => setState(() => _category = v),
             ),
           ),
         ),
       ),
+      SliverToBoxAdapter(
+        key: const PageStorageKey('alx-explore-random'),
+        child: AnilistRandomRow(category: category, service: _service.discover),
+      ),
+      for (final strip in _strips(context)) ..._strip(strip, feed),
+      if (category == 'anime') ...[
+        SliverToBoxAdapter(child: AnilistSectionHeader(title: s.Seasonal)),
+        const SliverToBoxAdapter(child: AnilistSeasonPicker()),
+      ],
+      ..._categories(context, category),
+      SliverToBoxAdapter(child: AnilistSectionHeader(title: s.Alx_Sec_Community)),
+      SliverToBoxAdapter(child: AnilistCommunityBlock(category: category)),
+      for (final strip in _communityStrips(context)) ..._strip(strip, feed),
+      SliverToBoxAdapter(child: SizedBox(height: 96 + MediaQuery.paddingOf(context).bottom)),
+    ];
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        children: [
+          NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: CustomScrollView(key: PageStorageKey('alx-explore-$category'), slivers: slivers),
+          ),
+          PositionedDirectional(top: 0, start: 0, end: 0, child: AnilistStatusBarScrim(scrolled: _scrolled)),
+        ],
+      ),
     );
+  }
+
+  List<Widget> _strip(_Strip strip, Future<AnilistFeed> feed) => [
+        SliverToBoxAdapter(
+          key: ValueKey('alx-explore-header-${strip.alias}'),
+          child: AnilistSectionHeader(title: strip.title, onViewAll: strip.onViewAll),
+        ),
+        SliverToBoxAdapter(
+          key: PageStorageKey('alx-explore-strip-$_category-${strip.alias}'),
+          child: FutureBuilder<AnilistFeed>(
+            future: feed,
+            builder: (context, snapshot) => _body(strip, snapshot),
+          ),
+        ),
+      ];
+
+  Widget _body(_Strip strip, AsyncSnapshot<AnilistFeed> snapshot) {
+    void retry() => setState(() => _feed(force: true));
+    if (snapshot.hasError) return AnilistSectionNote(failed: true, onRetry: retry);
+    final feed = snapshot.data;
+    if (feed == null) {
+      return switch (strip.kind) {
+        _Kind.reviews => const AnilistStripSkeleton(
+            itemWidth: AnilistReviewCard.cardWidth,
+            itemHeight: AnilistReviewCard.cardHeight,
+            height: AnilistReviewCard.cardHeight),
+        _Kind.recommendations => const AnilistStripSkeleton(
+            itemWidth: AnilistRecommendationCard.cardWidth,
+            itemHeight: AnilistRecommendationCard.cardHeight,
+            height: AnilistRecommendationCard.cardHeight),
+        _Kind.characters || _Kind.staff => AnilistStripSkeleton(
+            itemWidth: 110, itemHeight: 156, height: AnilistPersonTile.heightFor(context)),
+        _Kind.media => const AnilistStripSkeleton(),
+      };
+    }
+    Widget orNote<T>(List<T>? items, Widget Function(List<T> items) builder) {
+      if (items == null || items.isEmpty) return AnilistSectionNote(failed: items == null, onRetry: retry);
+      return builder(items);
+    }
+
+    return switch (strip.kind) {
+      _Kind.media => orNote(
+          strip.alias == AnilistExploreStrips.airing ? feed.airing(strip.alias) : feed.media(strip.alias),
+          (items) => AnilistPosterStrip(items: items)),
+      _Kind.reviews => orNote(
+          feed.reviews(strip.alias),
+          (items) => AnilistStrip(
+                height: AnilistReviewCard.cardHeight,
+                count: items.length,
+                itemBuilder: (_, i) => AnilistReviewCard(review: items[i]),
+              )),
+      _Kind.recommendations => orNote(
+          feed.recommendations(strip.alias),
+          (items) => AnilistStrip(
+                height: AnilistRecommendationCard.cardHeight,
+                count: items.length,
+                itemBuilder: (_, i) => AnilistRecommendationCard(item: items[i]),
+              )),
+      _Kind.characters => orNote(feed.people(strip.alias, isStaff: false), (items) => AnilistPeopleStrip(items: items)),
+      _Kind.staff => orNote(feed.people(strip.alias, isStaff: true), (items) => AnilistPeopleStrip(items: items)),
+    };
+  }
+
+  /// Genres and formats as picture cards, then the tag explorer.
+  List<Widget> _categories(BuildContext context, String category) {
+    final s = S.current;
+    return [
+      SliverToBoxAdapter(
+        child: AnilistSectionHeader(
+          title: s.Genres,
+          onViewAll: () => showAnilistGenres(context, category: category),
+        ),
+      ),
+      SliverToBoxAdapter(
+        key: PageStorageKey('alx-explore-genres-$category'),
+        child: FutureBuilder<(AnilistCatalogData, bool)>(
+          future: _catalog,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            final genres = data == null ? AnilistDiscoverService.genres : data.$1.genresFor(adult: data.$2);
+            if (data == null) return AnilistGenresRow(category: category, genres: genres);
+            return FutureBuilder<AnilistCategoryPicturesData?>(
+              future: _loadPictures(data.$2),
+              builder: (context, pictures) =>
+                  AnilistGenresRow(category: category, genres: genres, pictures: pictures.data),
+            );
+          },
+        ),
+      ),
+      SliverToBoxAdapter(child: AnilistSectionHeader(title: s.Sxp_Formats)),
+      SliverToBoxAdapter(
+        key: PageStorageKey('alx-explore-formats-$category'),
+        child: FutureBuilder<(AnilistCatalogData, bool)>(
+          future: _catalog,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            if (data == null) return AnilistFormatsRow(category: category);
+            return FutureBuilder<AnilistCategoryPicturesData?>(
+              future: _loadPictures(data.$2),
+              builder: (context, pictures) => AnilistFormatsRow(category: category, pictures: pictures.data),
+            );
+          },
+        ),
+      ),
+      SliverToBoxAdapter(child: AnilistSectionHeader(title: s.Ahx_Entry_Tags)),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: kAnilistExplorePadding),
+          child: AnilistEntryCard(
+            key: const ValueKey('alx-explore-tags'),
+            icon: Icons.sell_outlined,
+            title: s.Alx_Tags_Entry,
+            caption: s.Alx_Tags_Caption,
+            onTap: () => openAnilistTagExplorer(context, category: category),
+          ),
+        ),
+      ),
+    ];
   }
 }
