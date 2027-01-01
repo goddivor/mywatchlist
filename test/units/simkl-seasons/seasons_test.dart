@@ -238,6 +238,40 @@ void main() {
       expect(find.text('1. Winter Is Coming'), findsOneWidget);
     });
 
+    testWidgets('openSimklTmdbEpisode opens the sheet on that episode, or reports TMDB lacks it', (tester) async {
+      final client = fakeTmdb();
+      final results = <bool>[];
+      await pump(
+        tester,
+        Builder(
+          builder: (context) => Column(children: [
+            TextButton(
+              onPressed: () async => results.add((await openSimklTmdbEpisode(context,
+                      tmdbTvId: 1399, seasonNumber: 1, number: 3, simklId: 7, client: client, watch: seeded()))
+                  .$1),
+              child: const Text('known'),
+            ),
+            TextButton(
+              onPressed: () async => results.add((await openSimklTmdbEpisode(context,
+                      tmdbTvId: 1399, seasonNumber: 1, number: 99, simklId: 7, client: client, watch: seeded()))
+                  .$1),
+              child: const Text('unknown'),
+            ),
+          ]),
+        ),
+      );
+      await tester.tap(find.text('unknown'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SimklEpisodeSheet), findsNothing);
+      expect(results, [false]);
+
+      await tester.tap(find.text('known'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SimklEpisodeSheet), findsOneWidget);
+      expect(find.text('3. Lord Snow'), findsOneWidget);
+      expect(find.text('Guest stars'), findsOneWidget);
+    });
+
     testWidgets('SimklSeasonsRow shows the season cards and View all opens the list', (tester) async {
       await pump(
         tester,

@@ -20,6 +20,7 @@ import 'package:mywatchlist/screens/Simkl/detail/simkl_detail_sections.dart';
 import 'package:mywatchlist/screens/Simkl/detail/simkl_section_prefs.dart';
 import 'package:mywatchlist/screens/Simkl/person/simkl_person_routes.dart';
 import 'package:mywatchlist/screens/Simkl/relations/simkl_relations_routes.dart';
+import 'package:mywatchlist/screens/Simkl/detail/simkl_title_episode_sheet.dart';
 import 'package:mywatchlist/screens/Simkl/seasons/simkl_seasons_routes.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
@@ -404,15 +405,51 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
         outside: () => launchWebView(url, context: context, external: true),
       ));
 
+  bool _openingEpisode = false;
+
+  /// A show's episode opens TMDB's episode sheet (guest stars, crew, marks); an anime's, or one
+  /// TMDB does not have, opens the Simkl sheet (the API's episode, then its simkl.com page).
   @override
   void openEpisode(SimklEpisode e) {
-    final n = e.number;
-    final base = _data.pageUrl;
-    openUrl(n == null || e.isSpecial
-        ? base
-        : e.season != null
-            ? '$base/season-${e.season}/episode-$n/'
-            : '$base/episode-$n/');
+    if (_openingEpisode) return;
+    _openingEpisode = true;
+    unawaited(_openEpisode(e).whenComplete(() => _openingEpisode = false));
+  }
+
+  Future<void> _openEpisode(SimklEpisode e) async {
+    final target = _data.tmdbTarget;
+    final season = e.season;
+    final number = e.number;
+    if (_kind == SimklKind.tv && target != null && target.isTv && season != null && number != null) {
+      var opened = false;
+      try {
+        final (shown, saved) = await openSimklTmdbEpisode(context,
+            tmdbTvId: target.id,
+            seasonNumber: season,
+            number: number,
+            simklId: widget.simklId,
+            kind: _kind,
+            client: tmdbClient);
+        opened = shown;
+        _keepSeasonMarks(saved);
+      } catch (_) {
+        // TMDB unreachable: the Simkl sheet below still shows the episode.
+      }
+      if (opened || !mounted) return;
+    }
+    final episodes = _data.episodes ?? const <SimklEpisode>[];
+    final all = episodes.contains(e) ? episodes : [e];
+    final slug = _slug;
+    await showSimklTitleEpisodeSheet(
+      context,
+      episodes: all,
+      index: all.indexOf(e),
+      load: (ep) => service.episodePage(widget.simklId, slug, ep, kind: _kind),
+      pageUrl: (ep) => SimklDetailService.episodeUrl(widget.simklId, slug, ep, _kind),
+      watched: (ep) => simklEpisodeWatched(_data, ep),
+      fallbackUrl: _data.coverUrl,
+      now: now,
+    );
   }
 
   @override

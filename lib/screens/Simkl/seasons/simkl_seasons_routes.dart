@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/screens/Simkl/seasons/simkl_episode_sheet.dart';
 import 'package:mywatchlist/screens/Simkl/seasons/simkl_season_screen.dart';
 import 'package:mywatchlist/screens/Simkl/seasons/simkl_season_watch.dart';
 import 'package:mywatchlist/screens/Simkl/seasons/simkl_seasons_screen.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_client.dart';
+import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_season.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 export 'package:mywatchlist/screens/Simkl/seasons/simkl_episode_sheet.dart' show showSimklEpisodeSheet;
@@ -68,6 +70,43 @@ Future<ListEntryView?> openSimklSeason(
         ),
       )),
     );
+
+/// Opens the TMDB episode sheet of episode [number] of season [seasonNumber] of the show
+/// [tmdbTvId], with the season's other episodes behind its switcher. Resolves to false when
+/// TMDB does not answer or has no such episode (nothing opened: the caller shows another
+/// sheet); else, once the sheet is closed, to true and to the entry when a mark was written.
+Future<(bool opened, ListEntryView? saved)> openSimklTmdbEpisode(
+  BuildContext context, {
+  required int tmdbTvId,
+  required int seasonNumber,
+  required int number,
+  required int simklId,
+  SimklKind? kind,
+  SimklTmdbClient? client,
+  SimklSeasonWatch? watch,
+}) async {
+  final tmdb = client ?? SimklTmdbClient.instance;
+  final answers = await Future.wait([tmdb.season(tmdbTvId, seasonNumber), tmdb.tv(tmdbTvId)]);
+  final season = SimklTmdbSeason.fromJson(answers[0]);
+  final index = season?.episodes.indexWhere((e) => e.number == number) ?? -1;
+  if (season == null || index < 0 || !context.mounted) return (false, null);
+  final show = SimklTmdbShowSeasons.fromJson(answers[1]);
+  final saved = await _withWatch(
+    watch,
+    simklId,
+    kind ?? SimklKind.tv,
+    (w) => showSimklEpisodeSheet(
+      context,
+      tmdbTvId: tmdbTvId,
+      episodes: season.episodes,
+      index: index,
+      imdbId: show?.imdbId,
+      fallbackUrl: season.posterLargeUrl,
+      watch: w,
+    ),
+  );
+  return (true, saved);
+}
 
 /// Runs [open] with [watch], or with a watch of its own (loaded here, disposed after), and
 /// resolves to the entry when a mark was written.

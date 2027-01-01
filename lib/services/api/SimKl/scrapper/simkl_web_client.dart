@@ -22,9 +22,9 @@ typedef SimklPageGet = Future<http.Response> Function(Uri uri, Map<String, Strin
 /// Read of a page through a real browser, used once Cloudflare challenges the plain client.
 typedef SimklBrowserGet = Future<SimklBrowserAnswer> Function(Uri uri, Duration timeout);
 
-/// Anonymous reads of simkl.com's public title pages (allowed by its robots.txt: title pages
-/// and their `reviews/`, `comments/`, `memos/` sub-pages). Desktop User-Agent (the parsers read
-/// the desktop markup), at most one request per [spacing] for the whole app, nothing written.
+/// Anonymous reads of simkl.com's public title pages (allowed by its robots.txt: title pages,
+/// their `reviews/`, `comments/`, `memos/` sub-pages and their episode pages). Desktop
+/// User-Agent (the parsers read the desktop markup), at most one request per [spacing] for the whole app, nothing written.
 ///
 /// Cloudflare answers the plain client with a challenge (403) it cannot solve: the page is then
 /// read through [SimklBrowserPage], and every later page too for the rest of the session.
