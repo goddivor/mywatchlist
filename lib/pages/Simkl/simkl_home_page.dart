@@ -6,6 +6,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart' show SimklDiscoverService;
 import 'package:mywatchlist/services/api/SimKl/simkl_list_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart';
+import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_client.dart' show SimklTmdbClient;
 import 'package:mywatchlist/user/Simkl/simkl_home_preferences.dart';
 import 'package:mywatchlist/user/Simkl/simkl_home_preferences_cubit.dart';
 import 'package:mywatchlist/widgets/Simkl/home/simkl_home_sections.dart';
@@ -63,6 +64,7 @@ class _SimklHomePageState extends State<SimklHomePage> {
     HomeSectionCache.clear();
     SimklListService.forEach((s) => s.invalidate());
     SimklDiscoverService.instance.cdn.invalidate();
+    SimklTmdbClient.instance.forgetLists();
     setState(() => _refresh++);
     await Future<void>.delayed(const Duration(milliseconds: 600));
   }

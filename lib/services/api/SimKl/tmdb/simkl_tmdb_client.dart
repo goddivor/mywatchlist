@@ -53,8 +53,7 @@ class SimklTmdbClient {
 
   static final http.Client _client = http.Client();
 
-  static Future<http.Response> _defaultFetch(Uri uri) =>
-      _client.get(uri).timeout(const Duration(seconds: 15));
+  static Future<http.Response> _defaultFetch(Uri uri) => _client.get(uri).timeout(const Duration(seconds: 15));
 
   String get language => _language();
 
@@ -132,6 +131,10 @@ class SimklTmdbClient {
 
   /// The art when it is already loaded this session (no request).
   MetaArt? peekArt(int simklId) => _art[simklId];
+
+  /// Forgets the pages of the TMDB lists and of the people search (pull to refresh), keeping
+  /// the titles and people already loaded.
+  void forgetLists() => _done.removeWhere((key, _) => key.startsWith('/tmdb/list/') || key.startsWith('/tmdb/search/'));
 
   /// Forgets every answer (sign-out, memory pressure, tests).
   void clear() {
