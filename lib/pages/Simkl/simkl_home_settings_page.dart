@@ -151,7 +151,7 @@ class _SimklHomeSettingsPageState extends State<SimklHomeSettingsPage> {
               SliverToBoxAdapter(
                 child: ListTile(
                   title: Text(
-                    S.current.Hw_Set_Tile_Size,
+                    S.current.Prefs_Card_Size,
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Slider(
