@@ -320,9 +320,10 @@ class AnilistMediaQuery {
 
   bool get hasSearch => (search ?? '').trim().isNotEmpty;
 
-  /// The sort actually sent: `SEARCH_MATCH` without a text means nothing to AniList, so the
-  /// most popular come first then.
-  String get effectiveSort => sort == AnilistSorts.searchMatch && !hasSearch ? 'POPULARITY_DESC' : sort;
+  /// The sort actually sent. AniList's `SEARCH_MATCH` ranks badly ("dragon" puts Tobidase!
+  /// Machine Hiryuu before Dragon Ball) and means nothing without a text: the relevance sort is
+  /// the most popular matches first, which still finds an exact title (the search filters).
+  String get effectiveSort => sort == AnilistSorts.searchMatch ? 'POPULARITY_DESC' : sort;
 
   String get key => [
         category, sort, search, season, seasonYear, status, statuses.join('+'), formats.join('+'),

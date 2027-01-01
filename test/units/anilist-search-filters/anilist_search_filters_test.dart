@@ -132,10 +132,11 @@ void main() {
       expect(q.copyWith(onList: true).variables(adultAllowed: true).containsKey('onList'), isFalse);
     });
 
-    test('search match without a text sorts by popularity', () {
+    test('the relevance sort sends the most popular matches first, with or without a text', () {
       const q = AnilistMediaQuery(category: 'anime', sort: 'SEARCH_MATCH');
       expect(q.variables(adultAllowed: true)['sort'], ['POPULARITY_DESC']);
-      expect(q.copyWith(search: 'x').variables(adultAllowed: true)['sort'], ['SEARCH_MATCH']);
+      // AniList's SEARCH_MATCH puts obscure titles first ("dragon": Tobidase! Machine Hiryuu).
+      expect(q.copyWith(search: 'x').variables(adultAllowed: true)['sort'], ['POPULARITY_DESC']);
     });
 
     test('copyWith clears with an explicit null and keeps otherwise', () {
