@@ -4,7 +4,8 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:mywatchlist/constants/constants.dart' show TitleLang, loadingError, loadingInner;
+import 'package:mywatchlist/constants/constants.dart' show TitleLang;
+import 'package:mywatchlist/widgets/Simkl/simkl_states.dart' show SimklCoverLogo;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/header/header_background.dart';
 import 'package:mywatchlist/screens/Simkl/detail/sections/simkl_info_sections.dart' show simklTypeLabel;
@@ -246,8 +247,8 @@ class SimklCoverCard extends StatelessWidget {
                 child: AppImage(
                   url: cover,
                   height: height,
-                  placeholder: (context) => loadingInner(),
-                  errorWidget: (context) => loadingError(),
+                  placeholder: (context) => const SimklCoverLogo(),
+                  errorWidget: (context) => const SimklCoverLogo(),
                   imageBuilder: (context, provider) => Ink(
                     decoration: BoxDecoration(
                       borderRadius: radius,
