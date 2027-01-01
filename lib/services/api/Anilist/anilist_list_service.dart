@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_viewer.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_write.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_profile_service.dart';
@@ -388,6 +389,7 @@ class AnilistListService {
     String Function()? titleLang,
     Future<String> Function()? accountTitleLang,
     AnilistDiskCache? disk,
+    AnilistViewer? viewer,
     this.keepFor = const Duration(minutes: 1),
     this.fullEvery = const Duration(hours: 24),
   })  : _client = client,
@@ -395,6 +397,7 @@ class AnilistListService {
         _clock = clock ?? DateTime.now,
         _titleLang = titleLang,
         _disk = disk,
+        _ownViewer = viewer ?? (client == null ? null : AnilistViewer(client: client, owner: () => null)),
         _accountTitleLang =
             accountTitleLang ?? (() => AnilistProfileService.instance.accountTitleLang());
 
@@ -404,6 +407,10 @@ class AnilistListService {
   final String? Function() _owner;
   final DateTime Function() _clock;
   final AnilistDiskCache? _disk;
+
+  /// The shared `Viewer` read ([AnilistViewer.instance] unless a client is given).
+  final AnilistViewer? _ownViewer;
+  AnilistViewer get _viewer => _ownViewer ?? AnilistViewer.instance;
 
   /// Fixed title language (tests); when null the account's own AniList title language is used.
   final String Function()? _titleLang;
@@ -758,10 +765,11 @@ class AnilistListService {
   }
 
   Future<String> _viewerName() async {
-    requests++;
-    final data = await _gql.query('query { Viewer { name } }', auth: true);
-    final name = (data['Viewer'] as Map?)?['name'];
-    if (name is! String || name.isEmpty) throw const AnilistSessionExpired();
+    final viewer = _viewer;
+    final fresh = viewer.current() == null;
+    final name = (await viewer.get(maxAge: null)).name;
+    if (fresh) requests++;
+    if (name.isEmpty) throw const AnilistSessionExpired();
     return name;
   }
 
