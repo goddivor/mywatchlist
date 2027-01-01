@@ -9,13 +9,17 @@ import 'package:mywatchlist/user/Anilist/anilist_home_preferences.dart';
 import 'package:mywatchlist/user/Anilist/anilist_home_preferences_cubit.dart';
 import 'package:mywatchlist/user/user_manager.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart';
+import 'package:mywatchlist/widgets/Anilist/home/anilist_home_async.dart' show anilistHomeCachePrefix;
+import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 
 /// The AniList home, laid out like MyAnimeList's home: every section of AniList's own home
 /// settings ([AnilistHomePreferencesCubit], see `openAnilistHomeSettings`) in their order. The
 /// user's sections (the week, up next, recently updated, following, recommended for you) show
 /// only signed in. Sections load as they come near the screen, the ones built together in one
-/// AniList request ([AnilistFeedsService.homePart]); each header opens the whole list. Pull to
-/// refresh reloads every section.
+/// AniList request ([AnilistFeedsService.homePart]); each header opens the whole list. Every
+/// answer is kept in the app's shared home cache ([HomeSectionCache], per account, title
+/// language and adult setting): coming back to the home asks nothing until a section is older
+/// than its own age limit. Pull to refresh reloads every section.
 class AnilistHomePage extends StatefulWidget {
   const AnilistHomePage({
     super.key,
@@ -59,6 +63,7 @@ class _AnilistHomePageState extends State<AnilistHomePage> {
 
   Future<void> _onRefresh() async {
     _service.clear();
+    HomeSectionCache.clearPrefix(anilistHomeCachePrefix);
     setState(() => _refresh++);
     // The spinner stays until the user's list is read again (the sections ask for it too: the
     // requests are shared), at least 600 ms and at most 10 s.
@@ -66,7 +71,7 @@ class _AnilistHomePageState extends State<AnilistHomePage> {
       if (_signedIn)
         for (final category in const ['anime', 'manga'])
           if (_lists.keptEntries(category) != null)
-            _lists.all(category, force: true).then<Object?>((v) => v, onError: (Object _) => null),
+            anilistHomeList(_lists, category, force: true).then<Object?>((v) => v, onError: (Object _) => null),
     ];
     await Future.wait<Object?>([
       Future<void>.delayed(const Duration(milliseconds: 600)),
@@ -84,28 +89,44 @@ class _AnilistHomePageState extends State<AnilistHomePage> {
       body: RefreshIndicator(
         onRefresh: _onRefresh,
         edgeOffset: widget.embedded ? 0 : kToolbarHeight + MediaQuery.paddingOf(context).top,
-        child: BlocBuilder<AnilistHomePreferencesCubit, AnilistHomeState>(
-          bloc: _preferences,
-          builder: (context, state) => ListenableBuilder(
-            listenable: UserManager.instance,
-            builder: (context, _) => CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                if (!widget.embedded)
-                  SliverAppBar(
-                    automaticallyImplyLeading: false,
-                    pinned: true,
-                    floating: true,
-                    elevation: 0,
-                    scrolledUnderElevation: 0,
-                    surfaceTintColor: Colors.transparent,
-                    backgroundColor: theme.scaffoldBackgroundColor,
-                    centerTitle: false,
-                    title: const Text('AniList'),
-                    actions: const [AnilistBarActions()],
-                  ),
-                if (state.loaded) ..._sections(state.preferences) else const _Loading(),
-              ],
+        child: NotificationListener<ScrollNotification>(
+          // While the home moves, the sections it passes ask nothing; where it stops, the
+          // sections go out together.
+          onNotification: (n) {
+            if (n.depth != 0) return false;
+            if (n is ScrollUpdateNotification) {
+              _service.holdParts();
+            } else if (n is ScrollEndNotification) {
+              _service.releaseHold();
+            }
+            return false;
+          },
+          child: BlocBuilder<AnilistHomePreferencesCubit, AnilistHomeState>(
+            bloc: _preferences,
+            builder: (context, state) => ListenableBuilder(
+              listenable: UserManager.instance,
+              builder: (context, _) => CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                // Sections load as they come within a screen of the view: the ones that come
+                // together go out in one request.
+                cacheExtent: MediaQuery.sizeOf(context).height,
+                slivers: [
+                  if (!widget.embedded)
+                    SliverAppBar(
+                      automaticallyImplyLeading: false,
+                      pinned: true,
+                      floating: true,
+                      elevation: 0,
+                      scrolledUnderElevation: 0,
+                      surfaceTintColor: Colors.transparent,
+                      backgroundColor: theme.scaffoldBackgroundColor,
+                      centerTitle: false,
+                      title: const Text('AniList'),
+                      actions: const [AnilistBarActions()],
+                    ),
+                  if (state.loaded) ..._sections(state.preferences) else const _Loading(),
+                ],
+              ),
             ),
           ),
         ),

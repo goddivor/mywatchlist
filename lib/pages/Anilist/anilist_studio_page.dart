@@ -262,16 +262,16 @@ class _AnilistStudioPageState extends State<AnilistStudioPage> {
           if (_grid)
             anilistPosterGrid<AnilistStudioWork>(
               items: works,
-              itemBuilder: (context, w) => AnilistPosterCard(
+              itemBuilder: (context, w) => anilistPeopleTitleCard(
                 key: ValueKey('work-grid-${w.media.id}'),
-                media: w.media,
                 onTap: () => _openTitle(w.media),
+                media: w.media,
               ),
             )
           else
             anilistCardList<AnilistStudioWork>(
               items: works,
-              itemBuilder: (context, w) => AnilistMediaCard(
+              itemBuilder: (context, w) => AnilistAppearanceTile(
                 key: ValueKey('work-${w.media.id}'),
                 media: w.media,
                 detail: w.isMain ? null : S.current.Alpe_Co_Production,

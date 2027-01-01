@@ -399,17 +399,17 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
         if (_grid)
           anilistPosterGrid<AnilistAppearance>(
             items: pager.items,
-            itemBuilder: (context, a) => AnilistPosterCard(
+            itemBuilder: (context, a) => anilistPeopleTitleCard(
               key: ValueKey('appearance-grid-${a.media.id}'),
-              media: a.media,
               subtitle: anilistRoleLabel(a.role),
               onTap: () => _openTitle(a.media),
+              media: a.media,
             ),
           )
         else
           anilistCardList<AnilistAppearance>(
             items: pager.items,
-            itemBuilder: (context, a) => AnilistMediaCard(
+            itemBuilder: (context, a) => AnilistAppearanceTile(
               key: ValueKey('appearance-${a.media.id}'),
               media: a.media,
               role: anilistRoleLabel(a.role),

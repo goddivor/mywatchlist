@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart';
-import 'package:mywatchlist/widgets/Anilist/list/anilist_edit_fields.dart' show anilistEditStatusColor;
+import 'package:mywatchlist/widgets/Anilist/cards/anilist_title_card.dart';
 import 'package:mywatchlist/widgets/Anilist/people/anilist_people_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_html.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_social_ui.dart' show anilistErrorText;
@@ -700,47 +700,6 @@ List<AnilistFactRow> anilistDescriptionFactRows(List<AnilistFact> facts, {Set<St
 // Titles
 // =============================================================================
 
-/// Translated label of an AniList status ("Rewatching" / "Rereading" for REPEATING).
-String _statusLabel(String? status, {required bool isAnime}) => switch (status) {
-      'CURRENT' => isAnime ? S.current.Edit_Watching : S.current.Edit_Reading,
-      'REPEATING' => isAnime ? S.current.Edit_Rewatching : S.current.Edit_Rereading,
-      'COMPLETED' => S.current.Edit_Completed,
-      'PAUSED' => S.current.Alf_Status_Paused,
-      'DROPPED' => S.current.Edit_Dropped,
-      'PLANNING' => isAnime ? S.current.Edit_Plan_To_Watch : S.current.Edit_Plan_To_Read,
-      _ => S.current.Alf_Not_On_List,
-    };
-
-/// The signed-in user's status of a title, as a small coloured pill.
-class AnilistListBadge extends StatelessWidget {
-  const AnilistListBadge({super.key, required this.status, required this.anime});
-
-  final String status;
-  final bool anime;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = anilistEditStatusColor(context, status);
-    final onColor = ThemeData.estimateBrightnessForColor(color) == Brightness.dark ? Colors.white : Colors.black;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Text(
-          _statusLabel(status, isAnime: anime),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: onColor,
-                fontWeight: FontWeight.w600,
-                fontSize: 10,
-              ),
-        ),
-      ),
-    );
-  }
-}
-
 /// "TV · 1998" of a title.
 String anilistMediaMeta(AnilistPeopleMedia media) => [
       if (media.format != null) anilistFormatLabel(media.format!),
@@ -784,83 +743,11 @@ class AnilistPersonPlaceholder extends StatelessWidget {
   }
 }
 
-/// A title as a poster card (grid cells, MAL's person page): the cover with the user's list
-/// badge, the title and [subtitle] (role, year).
-class AnilistPosterCard extends StatelessWidget {
-  const AnilistPosterCard({super.key, required this.media, required this.onTap, this.subtitle});
-
-  final AnilistPeopleMedia media;
-  final VoidCallback onTap;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final status = media.listStatus;
-    final line = subtitle ?? anilistMediaMeta(media);
-    return Semantics(
-      button: true,
-      label: media.title,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: Column(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: SizedBox(
-                  width: 96,
-                  height: 136,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      AppImage(
-                        url: media.coverUrl,
-                        width: 96,
-                        height: 136,
-                        fit: BoxFit.cover,
-                        placeholderColor: scheme.surfaceContainerHighest,
-                        errorWidget: (_) => AnilistCoverPlaceholder(manga: media.category == 'manga'),
-                      ),
-                      if (status != null)
-                        PositionedDirectional(
-                          start: 4,
-                          end: 4,
-                          bottom: 4,
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: AnilistListBadge(status: status, anime: media.category == 'anime'),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                media.title,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium,
-              ),
-              if (line.isNotEmpty)
-                Text(
-                  line,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+/// The card of a title of a person page (grid cells): the shared AniList title card, with
+/// its status / "+" corner, [subtitle] under the title (role, characters, year).
+Widget anilistPeopleTitleCard({required AnilistPeopleMedia media, Key? key, String? subtitle, required VoidCallback onTap}) {
+  final line = subtitle ?? anilistMediaMeta(media);
+  return AnilistTitleCard.people(media, key: key, subtitle: line.isEmpty ? null : line, onTap: onTap);
 }
 
 /// The grid of poster cards (lazy).
@@ -871,7 +758,8 @@ Widget anilistPosterGrid<T>({
     SliverPadding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       sliver: SliverGrid.builder(
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 120, mainAxisExtent: 200),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 124, mainAxisExtent: 246, crossAxisSpacing: 4, mainAxisSpacing: 8),
         itemCount: items.length,
         itemBuilder: (context, i) => itemBuilder(context, items[i]),
       ),
@@ -891,10 +779,10 @@ Widget anilistCardList<T>({
       ),
     );
 
-/// A title as a list card (the MAL voice role card): cover, "YEAR · FORMAT" badge, title,
-/// [detail] (role), the user's list badge, and [below] (the characters or voice actors).
-class AnilistMediaCard extends StatelessWidget {
-  const AnilistMediaCard({
+/// A title as a list card (the MAL voice role card): cover with the status / "+" corner,
+/// "YEAR · FORMAT" badge, title, [detail] (role), and [below] (the characters or voice actors).
+class AnilistAppearanceTile extends StatelessWidget {
+  const AnilistAppearanceTile({
     super.key,
     required this.media,
     required this.onTap,
@@ -915,7 +803,6 @@ class AnilistMediaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final status = media.listStatus;
     final meta = anilistMediaMeta(media);
     return Material(
       color: scheme.surfaceContainerLow,
@@ -931,15 +818,36 @@ class AnilistMediaCard extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: SizedBox(
-                  width: 56,
-                  height: 80,
-                  child: AppImage(
-                    url: media.coverUrl,
-                    width: 56,
-                    height: 80,
-                    fit: BoxFit.cover,
-                    placeholderColor: scheme.surfaceContainerHighest,
-                    errorWidget: (_) => AnilistCoverPlaceholder(manga: media.category == 'manga'),
+                  width: 60,
+                  height: 86,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      AppImage(
+                        url: media.coverUrl,
+                        width: 60,
+                        height: 86,
+                        fit: BoxFit.cover,
+                        placeholderColor: scheme.surfaceContainerHighest,
+                        errorWidget: (_) => AnilistCoverPlaceholder(manga: media.category == 'manga'),
+                      ),
+                      PositionedDirectional(
+                        end: 0,
+                        bottom: 0,
+                        child: AnilistCardCorner(
+                          title: AnilistCardTitle(
+                            id: media.id,
+                            category: media.category,
+                            title: media.title,
+                            coverUrl: media.coverUrl,
+                            format: media.format,
+                          ),
+                          listStatus: media.listStatus,
+                          size: 26,
+                          radius: 5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -955,7 +863,6 @@ class AnilistMediaCard extends StatelessWidget {
                       children: [
                         if (role != null) _Pill(role!, strong: true),
                         if (meta.isNotEmpty) _Pill(meta.toUpperCase()),
-                        if (status != null) AnilistListBadge(status: status, anime: media.category == 'anime'),
                       ],
                     ),
                     const SizedBox(height: 4),

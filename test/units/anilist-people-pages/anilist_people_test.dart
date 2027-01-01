@@ -169,6 +169,10 @@ void main() {
     });
 
     testWidgets('studio page groups by year with undated last', (tester) async {
+      // The title cards carry their status bar and title: a taller screen shows both years.
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(peopleApp(AnilistStudioPage(studioId: 4, service: _service())));
       await _settle(tester);
       expect(find.text('Sunrise'), findsWidgets);

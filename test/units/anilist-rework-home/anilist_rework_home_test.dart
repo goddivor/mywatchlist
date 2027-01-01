@@ -16,6 +16,7 @@ import 'package:mywatchlist/user/Anilist/anilist_home_preferences.dart';
 import 'package:mywatchlist/user/Anilist/anilist_home_preferences_cubit.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_home_sections.dart';
 import 'package:mywatchlist/widgets/Anilist/home/anilist_home_week.dart';
+import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -247,6 +248,7 @@ void main() {
     setUp(() {
       log = [];
       SharedPreferences.setMockInitialValues({});
+      HomeSectionCache.clear();
     });
 
     testWidgets('signed out: the public sections, batched, no personal section', (tester) async {
@@ -304,7 +306,7 @@ void main() {
       ));
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pumpAndSettle();
-      expect(log, hasLength(2), reason: 'a new service instance asks again');
+      expect(log, hasLength(1), reason: 'the shared home cache answers: nothing is asked again');
       await prefs.close();
     });
 

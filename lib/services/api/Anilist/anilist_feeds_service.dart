@@ -278,6 +278,14 @@ class _PendingPart {
 
   /// What [AnilistFeedsService.homePart] handed out for it.
   Future<AnilistFeed>? future;
+
+  /// The sections waiting for it; at 0 before it is sent, it is not sent.
+  int waiters = 0;
+}
+
+/// A home part dropped before it was sent: every section that asked for it left the screen.
+class AnilistPartDropped implements Exception {
+  const AnilistPartDropped();
 }
 
 /// The AniList home and Explore feeds: every row of a screen in one request
@@ -295,14 +303,17 @@ class AnilistFeedsService {
     bool Function()? signedIn,
     String Function()? userScope,
     String Function()? titleLang,
+    bool Function()? adultHint,
     int maxCacheEntries = defaultMaxCacheEntries,
     DateTime Function()? clock,
     this.batchWindow = const Duration(milliseconds: 50),
+    this.scrollHold = const Duration(milliseconds: 150),
   })  : _client = client,
         _discover = discover,
         _signedIn = signedIn,
         _userScope = userScope,
         _titleLang = titleLang ?? (() => Preferences.general.preferredTitle.name),
+        _adultHint = adultHint ?? (() => Preferences.general.nsfw),
         _maxCacheEntries = maxCacheEntries,
         _clock = clock ?? DateTime.now {
     _ensureRegistered();
@@ -315,6 +326,10 @@ class AnilistFeedsService {
 
   /// How long [homePart] waits for other parts to send with.
   final Duration batchWindow;
+
+  /// While the home scrolls ([holdParts]), the parts wait until it has not moved for this
+  /// long: a fling sends one request for the sections it stops on, none for those it passed.
+  final Duration scrollHold;
 
   /// The service the AniList home and Explore use; tests replace it.
   static AnilistFeedsService instance = AnilistFeedsService();
@@ -329,6 +344,7 @@ class AnilistFeedsService {
   final bool Function()? _signedIn;
   final String Function()? _userScope;
   final String Function() _titleLang;
+  final bool Function() _adultHint;
   final int _maxCacheEntries;
   final DateTime Function() _clock;
 
@@ -345,6 +361,11 @@ class AnilistFeedsService {
     return 'u:${(UserAnilistV2.instance.username ?? '').toLowerCase()}';
   }
 
+  /// What the answers of a screen depend on, read without waiting: the account, the title
+  /// language and the app's adult switch. The keys of the screens' shared cache carry it, so
+  /// another account or setting never reads these answers.
+  String homeScope() => '${_resolveUserScope()}|${_titleLang()}|${_adultHint() ? 'adult' : 'safe'}';
+
   final Map<String, ({AnilistFeed feed, DateTime at})> _kept = {};
   final Map<String, Future<AnilistFeed>> _loading = {};
   int _epoch = 0;
@@ -352,7 +373,45 @@ class AnilistFeedsService {
   final Map<String, ({AnilistFeed feed, DateTime at})> _parts = {};
   final Map<String, Future<AnilistFeed>> _partsLoading = {};
   final List<_PendingPart> _pending = [];
+  final Map<String, _PendingPart> _pendingByKey = {};
   Timer? _flush;
+  Timer? _hold;
+
+  bool get _holding => _hold?.isActive ?? false;
+
+  void _scheduleFlush() {
+    if (_pending.isEmpty || _holding) return;
+    _flush ??= Timer(batchWindow, _sendPending);
+  }
+
+  /// The home is scrolling: the parts asked now wait until it has stopped for [scrollHold].
+  void holdParts() {
+    _hold?.cancel();
+    _flush?.cancel();
+    _flush = null;
+    _hold = Timer(scrollHold, _scheduleFlush);
+  }
+
+  /// The scroll ended: the waiting parts go now (after [batchWindow]).
+  void releaseHold() {
+    _hold?.cancel();
+    _hold = null;
+    _scheduleFlush();
+  }
+
+  /// A section that asked the home part [key] left the screen before the answer: when no
+  /// other section waits for it and it was not sent yet, it is not sent (its future fails with
+  /// [AnilistPartDropped]).
+  void releasePart(String key) {
+    final full = _partKey(key);
+    final pending = _pendingByKey[full];
+    if (pending == null) return;
+    if (--pending.waiters > 0) return;
+    _pending.remove(pending);
+    _pendingByKey.remove(full);
+    if (identical(_partsLoading[full], pending.future)) _partsLoading.remove(full);
+    if (!pending.completer.isCompleted) pending.completer.completeError(const AnilistPartDropped());
+  }
 
   /// Forgets every kept feed (pull to refresh, account change).
   void clear() {
@@ -360,6 +419,13 @@ class AnilistFeedsService {
     _kept.clear();
     _parts.clear();
     _partsLoading.clear();
+  }
+
+  /// Tests: no timer left behind.
+  @visibleForTesting
+  void dispose() {
+    _hold?.cancel();
+    _flush?.cancel();
   }
 
   // ------------------------------------------------------------------ parts
@@ -400,19 +466,31 @@ class AnilistFeedsService {
       '$field${args.isEmpty ? '' : '($args)'} { $selection } }';
 
   /// The titles of [q] (a media row).
-  static String mediaPart(AnilistMediaQuery q, int perPage, {required bool adult, bool info = false}) =>
-      _page(perPage, 'media', inlineArguments(q.variables(adultAllowed: adult)), AnilistMedia.fields,
-          info: info);
+  static String mediaPart(AnilistMediaQuery q, int perPage,
+          {required bool adult, bool info = false, String fields = AnilistMedia.fields}) =>
+      _page(perPage, 'media', inlineArguments(q.variables(adultAllowed: adult)), fields, info: info);
+
+  /// What a title card shows (cover, title in the three languages, format and length for the
+  /// editor, score, popularity, next episode, adult flag): the home rows ask only this, not
+  /// the genres, banner, year or MAL id of [AnilistMedia.fields].
+  static const String cardFields = '''
+    id type format status episodes chapters popularity weightedScore isAdult
+    title { romaji english native }
+    coverImage { large }
+    nextAiringEpisode { episode airingAt }
+  ''';
 
   /// The episodes airing between [from] and [to], soonest first; of the titles [mediaIds]
   /// only when given.
-  static String airingPart(DateTime from, DateTime to, {int perPage = 50, List<int>? mediaIds}) => _page(
+  static String airingPart(DateTime from, DateTime to,
+          {int perPage = 50, List<int>? mediaIds, String fields = AnilistMedia.fields}) =>
+      _page(
         perPage,
         'airingSchedules',
         '${mediaIds == null ? '' : 'mediaId_in: [${mediaIds.join(', ')}], '}'
             'airingAt_greater: ${from.millisecondsSinceEpoch ~/ 1000}, '
             'airingAt_lesser: ${to.millisecondsSinceEpoch ~/ 1000}, sort: [TIME]',
-        'episode airingAt media { ${AnilistMedia.fields} }',
+        'episode airingAt media { $fields }',
       );
 
   /// The daily trends of releasing titles since [since], most trending first.
@@ -425,12 +503,13 @@ class AnilistFeedsService {
 
   /// Recommendations: [fromMyList] = of the titles on the signed-in user's list, best voted
   /// first (with the user's status of the recommended title); else the latest of everyone.
-  static String recommendationsPart({bool fromMyList = false, int perPage = 20}) => _page(
+  static String recommendationsPart({bool fromMyList = false, int perPage = 20, String fields = AnilistMedia.fields}) =>
+      _page(
         perPage,
         'recommendations',
         fromMyList ? 'onList: true, sort: [RATING_DESC]' : 'sort: [ID_DESC]',
         'id rating media { ${AnilistMediaRef.fields} } '
-            'mediaRecommendation { ${AnilistMedia.fields}${fromMyList ? ' mediaListEntry { status }' : ''} }',
+            'mediaRecommendation { $fields${fromMyList ? ' mediaListEntry { status }' : ''} }',
       );
 
   /// What the people the user follows did lately (list updates and status posts).
@@ -599,10 +678,14 @@ class AnilistFeedsService {
       if (kept != null && _clock().difference(kept.at) < maxAge) return Future.value(kept.feed);
     }
     final running = _partsLoading[full];
-    if (running != null) return running;
-    final pending = _PendingPart(full, build, auth, _epoch);
+    if (running != null) {
+      _pendingByKey[full]?.waiters++;
+      return running;
+    }
+    final pending = _PendingPart(full, build, auth, _epoch)..waiters = 1;
     _pending.add(pending);
-    _flush ??= Timer(batchWindow, _sendPending);
+    _pendingByKey[full] = pending;
+    _scheduleFlush();
     final future = pending.completer.future.whenComplete(() {
       if (identical(_partsLoading[full], pending.future)) _partsLoading.remove(full);
     });
@@ -614,6 +697,8 @@ class AnilistFeedsService {
     _flush = null;
     final all = List.of(_pending);
     _pending.clear();
+    _pendingByKey.clear();
+    if (all.isEmpty) return;
     for (var i = 0; i < all.length; i += maxPartsPerRequest) {
       _sendParts(all.sublist(i, (i + maxPartsPerRequest).clamp(0, all.length)));
     }

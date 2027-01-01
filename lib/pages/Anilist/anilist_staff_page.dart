@@ -414,17 +414,17 @@ class _AnilistStaffPageState extends State<AnilistStaffPage> {
         if (_grid)
           anilistPosterGrid<AnilistVoiceRole>(
             items: pager.items,
-            itemBuilder: (context, r) => AnilistPosterCard(
+            itemBuilder: (context, r) => anilistPeopleTitleCard(
               key: ValueKey('voice-grid-${r.media.id}'),
-              media: r.media,
               subtitle: r.characters.map((c) => c.name).join(', '),
               onTap: () => _openTitle(r.media),
+              media: r.media,
             ),
           )
         else
           anilistCardList<AnilistVoiceRole>(
             items: pager.items,
-            itemBuilder: (context, r) => AnilistMediaCard(
+            itemBuilder: (context, r) => AnilistAppearanceTile(
               key: ValueKey('voice-${r.media.id}'),
               media: r.media,
               role: anilistRoleLabel(r.role),
@@ -448,17 +448,17 @@ class _AnilistStaffPageState extends State<AnilistStaffPage> {
         if (_grid)
           anilistPosterGrid<AnilistStaffCredit>(
             items: pager.items,
-            itemBuilder: (context, c) => AnilistPosterCard(
+            itemBuilder: (context, c) => anilistPeopleTitleCard(
               key: ValueKey('credit-grid-${c.media.id}'),
-              media: c.media,
               subtitle: c.roles.join(', '),
               onTap: () => _openTitle(c.media),
+              media: c.media,
             ),
           )
         else
           anilistCardList<AnilistStaffCredit>(
             items: pager.items,
-            itemBuilder: (context, c) => AnilistMediaCard(
+            itemBuilder: (context, c) => AnilistAppearanceTile(
               key: ValueKey('credit-${c.media.id}'),
               media: c.media,
               detail: c.roles.join(', '),
