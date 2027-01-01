@@ -12,7 +12,6 @@ import 'package:mywatchlist/widgets/Anilist/people/anilist_person_prefs.dart';
 import 'package:mywatchlist/widgets/Anilist/people/anilist_person_widgets.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_links.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
-import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 
 /// Opens the AniList character [id] in the app.
@@ -22,7 +21,7 @@ Future<void> openAnilistCharacter(BuildContext context, int id) =>
 /// An AniList character on MAL's person page: the round picture (tap to zoom), the name and
 /// its native form, the favourites pill (a tap toggles the favourite, like the heart of the
 /// app bar), then About (names with the spoiler ones behind a tap, facts, description) and
-/// Details (the voice actors of a chosen language, the anime and manga appearances with the
+/// Details (every voice actor with the language, Japanese first, like MAL; the anime and manga appearances with the
 /// role and the user's list badge, sortable, as a grid or a list). The first screen is one
 /// request; the next pages load near the end.
 class AnilistCharacterPage extends StatefulWidget {
@@ -44,7 +43,6 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
   String _type = 'ANIME';
   bool _onList = false;
   AnilistPeopleSort _sort = AnilistPeopleSort.popularity;
-  String _language = 'JAPANESE';
   bool _grid = AnilistPersonPrefs.grid;
 
   /// Whether the character has anime / manga at all (from the first screen).
@@ -110,14 +108,13 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
   }
 
   Future<AnilistPeoplePage<AnilistAppearance>> Function(int) _loader(String type) {
-    final sort = _sort, onList = _onList, language = _language;
+    final sort = _sort, onList = _onList;
     return (page) => _service.characterMedia(
           widget.characterId,
           type: type,
           page: page,
           sort: sort,
           onList: onList,
-          language: language,
         );
   }
 
@@ -148,13 +145,6 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
     if (type == _type) return;
     setState(() => _type = type);
     _refreshShown();
-  }
-
-  void _setLanguage(String language) {
-    if (language == _language) return;
-    setState(() => _language = language);
-    _animeKey = _filterKey;
-    _anime?.reload(_loader('ANIME'));
   }
 
   void _setGrid(bool grid) {
@@ -201,17 +191,18 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
         ),
       );
 
-  /// The voice actors of the loaded anime, each once, in the order of the titles.
+  /// The voice actors of the loaded anime, each once, in the order of the titles, the
+  /// Japanese ones first (MAL's character page lists them all with their language).
   List<AnilistPersonRef> get _actors {
     final items = _anime?.items ?? const <AnilistAppearance>[];
     if (!identical(items, _voiceActorsOf)) {
       _voiceActorsOf = items;
       final seen = <int>{};
-      _voiceActors = [
+      _voiceActors = anilistJapaneseFirst([
         for (final a in items)
           for (final va in a.voiceActors)
             if (seen.add(va.id)) va,
-      ];
+      ], (p) => p.language);
     }
     return _voiceActors;
   }
@@ -302,27 +293,6 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
     ];
   }
 
-  Widget _languageButton() => AppPopupMenu<String>(
-        tooltip: S.current.Alp_Language,
-        onSelected: _setLanguage,
-        itemBuilder: (_) => [
-          for (final l in anilistVoiceLanguages)
-            AppMenuItem<String>(value: l, label: anilistLanguageLabel(l), selected: l == _language),
-        ],
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.record_voice_over_outlined, size: 18),
-              const SizedBox(width: 6),
-              Text(anilistLanguageLabel(_language)),
-              const Icon(Icons.arrow_drop_down),
-            ],
-          ),
-        ),
-      );
-
   List<Widget> _details() {
     if (!_hasAnime && !_hasManga) {
       return [
@@ -337,7 +307,7 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
     return [
       if (_hasAnime && anime) ...[
         SliverToBoxAdapter(
-          child: AnilistSectionHeader(title: S.current.Fch_Voice_Actors, trailing: _languageButton()),
+          child: AnilistSectionHeader(title: S.current.Fch_Voice_Actors),
         ),
         SliverToBoxAdapter(
           child: actors.isEmpty
@@ -417,13 +387,22 @@ class _AnilistCharacterPageState extends State<AnilistCharacterPage> {
               below: a.voiceActors.isEmpty
                   ? null
                   : AnilistPeopleRow(
-                      people: a.voiceActors,
+                      people: _rowActors(a.voiceActors),
+                      showLanguage: !a.voiceActors.first.isJapanese,
                       onTap: (p) => openAnilistStaff(context, p.id),
                     ),
             ),
           ),
       ...anilistPagerState(pager),
     ];
+  }
+
+  /// Under a title of the list: its Japanese voice actors, like MAL's row (every language is
+  /// in the Voice actors section above); a title without one shows the others with their
+  /// language. [actors] come Japanese first.
+  static List<AnilistPersonRef> _rowActors(List<AnilistPersonRef> actors) {
+    final japanese = [for (final p in actors) if (p.isJapanese) p];
+    return japanese.isEmpty ? actors : japanese;
   }
 
   void _openTitle(AnilistPeopleMedia m) =>

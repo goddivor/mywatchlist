@@ -9,6 +9,17 @@ List<AnilistPersonRef> _refs(Object? v) => v is List
     ? [for (final e in v) AnilistPersonRef.fromJson(e)].whereType<AnilistPersonRef>().toList()
     : const [];
 
+/// The voice actors of [v], every language AniList has (asked without `language`): the
+/// Japanese ones first, then the others in AniList's order (`RELEVANCE, ID`), like MAL.
+List<AnilistPersonRef> _voices(Object? v) => anilistJapaneseFirst(_refs(v), (p) => p.language);
+
+/// [items] with the Japanese ones ([language] `Japanese`) first, the order kept otherwise.
+List<T> anilistJapaneseFirst<T>(List<T> items, String? Function(T) language) {
+  bool japanese(T t) => language(t)?.toUpperCase() == 'JAPANESE';
+  if (items.length < 2 || items.every(japanese) || !items.any(japanese)) return items;
+  return [...items.where(japanese), ...items.where((t) => !japanese(t))];
+}
+
 int _int(Object? v) => v is num ? v.toInt() : 0;
 
 String? _strOrNull(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
@@ -103,6 +114,9 @@ class AnilistPersonRef {
     this.language,
     this.favourites,
   });
+
+  /// Whether [language] is Japanese (AniList's `languageV2` is `Japanese`).
+  bool get isJapanese => language?.toUpperCase() == 'JAPANESE';
 
   /// Query fragment: pass the node's name/image selection through [fields].
   static const String fields =
@@ -380,7 +394,7 @@ class AnilistDescription {
   }
 }
 
-/// A character of a title's full cast: role, favourites and the voice actors of the language.
+/// A character of a title's full cast: role, favourites and every voice actor (Japanese first).
 @immutable
 class AnilistCastMember {
   final AnilistPersonRef character;
@@ -710,10 +724,12 @@ class AnilistPeopleService {
     favourites isFavourite
   ''';
 
-  static String _characterMediaSelection({required bool anime, String language = '\$language'}) => '''
+  /// The titles of a character; an anime's voice actors in every language (no `language`
+  /// argument: AniList then gives them all, each with its `languageV2`).
+  static String _characterMediaSelection({required bool anime}) => '''
     pageInfo { hasNextPage }
     edges { characterRole node { ${AnilistPeopleMedia.fields} }
-      ${anime ? 'voiceActors(language: $language, sort: [RELEVANCE, ID]) { ${AnilistPersonRef.fields} }' : ''} }
+      ${anime ? 'voiceActors(sort: [RELEVANCE, ID]) { ${AnilistPersonRef.fields} }' : ''} }
   ''';
 
   static AnilistPeoplePage<AnilistAppearance> _appearances(Object? media) {
@@ -724,7 +740,7 @@ class AnilistPeopleService {
       items.add(AnilistAppearance(
         media: node,
         role: _strOrNull(edge['characterRole']),
-        voiceActors: _refs(edge['voiceActors']),
+        voiceActors: _voices(edge['voiceActors']),
       ));
     }
     return AnilistPeoplePage(items, hasNext: _hasNext(media));
@@ -739,7 +755,7 @@ class AnilistPeopleService {
   }
 
   /// The character and the first page of its anime (most popular first, voice actors in
-  /// Japanese) and manga: the whole first screen of the page in one request.
+  /// every language) and manga: the whole first screen of the page in one request.
   Future<AnilistCharacterBundle> characterPage(int id, {bool force = false}) =>
       _characters.get(_pageKey(id), () => _characterPage(id), force: force);
 
@@ -749,7 +765,7 @@ class AnilistPeopleService {
         Character(id: \$id) {
           $_characterFields
           anime: media(page: 1, perPage: \$perPage, type: ANIME, sort: [POPULARITY_DESC]) {
-            ${_characterMediaSelection(anime: true, language: 'JAPANESE')}
+            ${_characterMediaSelection(anime: true)}
           }
           manga: media(page: 1, perPage: \$perPage, type: MANGA, sort: [POPULARITY_DESC]) {
             ${_characterMediaSelection(anime: false)}
@@ -767,20 +783,19 @@ class AnilistPeopleService {
     );
   }
 
-  /// The titles of the character of [type] (`ANIME` | `MANGA`) with the voice actors of
-  /// [language] (a `StaffLanguage`, e.g. `JAPANESE`; manga has none).
+  /// The titles of the character of [type] (`ANIME` | `MANGA`) with the voice actors in
+  /// every language (manga has none).
   Future<AnilistPeoplePage<AnilistAppearance>> characterMedia(
     int id, {
     required String type,
     int page = 1,
     AnilistPeopleSort sort = AnilistPeopleSort.popularity,
     bool onList = false,
-    String language = 'JAPANESE',
   }) async {
     final anime = type == 'ANIME';
     final data = await _read('''
       query (\$id: Int, \$page: Int, \$perPage: Int, \$type: MediaType,
-          \$sort: [MediaSort], \$onList: Boolean${anime ? ', \$language: StaffLanguage' : ''}) {
+          \$sort: [MediaSort], \$onList: Boolean) {
         Character(id: \$id) {
           media(page: \$page, perPage: \$perPage, type: \$type, sort: \$sort, onList: \$onList) {
             ${_characterMediaSelection(anime: anime)}
@@ -794,7 +809,6 @@ class AnilistPeopleService {
       'type': type,
       'sort': [sort.value],
       'onList': onList ? true : null,
-      if (anime) 'language': language,
     });
     final result = _appearances((data['Character'] as Map?)?['media']);
     return sort.byDate
@@ -1027,27 +1041,26 @@ class AnilistPeopleService {
 
   // ---------------------------------------------------------------- title cast and staff
 
-  /// A page of the characters of title [mediaId] (main ones first) with their voice actors
-  /// in [language] (a `StaffLanguage`).
+  /// A page of the characters of title [mediaId] (main ones first) with all their voice
+  /// actors (no `language` argument: every language, Japanese first).
   Future<AnilistPeoplePage<AnilistCastMember>> mediaCharacters(
     int mediaId, {
     int page = 1,
-    String language = 'JAPANESE',
   }) async {
     final data = await _read('''
-      query (\$id: Int, \$page: Int, \$perPage: Int, \$language: StaffLanguage) {
+      query (\$id: Int, \$page: Int, \$perPage: Int) {
         Media(id: \$id) {
           characters(page: \$page, perPage: \$perPage, sort: [ROLE, RELEVANCE, ID]) {
             pageInfo { hasNextPage }
             edges {
               role
               node { ${AnilistPersonRef.characterFields} }
-              voiceActors(language: \$language, sort: [RELEVANCE, ID]) { ${AnilistPersonRef.fields} }
+              voiceActors(sort: [RELEVANCE, ID]) { ${AnilistPersonRef.fields} }
             }
           }
         }
       }
-    ''', {'id': mediaId, 'page': page, 'perPage': pageSize, 'language': language});
+    ''', {'id': mediaId, 'page': page, 'perPage': pageSize});
     final connection = (data['Media'] as Map?)?['characters'];
     final items = <AnilistCastMember>[];
     for (final edge in _edges(connection)) {
@@ -1056,7 +1069,7 @@ class AnilistPeopleService {
       items.add(AnilistCastMember(
         character: character,
         role: _strOrNull(edge['role']),
-        voiceActors: _refs(edge['voiceActors']),
+        voiceActors: _voices(edge['voiceActors']),
       ));
     }
     return AnilistPeoplePage(items, hasNext: _hasNext(connection));

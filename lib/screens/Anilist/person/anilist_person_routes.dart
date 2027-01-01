@@ -6,18 +6,17 @@ export 'package:mywatchlist/pages/Anilist/anilist_character_page.dart' show open
 export 'package:mywatchlist/pages/Anilist/anilist_staff_page.dart' show openAnilistStaff;
 export 'package:mywatchlist/pages/Anilist/anilist_studio_page.dart' show openAnilistStudio;
 
-/// Opens every character of the AniList title [mediaId] with their voice actors in
-/// [language] (a `StaffLanguage`); [title] shows under the page's title.
+/// Opens every character of the AniList title [mediaId] with all their voice actors (every
+/// language, Japanese first); [title] shows under the page's title.
 Future<void> openAnilistFullCast(
   BuildContext context, {
   required int mediaId,
   String? title,
-  String language = 'JAPANESE',
   bool isAnime = true,
 }) =>
     AppRoutes.push<void>(
       context,
-      AnilistFullCastScreen(mediaId: mediaId, title: title, language: language, isAnime: isAnime),
+      AnilistFullCastScreen(mediaId: mediaId, title: title, isAnime: isAnime),
     );
 
 /// Opens every staff member of the AniList title [mediaId] (the same page as

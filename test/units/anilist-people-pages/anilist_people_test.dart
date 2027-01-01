@@ -51,13 +51,14 @@ void main() {
     test('reads appearances with their role and voice actors', () async {
       final reads = <Map<String, dynamic>>[];
       final page = await _service(reads: reads)
-          .characterMedia(1, type: 'ANIME', onList: true, language: 'ENGLISH');
+          .characterMedia(1, type: 'ANIME', onList: true);
       expect(page.items.single.role, 'MAIN');
       expect(page.items.single.voiceActors.single.name, 'Koichi Yamadera');
       expect(page.items.single.media.listStatus, 'COMPLETED');
       final vars = reads.single['variables'] as Map;
       expect(vars['onList'], true);
-      expect(vars['language'], 'ENGLISH');
+      expect(vars.containsKey('language'), isFalse, reason: 'every language, no filter');
+      expect(reads.single['query'], isNot(contains('StaffLanguage')));
     });
 
     test('manga appearances ask for no voice actors', () async {

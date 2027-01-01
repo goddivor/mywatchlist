@@ -8,12 +8,12 @@ import 'package:mywatchlist/screens/Anilist/detail/anilist_detail_sections.dart'
 import 'package:mywatchlist/screens/Anilist/detail/anilist_detail_widgets.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
 import 'package:mywatchlist/widgets/Anilist/people/anilist_people_ui.dart'
-    show anilistLanguageLabel, anilistRoleLabel, anilistVoiceLanguages;
+    show anilistLanguageLabel, anilistRoleLabel;
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// Characters, main ones first, with their voice actor in the language of the picker
-/// (Japanese first; AniList needs `sort: [RELEVANCE, ID]` to give the voice actors), in the
-/// MAL page's paged rows. A tap on either side opens the character or the actor.
+/// Characters, main ones first, each with its Japanese voice actor like MAL's title page
+/// (AniList needs `sort: [RELEVANCE, ID]` to give the voice actors), in the MAL page's paged
+/// rows; the full cast behind the arrow has every language. A tap on either side opens the character or the actor.
 AnilistDetailSection? anilistCharactersSection(AnilistDetailData data, AnilistDetailHost host) {
   final d = data.detail;
   if (d == null || d.characters.isEmpty) return null;
@@ -31,41 +31,8 @@ AnilistDetailSection? anilistCharactersSection(AnilistDetailData data, AnilistDe
                 viewportFraction: d.isAnime ? .89 : .79,
                 itemBuilder: (i) => AnilistCharacterRow(edge: cast[i]),
               ),
-    trailing: d.isAnime ? AnilistVoiceLanguageButton(value: host.voiceLanguage, onChanged: host.setVoiceLanguage) : null,
     onViewAll: (_) => host.openAllCharacters(),
   );
-}
-
-/// The voice actor language picker: the language, a tap lists AniList's languages.
-class AnilistVoiceLanguageButton extends StatelessWidget {
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  const AnilistVoiceLanguageButton({super.key, required this.value, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return PopupMenuButton<String>(
-      tooltip: S.current.Amp_Voice_Language,
-      initialValue: value,
-      onSelected: (v) {
-        if (v != value) onChanged(v);
-      },
-      itemBuilder: (_) => [
-        for (final l in anilistVoiceLanguages) PopupMenuItem(value: l, child: Text(anilistLanguageLabel(l))),
-      ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.record_voice_over_outlined, size: 18, color: theme.colorScheme.primary),
-          const SizedBox(width: 6),
-          Text(anilistLanguageLabel(value), style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary)),
-          Icon(Icons.arrow_drop_down, color: theme.colorScheme.primary),
-        ]),
-      ),
-    );
-  }
 }
 
 /// One character row, MyAnimeList's (DailyAL's) cast row copied: the character's portrait

@@ -129,8 +129,6 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
   bool _editing = false;
   int _generation = 0;
 
-  String _voiceLanguage = 'JAPANESE';
-  final Map<String, List<AnilistCastEdge>> _cast = {};
   bool _scheduleAsked = false;
 
   late final AnilistMediaDetailService _service = widget.service ?? AnilistMediaDetailService.instance;
@@ -151,11 +149,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
   int get generation => _generation;
 
   @override
-  String get voiceLanguage => _voiceLanguage;
-
-  @override
-  List<AnilistCastEdge>? get characters =>
-      _cast[_voiceLanguage] ?? (_voiceLanguage == 'JAPANESE' ? _data.detail?.characters : null);
+  List<AnilistCastEdge>? get characters => _data.detail?.characters;
 
   @override
   void initState() {
@@ -239,7 +233,6 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
   Future<void> _load({bool force = false}) async {
     if (force) {
       _generation++;
-      _cast.clear();
       _scheduleAsked = false;
       _service.invalidate(widget.id);
     }
@@ -253,9 +246,6 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
       final found = _withListEntry(read);
       if (!identical(found, read)) _service.keep(found);
       _update(_data.copyWith(detail: found, state: AnilistDetailLoadState.loaded));
-      if (_voiceLanguage != 'JAPANESE' && !_cast.containsKey(_voiceLanguage)) {
-        unawaited(_loadCast(_voiceLanguage));
-      }
     } catch (e) {
       if (_data.detail == null) _update(_data.copyWith(state: AnilistDetailLoadState.failed, error: e));
     }
@@ -265,18 +255,6 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
     if (_data.art != null && !force) return;
     final art = await _art.logos(widget.id, force: force);
     _update(_data.copyWith(art: art.isEmpty ? null : art, artPending: false));
-  }
-
-  Future<void> _loadCast(String language) async {
-    try {
-      final page = await _service.characters(widget.id, language: language, perPage: AnilistMediaDetail.peoplePerPage);
-      if (!mounted) return;
-      _cast[language] = page.items;
-    } catch (_) {
-      if (!mounted) return;
-      _cast[language] = const [];
-    }
-    _refreshSections();
   }
 
   void _retry() {
@@ -291,16 +269,6 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
   void _snack(String text) => ScaffoldMessenger.maybeOf(context)
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
-
-  @override
-  void setVoiceLanguage(String language) {
-    if (language == _voiceLanguage) return;
-    _voiceLanguage = language;
-    _refreshSections();
-    if (!_cast.containsKey(language) && !(language == 'JAPANESE' && _data.detail != null)) {
-      unawaited(_loadCast(language));
-    }
-  }
 
   @override
   void openTitle(AnilistTitleRef ref) => unawaited(_push<void>(AnilistDetailScreen(
@@ -473,14 +441,10 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
       mediaId: widget.id,
       title: _title,
       initialTab: tab,
-      language: _voiceLanguage,
       isAnime: _data.isAnime,
-      firstCast: d == null || characters == null
-          ? null
-          : AnilistPeoplePage(characters!,
-              hasNext: _voiceLanguage == 'JAPANESE'
-                  ? d.moreCharacters
-                  : characters!.length >= AnilistMediaDetail.peoplePerPage),
+      // The title page's rows carry only the Japanese voice actor: the full cast reads an
+      // anime's characters again with every language, and keeps a manga's (no voice actor).
+      firstCast: d == null ? null : AnilistPeoplePage(d.characters, hasNext: d.moreCharacters),
       firstStaff: d == null ? null : AnilistPeoplePage(d.staff, hasNext: d.moreStaff),
       service: _service,
     )));

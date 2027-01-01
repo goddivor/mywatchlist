@@ -111,8 +111,9 @@ class AnilistMediaPerson {
   }
 }
 
-/// A character of a title: role (`MAIN`, `SUPPORTING`, `BACKGROUND`) and voice actors in the
-/// language asked.
+/// A character of a title: role (`MAIN`, `SUPPORTING`, `BACKGROUND`) and its voice actors:
+/// the Japanese one on the title page, every language on the full cast (Japanese first, then
+/// the others in AniList's order).
 @immutable
 class AnilistCastEdge {
   final AnilistMediaPerson character;
@@ -124,13 +125,17 @@ class AnilistCastEdge {
   static AnilistCastEdge? fromJson(Map<String, dynamic> json) {
     final character = AnilistMediaPerson.fromJson(json['node']);
     if (character == null) return null;
+    final actors = [
+      for (final v in _maps(json['voiceActors']))
+        if (AnilistMediaPerson.fromJson(v) case final p?) p,
+    ];
+    bool japanese(AnilistMediaPerson p) => p.language?.toUpperCase() == 'JAPANESE';
     return AnilistCastEdge(
       character: character,
       role: _text(json['role']),
-      voiceActors: [
-        for (final v in _maps(json['voiceActors']))
-          if (AnilistMediaPerson.fromJson(v) case final p?) p,
-      ],
+      voiceActors: actors.length < 2 || actors.every(japanese)
+          ? actors
+          : [...actors.where(japanese), ...actors.where((p) => !japanese(p))],
     );
   }
 }
@@ -974,8 +979,8 @@ class AnilistPeoplePage<T> {
 /// Reads the AniList title page: the whole first screen in one request (aliases, one
 /// rate-limit token), kept [ttl] (30 minutes) per title, user, adult setting and title
 /// language, so coming back to a title sends nothing. Concurrent asks share one request.
-/// The parts read later (recent activity, another voice-actor language, the next pages of
-/// the characters, staff and recommendations, the rest of a long schedule) are kept the same
+/// The parts read later (recent activity, the full cast with every voice actor, the next
+/// pages of the characters, staff and recommendations, the rest of a long schedule) are kept the same
 /// way ([remember]). Every read is public; signed in, the token adds the user's entry,
 /// favourite, list settings, votes and the followed users' entries.
 class AnilistMediaDetailService {
@@ -1259,26 +1264,27 @@ class AnilistMediaDetailService {
     return AnilistEditTarget.of(d);
   }
 
-  /// A page of the characters of title [id], voice actors in [language] (`StaffLanguage`);
-  /// kept like the page.
-  Future<AnilistPeoplePage<AnilistCastEdge>> characters(int id,
-          {int page = 1, String language = 'JAPANESE', int perPage = 25, bool force = false}) =>
-      remember(
-          '$id|cast|$language|$page|$perPage', () => _characters(id, page: page, language: language, perPage: perPage),
-          force: force);
+  /// A page of the characters of title [id] with every voice actor (no `language` argument:
+  /// AniList gives all the languages in the one request, each with its `languageV2`);
+  /// kept like the page, so reopening the full cast sends nothing.
+  Future<AnilistPeoplePage<AnilistCastEdge>> characters(int id, {int page = 1, int perPage = 25, bool force = false}) =>
+      remember('$id|cast|$page|$perPage', () => _characters(id, page: page, perPage: perPage), force: force);
 
-  Future<AnilistPeoplePage<AnilistCastEdge>> _characters(int id,
-      {required int page, required String language, required int perPage}) async {
+  /// The kept [characters] page, without asking (null when not read in this session).
+  AnilistPeoplePage<AnilistCastEdge>? peekCharacters(int id, {int page = 1, int perPage = 25}) =>
+      recall<AnilistPeoplePage<AnilistCastEdge>>('$id|cast|$page|$perPage');
+
+  Future<AnilistPeoplePage<AnilistCastEdge>> _characters(int id, {required int page, required int perPage}) async {
     requests++;
     final data = await _gql.query('''
-      query (\$id: Int, \$page: Int, \$perPage: Int, \$language: StaffLanguage) {
+      query (\$id: Int, \$page: Int, \$perPage: Int) {
         Media(id: \$id) { characters(page: \$page, perPage: \$perPage, sort: [ROLE, RELEVANCE, ID]) {
           pageInfo { hasNextPage }
           edges { role node { ${AnilistMediaPerson.characterFields} }
-            voiceActors(language: \$language, sort: [RELEVANCE, ID]) { ${AnilistMediaPerson.fields} languageV2 } }
+            voiceActors(sort: [RELEVANCE, ID]) { ${AnilistMediaPerson.fields} languageV2 } }
         } }
       }
-    ''', variables: {'id': id, 'page': page, 'perPage': perPage, 'language': language});
+    ''', variables: {'id': id, 'page': page, 'perPage': perPage});
     final connection = (data['Media'] as Map?)?['characters'];
     return AnilistPeoplePage(
       [
