@@ -30,7 +30,7 @@ class KitsuExplorePage extends StatefulWidget {
     this.feed,
     this.catalog,
     this.now,
-    this.barActions = const KitsuBarActions(),
+    this.barActions = const KitsuBarActions(showSearch: false),
   });
 
   /// The Kitsu buttons of the bar (settings, account); replaced in tests.
