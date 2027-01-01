@@ -172,6 +172,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('simkl-bar-settings')));
     await tester.pumpAndSettle();
     expect(find.text('Open on'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('simkl-preferences')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('simkl-start-tab')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Explore').last);
