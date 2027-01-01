@@ -407,17 +407,18 @@ void main() {
     test('signing out of AniList deletes every AniList row, not the others', () async {
       await seed();
       expect(await rows(tracker: AccountType.anilist), 2);
-      SessionScopedCaches.clearFor(AccountType.anilist);
+      AnilistDiskCache.wipeAll();
       await settle();
       expect(await rows(tracker: AccountType.anilist), 0);
       expect(await rows(tracker: AccountType.myanimelist), 1);
     });
 
-    test('signing out of every account deletes the AniList rows too', () async {
+    test('switching the active tracker keeps the AniList rows (they are kept per account)', () async {
       await seed();
-      SessionScopedCaches.clearAll();
+      // What the account bloc does when the user switches to another tracker.
+      SessionScopedCaches.clearFor(AccountType.anilist, keepDisk: true);
       await settle();
-      expect(await rows(tracker: AccountType.anilist), 0);
+      expect(await rows(tracker: AccountType.anilist), 2);
     });
 
     test('a read started before the sign out is not saved after it', () async {
@@ -437,7 +438,7 @@ void main() {
       final service = AnilistListService(client: slow, owner: () => 'me', titleLang: () => 'ro');
       final read = service.all('anime');
       await settle();
-      SessionScopedCaches.clearFor(AccountType.anilist);
+      AnilistDiskCache.wipeAll();
       gate.complete();
       await read;
       await service.settled;
