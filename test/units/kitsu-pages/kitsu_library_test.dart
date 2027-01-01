@@ -144,10 +144,17 @@ void main() {
       });
       final lib = KitsuLibrary(http: fake.kitsu, owner: () => 'me', viewer: kitsuTestViewer('42'));
       final candidates = await lib.airingCandidates();
-      // Entry 2 has no MyAnimeList id: left out. The same list answers both statuses here.
+      // Entry 2 has no MyAnimeList id: left out. Its status comes from the entry itself.
       expect(candidates.map((c) => c.malId).toSet(), {11});
-      expect(candidates.map((c) => c.status).toSet(), {'watching', 'plan_to_watch'});
+      expect(candidates.map((c) => c.status).toSet(), {'watching'});
       expect(candidates.first.airingStatus, 'currently_airing');
+      // Watching and Plan to watch in ONE request of 500 entries; a second ask reuses it.
+      final reads = fake.requests.where((r) => r.url.path.endsWith('/library-entries')).toList();
+      expect(reads, hasLength(1));
+      expect(reads.single.url.queryParameters['filter[status]'], 'current,planned');
+      expect(reads.single.url.queryParameters['page[limit]'], '500');
+      await lib.airingCandidates();
+      expect(fake.requests.where((r) => r.url.path.endsWith('/library-entries')), hasLength(1));
     });
   });
 

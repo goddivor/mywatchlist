@@ -105,6 +105,14 @@ class KitsuRateGate {
   }
 }
 
+/// The path and the start of the query of [url], for the request log.
+String _traceOf(Uri url) {
+  final path = url.path.replaceFirst('/api/edge', '');
+  if (url.query.isEmpty) return path;
+  final q = Uri.decodeQueryComponent(url.query);
+  return '$path?${q.length > 160 ? q.substring(0, 160) : q}';
+}
+
 final bool _underTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
 /// Debug and profile builds log every Kitsu request sent (`adb logcat | grep kitsu-req`), to
@@ -186,7 +194,7 @@ class KitsuTransport {
     var retried = false;
     while (true) {
       await _gate?.wait();
-      kitsuTraceRequest(method, label ?? url.path.replaceFirst('/api/edge', ''));
+      kitsuTraceRequest(method, label ?? _traceOf(url));
       final response = auth
           ? await _sendAuthed(method, url, headers, body, write: write)
           : await _sendPublic(method, url, headers, body, write: write);

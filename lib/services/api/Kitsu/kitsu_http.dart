@@ -42,7 +42,7 @@ class KitsuHttp {
     bool auth = false,
   }) async {
     final response =
-        await transport.send('GET', uri(path, query), headers: _headers, auth: auth, write: false, label: path);
+        await transport.send('GET', uri(path, query), headers: _headers, auth: auth, write: false);
     return decode(response);
   }
 

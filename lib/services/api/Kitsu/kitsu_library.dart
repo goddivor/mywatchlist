@@ -229,32 +229,59 @@ class KitsuLibrary {
   /// The user's airing (or soon airing) anime of the Watching and Plan to watch lists with
   /// their MyAnimeList id, for the airing notifications. Entries Kitsu maps to no MAL id are
   /// left out (the schedule is keyed by MAL id).
-  Future<List<AiringCandidate>> airingCandidates() async {
+  Future<List<AiringCandidate>> airingCandidates() {
+    final kept = _airing;
+    if (kept != null && DateTime.now().difference(kept.at) < airingKeptFor) return kept.future;
+    final future = _loadAiringCandidates();
+    _airing = (at: DateTime.now(), future: future);
+    future.catchError((Object _) {
+      if (identical(_airing?.future, future)) _airing = null;
+      return const <AiringCandidate>[];
+    }).ignore();
+    return future;
+  }
+
+  /// How long the reminders' candidates are reused: they are asked at startup by several
+  /// callers (reminders, home widget) and their list barely moves in an hour.
+  static const Duration airingKeptFor = Duration(hours: 1);
+  ({DateTime at, Future<List<AiringCandidate>> future})? _airing;
+
+  /// Library entries allow 500 per page (titles only 20).
+  static const int libraryPage = 500;
+
+  Future<List<AiringCandidate>> _loadAiringCandidates() async {
     final out = <AiringCandidate>[];
-    for (final status in [ListEntryStatus.current, ListEntryStatus.planned]) {
-      var offset = 0;
-      // Three pages of 200 per list is far more than anyone watches at once.
-      for (var i = 0; i < 3; i++) {
-        final result = await page(isAnime: true, status: status, offset: offset, limit: maxPage);
-        for (final e in result.page.entries) {
-          final mal = e.malId;
-          if (mal == null || e.releaseState == ReleaseState.finished) continue;
-          out.add(AiringCandidate(
-            malId: mal,
-            title: e.title,
-            status: status == ListEntryStatus.current ? 'watching' : 'plan_to_watch',
-            imageUrl: e.imageUrl,
-            numEpisodes: e.total,
-            airingStatus: switch (e.releaseState) {
-              ReleaseState.releasing => 'currently_airing',
-              ReleaseState.notYetReleased => 'not_yet_aired',
-              _ => null,
-            },
-          ));
-        }
-        if (!result.page.hasMore) break;
-        offset += result.page.entries.length;
+    final id = await userId();
+    var offset = 0;
+    // Watching and Plan to watch in one list, 500 entries a page.
+    for (var i = 0; i < 4; i++) {
+      final json = await http.getJson('/library-entries',
+          query: {
+            ..._params(id, true, null),
+            'filter[status]': 'current,planned',
+            'page[limit]': '$libraryPage',
+            'page[offset]': '$offset',
+          },
+          auth: true);
+      final result = parsePage(json, isAnime: true, titleLang: Preferences.general.preferredTitle.name);
+      for (final e in result.page.entries) {
+        final mal = e.malId;
+        if (mal == null || e.releaseState == ReleaseState.finished) continue;
+        out.add(AiringCandidate(
+          malId: mal,
+          title: e.title,
+          status: e.status == ListEntryStatus.current ? 'watching' : 'plan_to_watch',
+          imageUrl: e.imageUrl,
+          numEpisodes: e.total,
+          airingStatus: switch (e.releaseState) {
+            ReleaseState.releasing => 'currently_airing',
+            ReleaseState.notYetReleased => 'not_yet_aired',
+            _ => null,
+          },
+        ));
       }
+      if (!result.page.hasMore) break;
+      offset += result.page.entries.length;
     }
     return out;
   }
