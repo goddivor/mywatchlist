@@ -56,11 +56,11 @@ void main() {
       expect(m.sort, '-chapterCount');
     });
 
-    test('a text search keeps the order picked, relevance without one', () {
+    test('a text search keeps the order picked, members without one', () {
       final sorted = const KitsuMediaQuery(isAnime: true, sort: '-userCount').withText('naruto');
       expect(sorted.params(limit: 20, offset: 0)['sort'], '-userCount');
       final relevance = const KitsuMediaQuery(isAnime: true).withText('naruto');
-      expect(relevance.params(limit: 20, offset: 0).containsKey('sort'), isFalse);
+      expect(relevance.params(limit: 20, offset: 0)['sort'], '-userCount');
     });
   });
 

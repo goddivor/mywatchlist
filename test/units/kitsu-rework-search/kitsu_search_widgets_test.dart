@@ -102,7 +102,7 @@ void main() {
       await tester.pump();
       expect(find.byType(KitsuTitleCard), findsWidgets);
       expect(fake.requests, hasLength(1));
-      expect(fake.requests.single.url.queryParameters.containsKey('sort'), isFalse, reason: 'relevance');
+      expect(fake.requests.single.url.queryParameters['sort'], '-userCount', reason: 'members first');
       await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -4000));
       await tester.pump();
       await tester.pump();

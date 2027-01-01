@@ -111,12 +111,17 @@ class KitsuMediaQuery {
   String get path => isAnime ? '/anime' : '/manga';
 
   /// Request parameters for the page starting at [offset]. [sort] is sent with a text too (an
-  /// order the user picked); a text search without one is in Kitsu's order of relevance, which
-  /// already puts the well known titles first. [mappings] asks for the titles' external ids.
+  /// order the user picked); a text search without one is sorted by members: Kitsu's relevance
+  /// puts obscure titles first ("spike": Utsu Musume Sayuri and My Little Pony before Cowboy
+  /// Bebop) while the most followed matches are what people look for. [mappings] asks for the
+  /// titles' external ids.
   Map<String, String> params({required int limit, required int offset, bool mappings = true}) => {
         for (final f in filters.entries) 'filter[${f.key}]': f.value,
         if (text != null) 'filter[text]': text!,
-        if (sort != null) 'sort': sort!,
+        if (sort != null)
+          'sort': sort!
+        else if (text != null)
+          'sort': '-userCount',
         if (mappings) ...{
           'include': 'mappings',
           'fields[mappings]': 'externalSite,externalId',

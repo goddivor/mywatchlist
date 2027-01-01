@@ -70,11 +70,12 @@ void main() {
       expect(params['page[offset]'], '30');
     });
 
-    test('a text search is in Kitsu\'s relevance unless an order is picked', () {
+    test('a text search is sorted by members unless an order is picked', () {
       final query = const KitsuMediaQuery(isAnime: false).withText(' naruto ');
       final params = query.params(limit: 20, offset: 0);
       expect(params['filter[text]'], 'naruto');
-      expect(params.containsKey('sort'), isFalse);
+      // Kitsu's relevance puts obscure titles first: the most followed matches come first.
+      expect(params['sort'], '-userCount');
       expect(query.path, '/manga');
       final sorted = const KitsuMediaQuery(isAnime: false, sort: 'popularityRank').withText('naruto');
       expect(sorted.params(limit: 20, offset: 0)['sort'], 'popularityRank');
