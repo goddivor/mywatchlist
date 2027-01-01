@@ -400,9 +400,9 @@ class _KitsuWatchOrderScreenState extends State<KitsuWatchOrderScreen> {
         : graph.rateLimited
         ? s.Kre_Rate_Limited
         : graph.failed
-            ? s.Alft_Partial_Failed
+            ? s.Kre_Partial_Failed
             : graph.bounded
-                ? s.Alft_Bounded(graph.nodes.length)
+                ? s.Kre_Bounded(graph.nodes.length)
                 : null;
     final canRetry = graph.rateLimited || graph.failed;
 
@@ -448,7 +448,7 @@ class _KitsuWatchOrderScreenState extends State<KitsuWatchOrderScreen> {
                         padding: const EdgeInsetsDirectional.only(end: 8),
                         child: _CircleActionButton(
                           icon: Icons.share_outlined,
-                          tooltip: order.kind == KitsuRelationKind.manga ? s.Alft_Share_Read_Order : s.Alr_Share_Order,
+                          tooltip: order.kind == KitsuRelationKind.manga ? s.Kre_Share_Read_Order : s.Kre_Share_Order,
                           onPressed: () => _share(order),
                         ),
                       ),
@@ -2463,7 +2463,7 @@ class _TimelineLoadingView extends StatelessWidget {
     final statusLabel = foundCount > 0
         ? S.current.Rel_Found_Titles(foundCount)
         : manga
-            ? S.current.Alft_Loading_Read_Order
+            ? S.current.Kre_Loading_Read_Order
             : S.current.Rel_Loading_Order;
 
     return Semantics(

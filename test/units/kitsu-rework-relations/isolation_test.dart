@@ -22,6 +22,8 @@ void main() {
     test('no other tracker in ${f.path}', () {
       final source = f.readAsStringSync();
       expect([for (final m in forbidden.allMatches(source)) m.group(0)], isEmpty);
+      expect(RegExp(r'\bS\.(current|of\(context\))\.Al[a-z]*_|\bs\.Al[a-z]*_').hasMatch(source), isFalse,
+          reason: 'Kitsu has its own strings, never an AniList unit\'s');
       for (final host in ['myanimelist.net', 'anilist.co', 'api.simkl', 'jikan']) {
         expect(source.contains(host), isFalse, reason: host);
       }

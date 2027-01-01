@@ -19,8 +19,8 @@ String kitsuDetourLabel(String? relationType) {
     'alternative' || 'alternative_setting' || 'alternative_version' => s.Rel_Alternative,
     'summary' => s.Rel_Recap,
     'character' => s.Rel_Character,
-    'source' => s.Alr_Source,
-    'adaptation' => s.Alr_Adaptation,
+    'source' => s.Kre_Source,
+    'adaptation' => s.Kre_Adaptation,
     _ => s.Rel_Other,
   };
 }
@@ -81,7 +81,7 @@ String kitsuMetaSubtitle(KitsuRelationEntry entry, {bool includeRelationType = f
   if (entry.isMovie) {
     if (kitsuDurationLabel(entry.runtime) case final d?) parts.add(d);
   } else if (units != null && units > 0) {
-    parts.add(entry.isAnime ? s.Rel_Ep_Short(units) : s.Alr_Chapters_Short(units));
+    parts.add(entry.isAnime ? s.Rel_Ep_Short(units) : s.Kre_Chapters_Short(units));
   }
   return parts.where((p) => p.isNotEmpty).join(' · ');
 }
@@ -142,7 +142,7 @@ String kitsuDetourSummary(KitsuDetourGroup group, KitsuStatusOf statusOf) {
     ...kinds,
     if (done > 0)
       group.entries.first.kind == KitsuRelationKind.manga
-          ? S.current.Alft_Read_Of(done, group.entries.length)
+          ? S.current.Kre_Read_Of(done, group.entries.length)
           : S.current.Rel_Watched_Of(done, group.entries.length),
   ].join(' · ');
 }

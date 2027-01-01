@@ -644,8 +644,8 @@ class _KitsuRelationGraphScreenState extends State<KitsuRelationGraphScreen>
           text: _data.rateLimited
               ? S.current.Kre_Rate_Limited
               : (_graph?.failed ?? false)
-                  ? S.current.Alft_Partial_Failed
-                  : S.current.Alft_Bounded(_data.nodes.length),
+                  ? S.current.Kre_Partial_Failed
+                  : S.current.Kre_Bounded(_data.nodes.length),
           onRetry: _data.rateLimited || (_graph?.failed ?? false) ? () => _load(force: true) : null,
         ),
         Expanded(child: graph),

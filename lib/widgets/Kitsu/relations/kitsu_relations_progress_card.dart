@@ -104,7 +104,7 @@ class KitsuRelationsProgressCard extends StatelessWidget {
   }
 
   String? _formatUnitsLabel(S s, {required bool manga}) {
-    String seen(int n) => manga ? s.Alft_Chapters_Read(n) : s.Rel_Eps_Watched(n);
+    String seen(int n) => manga ? s.Kre_Chapters_Read(n) : s.Rel_Eps_Watched(n);
     if (progress.totalUnits <= 0) {
       if (progress.watchedUnits > 0) return seen(progress.watchedUnits);
       return null;
@@ -116,7 +116,7 @@ class KitsuRelationsProgressCard extends StatelessWidget {
       return seen(progress.watchedUnits);
     }
     return manga
-        ? s.Alft_Chapters_Progress(progress.watchedUnits, progress.totalUnits)
+        ? s.Kre_Chapters_Progress(progress.watchedUnits, progress.totalUnits)
         : s.Rel_Eps_Progress(progress.watchedUnits, progress.totalUnits);
   }
 
@@ -129,7 +129,7 @@ class KitsuRelationsProgressCard extends StatelessWidget {
     if (upNext != null) {
       final String statusLabel;
       if (progress.upNextIsWatching) {
-        statusLabel = order.kind == KitsuRelationKind.manga ? s.Alft_Continue_Reading : s.Rel_Continue_Watching;
+        statusLabel = order.kind == KitsuRelationKind.manga ? s.Kre_Continue_Reading : s.Rel_Continue_Watching;
       } else if (progress.upNextIsUpcoming) {
         statusLabel = s.Rel_Coming_Next;
       } else {
