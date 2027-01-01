@@ -2,17 +2,33 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 
-/// Loads one AniList home section: what [peek] already holds shows at once (a kept answer,
-/// coming back to the home or scrolling back to the section); otherwise [loading] until
-/// [load] answers, a "Try again" card when it fails and [builder] with the data. A new
+/// Prefix of every AniList key in the app's shared home cache ([HomeSectionCache]); a pull to
+/// refresh of the AniList home drops them all.
+const String anilistHomeCachePrefix = 'anilist:';
+
+/// Loads one AniList home section through the app's shared home cache, like Simkl's and
+/// MyAnimeList's homes: with [maxAge], the answer is kept in [HomeSectionCache] under
+/// [cacheKey] (which carries the account, the title language and the adult setting), so
+/// coming back to the home, switching tabs or scrolling back to the section shows it at once
+/// and asks nothing until it is older than [maxAge] or the user pulls to refresh. What [peek]
+/// holds also shows at once (the rows cut from the kept AniList list). Otherwise [loading]
+/// until [load] answers, a "Try again" card when it fails and [builder] with the data. A new
 /// [refresh] value reloads with `force` and keeps the old data on screen until the new answer
-/// comes; a new [cacheKey] starts over.
+/// comes; a new [cacheKey] starts over. Nothing reloads on a rebuild.
 class AnilistHomeAsync<T extends Object> extends StatefulWidget {
   final String cacheKey;
+
+  /// How long the answer is kept in [HomeSectionCache]; null = not kept there ([peek] only).
+  final Duration? maxAge;
   final int refresh;
   final T? Function()? peek;
   final Future<T> Function(bool force) load;
+
+  /// The section leaves the screen while [load] runs (a fling passed it): drops what it asked
+  /// that was not sent yet.
+  final VoidCallback? onCancel;
   final Widget loading;
   final Widget Function(BuildContext context, T data) builder;
 
@@ -23,6 +39,8 @@ class AnilistHomeAsync<T extends Object> extends StatefulWidget {
     required this.loading,
     required this.builder,
     this.peek,
+    this.maxAge,
+    this.onCancel,
     this.refresh = 0,
   });
 
@@ -34,6 +52,13 @@ class _AnilistHomeAsyncState<T extends Object> extends State<AnilistHomeAsync<T>
   T? _data;
   bool _failed = false;
   int _token = 0;
+  bool _loadingNow = false;
+
+  @override
+  void dispose() {
+    if (_loadingNow) widget.onCancel?.call();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -56,10 +81,12 @@ class _AnilistHomeAsyncState<T extends Object> extends State<AnilistHomeAsync<T>
   Future<void> _start({required bool force}) async {
     // A load still running is for an older key or request: its answer must not land here.
     final token = ++_token;
+    final key = widget.cacheKey;
+    final maxAge = widget.maxAge;
     if (!force) {
-      T? kept;
+      T? kept = maxAge == null ? null : HomeSectionCache.fresh<T>(key, maxAge);
       try {
-        kept = widget.peek?.call();
+        kept ??= widget.peek?.call();
       } catch (_) {}
       if (kept != null) {
         _data = kept;
@@ -68,14 +95,18 @@ class _AnilistHomeAsyncState<T extends Object> extends State<AnilistHomeAsync<T>
       }
     }
     if (_failed && mounted) setState(() => _failed = false);
+    _loadingNow = true;
     try {
       final data = await widget.load(force);
+      if (token == _token) _loadingNow = false;
+      if (maxAge != null) HomeSectionCache.put(key, data);
       if (!mounted || token != _token) return;
       setState(() {
         _data = data;
         _failed = false;
       });
     } catch (_) {
+      if (token == _token) _loadingNow = false;
       if (!mounted || token != _token) return;
       setState(() => _failed = _data == null);
     }

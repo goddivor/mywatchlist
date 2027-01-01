@@ -10,11 +10,13 @@ import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart' show AnilistActivity, AnilistReview;
 import 'package:mywatchlist/user/Anilist/anilist_home_preferences.dart';
+import 'package:mywatchlist/user/Anilist/anilist_quick_add.dart' show AnilistListStatuses;
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_chips.dart' show openAnilistBrowse;
 import 'package:mywatchlist/widgets/Anilist/anilist_thread_tile.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_user_list_adapter.dart';
 import 'package:mywatchlist/widgets/Anilist/calendar/anilist_calendar_page.dart';
+import 'package:mywatchlist/widgets/Anilist/cards/anilist_title_card.dart';
 import 'package:mywatchlist/widgets/Anilist/home/anilist_following_preview.dart';
 import 'package:mywatchlist/widgets/Anilist/home/anilist_home_async.dart';
 import 'package:mywatchlist/widgets/Anilist/home/anilist_home_card.dart';
@@ -27,6 +29,7 @@ import 'package:mywatchlist/widgets/Anilist/media/anilist_media_format.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_activity_feed.dart';
 import 'package:mywatchlist/widgets/Anilist/social/anilist_reviews_feed.dart' show openAnilistReviews;
 import 'package:mywatchlist/widgets/Anilist/social/anilist_forum_common.dart' show AnilistSkeleton;
+import 'package:mywatchlist/widgets/home/home_sections.dart' show HomeSectionCache;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 /// The AniList catalogue query of a section (trending, seasons, top rated, popular,
@@ -173,7 +176,12 @@ class _Ctx {
 
   Widget get skeleton => AnilistHomeRowSkeleton(cardWidth: cardWidth, cardHeight: cardHeight);
 
-  /// One home part parsed by [parse] (null = the part failed).
+  /// The key of [key] in the shared home cache: the account, title language and adult setting
+  /// are part of it.
+  String cacheKey(String key) => '$anilistHomeCachePrefix${service.homeScope()}:$key';
+
+  /// One home part parsed by [parse] (null = the part failed), kept [maxAge] in the shared home
+  /// cache; the parts asked together go out in one request.
   Widget part<T extends Object>({
     required String key,
     required String Function(bool adult) build,
@@ -184,12 +192,10 @@ class _Ctx {
     Duration maxAge = const Duration(minutes: 30),
   }) {
     return AnilistHomeAsync<T>(
-      cacheKey: key,
+      cacheKey: cacheKey(key),
+      maxAge: maxAge,
       refresh: refresh,
-      peek: () {
-        final feed = service.peekHomePart(key, maxAge: maxAge);
-        return feed == null ? null : parse(feed);
-      },
+      onCancel: () => service.releasePart(key),
       load: (force) async {
         final feed = await service.homePart(key, build, auth: auth, maxAge: maxAge, force: force);
         return parse(feed) ?? (throw feed.batch.errors[AnilistHomeParts.one] ?? StateError('No data'));
@@ -199,7 +205,9 @@ class _Ctx {
     );
   }
 
-  /// One row of the user's list ([category]) computed by [pick].
+  /// One row of the user's list ([category]) computed by [pick]. The list is read once for
+  /// every section (and the status corner of every card): a list just read feeds the status
+  /// cache.
   Widget list<T extends Object>({
     required String key,
     required String category,
@@ -214,11 +222,20 @@ class _Ctx {
         final kept = lists.keptEntries(category);
         return kept == null ? null : pick(kept);
       },
-      load: (force) async => pick(await lists.all(category, force: force)),
+      load: (force) async => pick(await anilistHomeList(lists, category, force: force)),
       loading: loading,
       builder: builder,
     );
   }
+}
+
+/// The user's AniList list of [category] ([AnilistListService.all], shared with My List and
+/// every home section); a new read feeds the status corner of every title card.
+Future<List<ListEntryView>> anilistHomeList(AnilistListService lists, String category, {bool force = false}) async {
+  final kept = lists.keptEntries(category);
+  final entries = await lists.all(category, force: force);
+  if (!identical(kept, entries)) AnilistListStatuses.replaceAll(category, entries, owner: lists.owner);
+  return entries;
 }
 
 /// Header over a body, with MyAnimeList's vertical spacing.
@@ -268,12 +285,12 @@ class _Catalogue extends StatelessWidget {
       body: c.part<List<AnilistMedia>>(
         key: 'media:${query.key}#$count',
         maxAge: const Duration(hours: 1),
-        build: (adult) => AnilistFeedsService.mediaPart(query, count, adult: adult),
+        build: (adult) => AnilistFeedsService.mediaPart(query, count, adult: adult, fields: AnilistFeedsService.cardFields),
         parse: (feed) => feed.media(AnilistHomeParts.one),
         loading: c.skeleton,
         builder: (context, items) => items.isEmpty
             ? _empty(context, icon: Icons.movie_filter_outlined)
-            : AnilistHomeRow.media(items, cardWidth: c.cardWidth, cardHeight: c.cardHeight),
+            : AnilistTitleRow.media(items, cardWidth: c.cardWidth, cardHeight: c.cardHeight),
       ),
     );
   }
@@ -300,7 +317,7 @@ class _AiringToday extends StatelessWidget {
       ),
       body: c.part<List<AnilistMedia>>(
         key: 'airing:${start.year}-${start.month}-${start.day}',
-        build: (_) => AnilistFeedsService.airingPart(start, end),
+        build: (_) => AnilistFeedsService.airingPart(start, end, fields: AnilistFeedsService.cardFields),
         parse: (feed) {
           final all = feed.airing(AnilistHomeParts.one);
           if (all == null) return null;
@@ -314,7 +331,7 @@ class _AiringToday extends StatelessWidget {
         builder: (context, items) {
           if (items.isEmpty) return _empty(context, icon: Icons.event_busy_outlined, text: S.of(context).Cal_Empty_Day);
           final shown = items.take(c.section.itemCount).toList();
-          return AnilistHomeRow.media(
+          return AnilistTitleRow.media(
             shown,
             cardWidth: c.cardWidth,
             cardHeight: c.cardHeight,
@@ -351,24 +368,30 @@ class _Week extends StatelessWidget {
     void open() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AnilistCalendarPage()));
     final title = c.title(now);
     const maxAge = Duration(minutes: 30);
-    String build(List<int> ids) => AnilistFeedsService.airingPart(start, end, mediaIds: ids);
+    String build(List<int> ids) =>
+        AnilistFeedsService.airingPart(start, end, mediaIds: ids, fields: AnilistFeedsService.cardFields);
     return AnilistHomeAsync<Map<int, List<AnilistWeekItem>>>(
-      cacheKey: 'week:${start.day}',
+      cacheKey: c.cacheKey('week:${start.year}-${start.month}-${start.day}'),
       refresh: c.refresh,
       peek: () {
         final entries = c.lists.keptEntries('anime');
         if (entries == null) return null;
         final ids = anilistWeekIdsOf(entries, end);
         if (ids.isEmpty) return const {};
-        final schedule = c.service.peekHomePart(_key(start, ids), maxAge: maxAge)?.schedule(AnilistHomeParts.one);
+        final schedule = HomeSectionCache.fresh<List<AnilistMedia>>(c.cacheKey(_key(start, ids)), maxAge);
         return schedule == null ? null : anilistGroupWeek(schedule, _statuses(entries), now: now);
       },
       load: (force) async {
-        final entries = await c.lists.all('anime', force: force);
+        final entries = await anilistHomeList(c.lists, 'anime', force: force);
         final ids = anilistWeekIdsOf(entries, end);
         if (ids.isEmpty) return const {};
-        final feed = await c.service.homePart(_key(start, ids), (_) => build(ids), maxAge: maxAge, force: force);
-        final schedule = feed.schedule(AnilistHomeParts.one) ?? (throw StateError('No schedule'));
+        final key = c.cacheKey(_key(start, ids));
+        var schedule = force ? null : HomeSectionCache.fresh<List<AnilistMedia>>(key, maxAge);
+        if (schedule == null) {
+          final feed = await c.service.homePart(_key(start, ids), (_) => build(ids), maxAge: maxAge, force: force);
+          schedule = feed.schedule(AnilistHomeParts.one) ?? (throw StateError('No schedule'));
+          HomeSectionCache.put(key, schedule);
+        }
         return anilistGroupWeek(schedule, _statuses(entries), now: now);
       },
       loading: AnilistWeekStrip(title: title, byDay: null, now: now, onOpen: open),
@@ -459,6 +482,11 @@ class _AnilistUpNextRowState extends State<AnilistUpNextRow> {
     _removed.removeWhere((id) => !incoming.containsKey(id));
   }
 
+  void _keep(ListEntryView saved) {
+    _saved[saved.id] = saved;
+    AnilistListStatuses.put(saved);
+  }
+
   void _failed(Object e) {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(anilistWriteError(e))));
@@ -468,7 +496,7 @@ class _AnilistUpNextRowState extends State<AnilistUpNextRow> {
     setState(() => _busy.add(e.id));
     try {
       final saved = await (widget.step?.call(e) ?? _adapter.step(e, 1));
-      if (mounted) setState(() => _saved[e.id] = saved);
+      if (mounted) setState(() => _keep(saved));
     } catch (err) {
       _failed(err);
     } finally {
@@ -491,10 +519,11 @@ class _AnilistUpNextRowState extends State<AnilistUpNextRow> {
         return;
       case AnilistEditRemoved():
         widget.lists.put(e, removed: true);
+        AnilistListStatuses.remove(e.id, e.category);
         setState(() => _removed.add(e.id));
       case AnilistEditSaved(detail: final detail):
         final updated = _adapter.applyDetail(e, detail);
-        setState(() => _saved[e.id] = updated);
+        setState(() => _keep(updated));
     }
   }
 
@@ -505,7 +534,7 @@ class _AnilistUpNextRowState extends State<AnilistUpNextRow> {
       for (final e in widget.entries)
         if (!_removed.contains(e.id)) _saved[e.id] ?? e,
     ];
-    return AnilistHomeRow(
+    return AnilistTitleRow(
       itemCount: shown.length,
       cardWidth: widget.cardWidth,
       cardHeight: widget.cardHeight,
@@ -515,10 +544,9 @@ class _AnilistUpNextRowState extends State<AnilistUpNextRow> {
         final band = anilistUpNextBand(e, now);
         final next = e.progress + 1;
         final busy = _busy.contains(e.id);
-        return AnilistHomeCard(
+        return AnilistTitleCard.entry(
+          e,
           key: ValueKey('next:${e.category}:${e.id}'),
-          title: e.title,
-          coverUrl: e.imageUrl,
           progress: e.total > 0 ? e.progress / e.total : null,
           band: done ? null : band.label,
           action: busy
@@ -564,17 +592,15 @@ class _Recent extends StatelessWidget {
         loading: c.skeleton,
         builder: (context, entries) => entries.isEmpty
             ? _empty(context, text: S.of(context).Hw_Empty_List)
-            : AnilistHomeRow(
+            : AnilistTitleRow(
                 itemCount: entries.length,
                 cardWidth: c.cardWidth,
                 cardHeight: c.cardHeight,
                 itemBuilder: (context, i) {
                   final e = entries[i];
-                  return AnilistHomeCard(
+                  return AnilistTitleCard.entry(
+                    e,
                     key: ValueKey('recent:${e.id}'),
-                    title: e.title,
-                    coverUrl: e.imageUrl,
-                    score: e.meanScore == null ? null : (e.meanScore! * 10).round(),
                     progress: e.total > 0 ? e.progress / e.total : null,
                     onTap: () => openAnilistMediaPage(context, id: e.id, title: e.title, coverUrl: e.imageUrl),
                   );
@@ -601,7 +627,8 @@ class _ForYou extends StatelessWidget {
         key: 'forYou',
         auth: true,
         maxAge: const Duration(hours: 1),
-        build: (_) => AnilistFeedsService.recommendationsPart(fromMyList: true, perPage: 50),
+        build: (_) => AnilistFeedsService.recommendationsPart(
+            fromMyList: true, perPage: 50, fields: AnilistFeedsService.cardFields),
         parse: (feed) => feed
             .recommendations(AnilistHomeParts.one, notOnList: true)
             ?.map((r) => r.to)
@@ -610,7 +637,7 @@ class _ForYou extends StatelessWidget {
         loading: c.skeleton,
         builder: (context, items) => items.isEmpty
             ? _empty(context, icon: Icons.auto_awesome_outlined)
-            : AnilistHomeRow.media(items, cardWidth: c.cardWidth, cardHeight: c.cardHeight),
+            : AnilistTitleRow.media(items, cardWidth: c.cardWidth, cardHeight: c.cardHeight),
       ),
     );
   }
@@ -630,7 +657,7 @@ class _Recommendations extends StatelessWidget {
       body: c.part<List<AnilistRecommendationPair>>(
         key: 'recommendations:$count',
         maxAge: const Duration(minutes: 15),
-        build: (_) => AnilistFeedsService.recommendationsPart(perPage: count),
+        build: (_) => AnilistFeedsService.recommendationsPart(perPage: count, fields: AnilistFeedsService.cardFields),
         parse: (feed) => feed.recommendations(AnilistHomeParts.one),
         loading: SizedBox(height: AnilistRecommendationPairRow.height, child: c.skeleton),
         builder: (context, items) =>
@@ -689,13 +716,12 @@ class _Birthdays extends StatelessWidget {
 
     final title = c.title(now);
     return AnilistHomeAsync<List<AnilistPersonCard>>(
-      cacheKey: 'birthdays:$day:$count',
+      cacheKey: c.cacheKey('birthdays:$day:$count'),
+      maxAge: _maxAge,
       refresh: c.refresh,
-      peek: () {
-        final a = c.service.peekHomePart(characters, maxAge: _maxAge);
-        final b = c.service.peekHomePart(staff, maxAge: _maxAge);
-        return a == null || b == null ? null : merge(a, b);
-      },
+      onCancel: () => c.service
+        ..releasePart(characters)
+        ..releasePart(staff),
       load: (force) async {
         final answers = await Future.wait([
           c.service.homePart(characters, (_) => AnilistFeedsService.peoplePart(staff: false, birthday: true, perPage: count),
