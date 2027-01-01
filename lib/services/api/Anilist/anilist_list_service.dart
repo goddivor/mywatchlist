@@ -254,6 +254,7 @@ ListEntryView anilistApplyDetail(ListEntryView view, AnilistListEntry detail) =>
       broadcast: view.broadcast,
       nextEpisode: view.nextEpisode,
       nextAiringAt: view.nextAiringAt,
+      ownSchedule: view.ownSchedule,
       tags: view.tags,
       episodeSeconds: view.episodeSeconds,
       startSeason: view.startSeason,
@@ -347,6 +348,9 @@ List<AnilistRow> parseAnilistRows(List<dynamic> entries,
       broadcast: slot,
       nextEpisode: isAnime ? media.nextEpisode : null,
       nextAiringAt: isAnime ? nextAt : null,
+      // AniList's own `nextAiringEpisode` gives the airing line and the countdown: the cards
+      // never ask the shared schedule (LiveChart) for an AniList row.
+      ownSchedule: true,
       // AniList's `duration` is minutes per episode: the list header's "time left".
       episodeSeconds: isAnime ? toInt(mediaRaw['duration']) * 60 : 0,
       startSeason: text(mediaRaw['season'])?.toLowerCase(),

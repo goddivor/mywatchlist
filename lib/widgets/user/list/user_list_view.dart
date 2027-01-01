@@ -98,8 +98,11 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   VoidCallback? _unregisterBack;
   ShellBackInterceptorScope? _backScope;
 
-  /// Selection mode exists for the user's own MAL list (the writes are MAL's).
-  bool get _canSelect => _adapter is MalUserListAdapter && (_adapter as MalUserListAdapter).isSelf;
+  /// Selection mode exists for the user's own MAL list (the writes are MAL's) and for a
+  /// tracker that writes its own ([UserListAdapter.selectable]).
+  bool get _canSelect => _adapter is MalUserListAdapter
+      ? (_adapter as MalUserListAdapter).isSelf
+      : _adapter.selectable;
 
   UserListAdapter get _adapter => widget.adapter;
 
@@ -426,8 +429,13 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
       initialTab: tab,
       options: ListSortFilterOptions(
         sorts: _adapter.sortOptions(_category),
-        facets: facetsFor(visible.loaded, isAnime: _isAnime),
-        matchCount: (f) => filterEntries(visible.loaded, f, query: _search.text).length,
+        facets: [
+          ..._adapter.extraFacets(_category, visible.loaded),
+          ...facetsFor(visible.loaded, isAnime: _isAnime),
+        ],
+        matchCount: (f) => filterEntries(visible.loaded, f,
+                query: _search.text, extraValues: _adapter.facetValues)
+            .length,
         hasMorePages: visible.hasMore,
       ),
     );
@@ -783,6 +791,13 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   }
 
   Future<void> _bulkEdit(List<ListEntryView> picked) async {
+    if (_adapter is! MalUserListAdapter) {
+      await _adapter.bulkEdit(context, picked, onSaved: (old, saved) {
+        if (mounted) _applyChange(saved, old: old);
+      });
+      if (mounted) _selection.stop();
+      return;
+    }
     final edit = await showBulkEditSheet(
       context,
       entries: picked,
@@ -806,6 +821,13 @@ class _UserListViewState extends State<UserListView> with TickerProviderStateMix
   }
 
   Future<void> _bulkRemove(List<ListEntryView> picked) async {
+    if (_adapter is! MalUserListAdapter) {
+      await _adapter.bulkRemove(context, picked, onRemoved: (e) {
+        if (mounted) _removeEverywhere(e);
+      });
+      if (mounted) _selection.stop();
+      return;
+    }
     if (!await confirmBulkRemove(context, picked.length) || !mounted) return;
     final writer = MalBulkWriter(cache: _cache);
     await runBulkWithProgress(
