@@ -19,38 +19,110 @@ import 'package:mywatchlist/widgets/graph/anime_graph_data.dart';
 import 'package:mywatchlist/widgets/graph/graph_share.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
-/// The relation graph data of an AniList franchise: every title a node, the relations as edges
-/// (AniList's words, the generic graph's).
-AnimeGraphData anilistGraphData(AnilistFranchiseGraph graph) {
+/// Relations the graph draws, as MAL's graph walk follows them (`AnimeGraphBuilder`): `other`
+/// only from the opened title, `character` never. AniList also has the other media type's
+/// titles (`source`, `adaptation`, a manga `alternative_version` or `spin_off`): those are
+/// drawn from the first title that reaches them, as any other node.
+const Set<String> _graphFollowed = {
+  'alternative_setting',
+  'sequel',
+  'prequel',
+  'alternative_version',
+  'side_story',
+  'parent_story',
+  'summary',
+  'full_story',
+  'contains',
+  'spin_off',
+  'source',
+  'adaptation',
+};
+
+bool _graphValid(String word, {required bool includeOthers}) =>
+    _graphFollowed.contains(word) || (includeOthers && word == 'other');
+
+/// The edges of the graph, walked from [rootId] over the franchise's relations with MAL's
+/// algorithm (`AnimeGraphBuilder`, mwl-rust-api's `get_related_anime_with_graph`): a title's
+/// relations to titles that are not nodes yet, then its neighbours' relations to titles still
+/// unknown, each walked in turn. A relation to a title already placed is not drawn, so
+/// AniList's reverse relation (B → A `prequel` for A → B `sequel`) and the light novel every
+/// season points to appear once. One edge per pair of titles.
+List<AnilistRelationEdge> anilistGraphEdges(AnilistFranchiseGraph graph, int rootId) {
+  final from = <int, List<AnilistRelationEdge>>{};
+  for (final e in graph.edges) {
+    if (e.fromId == e.toId || !graph.nodes.containsKey(e.fromId) || !graph.nodes.containsKey(e.toId)) continue;
+    from.putIfAbsent(e.fromId, () => []).add(e);
+  }
+  final placed = <int>{};
+  final result = <AnilistRelationEdge>[];
+  final pairs = <(int, int)>{};
+
+  List<AnilistRelationEdge> edgesOf(int id, {required bool includeOthers}) => [
+        for (final e in from[id] ?? const <AnilistRelationEdge>[])
+          if (_graphValid(e.relationType, includeOthers: includeOthers)) e,
+      ];
+  List<AnilistRelationEdge> unvisited(List<AnilistRelationEdge> list) => [
+        for (final e in list)
+          if (!placed.contains(e.toId)) e,
+      ];
+  void add(AnilistRelationEdge e) {
+    final pair = e.fromId < e.toId ? (e.fromId, e.toId) : (e.toId, e.fromId);
+    if (pairs.add(pair)) result.add(e);
+  }
+
+  void visit(int id, {required bool includeOthers}) {
+    placed.add(id);
+    final ring = unvisited(edgesOf(id, includeOthers: includeOthers));
+    final combined = [
+      for (final e in ring) ...edgesOf(e.toId, includeOthers: false),
+    ];
+    ring.forEach(add);
+    placed.addAll(ring.map((e) => e.toId));
+    for (final e in unvisited(combined)) {
+      add(e);
+      if (placed.contains(e.toId)) continue; // reached meanwhile: already walked
+      visit(e.toId, includeOthers: false);
+    }
+  }
+
+  if (graph.nodes.containsKey(rootId)) visit(rootId, includeOthers: true);
+  return result;
+}
+
+/// The relation graph data of an AniList franchise, as MAL's graph: the titles reached from
+/// [rootId] (the opened title; the franchise's root by default) through [anilistGraphEdges].
+AnimeGraphData anilistGraphData(AnilistFranchiseGraph graph, {int? rootId}) {
+  final root = rootId != null && graph.nodes.containsKey(rootId) ? rootId : graph.rootId;
+  final walked = anilistGraphEdges(graph, root);
+  final ids = <int>{root, for (final e in walked) ...[e.fromId, e.toId]};
   final nodes = <int, GraphNodeData>{
     for (final n in graph.nodes.values)
-      n.id: GraphNodeData(
-        id: n.id,
-        title: n.title,
-        imageUrl: n.posterUrl,
-        mediaType: anilistMediaType(n.format),
-        status: switch (n.status) {
-          'FINISHED' => 'finished_airing',
-          'RELEASING' => 'currently_airing',
-          'NOT_YET_RELEASED' => 'not_yet_aired',
-          _ => null,
-        },
-        year: n.date.year,
-        season: !n.isAnime ? null : switch (n.date.month) {
-          1 || 2 || 3 => 'winter',
-          4 || 5 || 6 => 'spring',
-          7 || 8 || 9 => 'summer',
-          10 || 11 || 12 => 'fall',
-          _ => null,
-        },
-      ),
+      if (ids.contains(n.id))
+        n.id: GraphNodeData(
+          id: n.id,
+          title: n.title,
+          imageUrl: n.posterUrl,
+          mediaType: anilistMediaType(n.format),
+          status: switch (n.status) {
+            'FINISHED' => 'finished_airing',
+            'RELEASING' => 'currently_airing',
+            'NOT_YET_RELEASED' => 'not_yet_aired',
+            _ => null,
+          },
+          year: n.date.year,
+          season: !n.isAnime ? null : switch (n.date.month) {
+            1 || 2 || 3 => 'winter',
+            4 || 5 || 6 => 'spring',
+            7 || 8 || 9 => 'summer',
+            10 || 11 || 12 => 'fall',
+            _ => null,
+          },
+        ),
   };
-  final edges = <GraphEdgeData>{
-    for (final e in graph.edges)
-      if (e.fromId != e.toId && nodes.containsKey(e.fromId) && nodes.containsKey(e.toId))
-        GraphEdgeData(e.fromId, e.toId, GraphRelation.parse(e.relationType)),
-  };
-  return AnimeGraphData(nodes, edges.toList(), complete: graph.complete, rateLimited: graph.rateLimited);
+  final edges = [
+    for (final e in walked) GraphEdgeData(e.fromId, e.toId, GraphRelation.parse(e.relationType)),
+  ];
+  return AnimeGraphData(nodes, edges, complete: graph.complete, rateLimited: graph.rateLimited);
 }
 
 enum _LoadState { loading, ready, empty, failed, rateLimited }
@@ -82,6 +154,9 @@ class AnilistRelationGraphScreen extends StatefulWidget {
 class _AnilistRelationGraphScreenState extends State<AnilistRelationGraphScreen>
     with SingleTickerProviderStateMixin {
   static const double _focusScale = 0.8;
+
+  /// The smallest scale a graph opens at: its labels stay readable.
+  static const double _minOpenScale = 0.6;
   static const double _pad = 40;
 
   /// The share strip stays dark in every theme: the logo asset is drawn on black.
@@ -165,7 +240,8 @@ class _AnilistRelationGraphScreenState extends State<AnilistRelationGraphScreen>
   }
 
   void _show(AnilistFranchiseGraph graph) {
-    final data = anilistGraphData(graph);
+    final data = anilistGraphData(graph,
+        rootId: graph.nodes.containsKey(widget.mediaId) ? widget.mediaId : graph.rootId);
     setState(() {
       _graph = graph;
       _data = data;
@@ -195,12 +271,9 @@ class _AnilistRelationGraphScreenState extends State<AnilistRelationGraphScreen>
   /// Builds the graph and its view once; later frames reuse the same widget instance, so a
   /// selection or a status change never re-runs the layout.
   Widget _buildGraphView(ColorScheme scheme, AppColors colors) {
+    // Every node is the end of an edge (anilistGraphData keeps only the titles reached).
     final graph = Graph()..isTree = false;
-    final linked = <int>{};
     for (final edge in _data.orderedEdges(_order)) {
-      linked
-        ..add(edge.source)
-        ..add(edge.target);
       final long = edge.relation == GraphRelation.sequel ||
           edge.relation == GraphRelation.prequel;
       graph.addEdge(
@@ -211,10 +284,6 @@ class _AnilistRelationGraphScreenState extends State<AnilistRelationGraphScreen>
           ..strokeWidth = long ? 3 : 2
           ..style = PaintingStyle.stroke,
       );
-    }
-    // A title reached only through an indirect relation has no edge: drawn on its own.
-    for (final id in _data.nodes.keys) {
-      if (!linked.contains(id)) graph.addNode(Node.Id(id));
     }
     final algorithm = SugiyamaAlgorithm(SugiyamaConfiguration()
       ..bendPointShape = CurvedBendPointShape(curveLength: 120)
@@ -258,12 +327,59 @@ class _AnilistRelationGraphScreenState extends State<AnilistRelationGraphScreen>
     return null;
   }
 
-  /// Centers the view on the selected title once the layout of the current frame exists.
+  /// Frames the graph once the layout of the current frame exists ([_openView]).
   void _focusAfterLayout({required bool animate}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _focusSelected(animate: animate);
+      final view = _openView();
+      if (view == null) {
+        _focusSelected(animate: animate);
+      } else {
+        _moveTo(view, animate: animate);
+      }
     });
+  }
+
+  /// The laid out graph with its padding, in the viewer's child coordinates.
+  Rect? _graphBounds() {
+    final algorithm = _algorithm;
+    if (algorithm == null) return null;
+    Rect? bounds;
+    for (final MapEntry(key: node, value: data) in algorithm.nodeData.entries) {
+      if (data.isDummy) continue; // a bend of a long edge, inside the bounds of its ends
+      final r = node.position & kAnilistGraphNodeSize;
+      bounds = bounds == null ? r : bounds.expandToInclude(r);
+    }
+    if (bounds == null) return null;
+    return Rect.fromLTRB(bounds.left, bounds.top, bounds.right + 2 * _pad,
+        bounds.bottom + 2 * _pad);
+  }
+
+  /// The view a graph opens on: the whole graph when it fits at a readable scale (at most
+  /// MAL's focus scale, at least [_minOpenScale]), else the selected title at that scale
+  /// with the graph's edges kept at the screen's edges, so no side of the screen is empty
+  /// while the graph goes on past the other.
+  Matrix4? _openView() {
+    final bounds = _graphBounds();
+    final center = _centerOf(_selected.value) ?? _centerOf(_rootNode);
+    if (bounds == null || center == null || _viewport.isEmpty) return null;
+    final fit = [
+      _focusScale,
+      _viewport.width / bounds.width,
+      _viewport.height / bounds.height,
+    ].reduce((a, b) => a < b ? a : b);
+    final scale = fit.clamp(_minOpenScale, _focusScale).toDouble();
+    double axis(double view, double lo, double hi, double focus) {
+      final size = (hi - lo) * scale;
+      if (size <= view) return (view - size) / 2 - lo * scale;
+      return (view / 2 - focus * scale).clamp(view - hi * scale, -lo * scale).toDouble();
+    }
+
+    return Matrix4.translationValues(
+        axis(_viewport.width, bounds.left, bounds.right, center.dx),
+        axis(_viewport.height, bounds.top, bounds.bottom, center.dy),
+        0)
+      ..scaleByDouble(scale, scale, 1, 1);
   }
 
   void _focusSelected({required bool animate}) {
@@ -274,6 +390,10 @@ class _AnilistRelationGraphScreenState extends State<AnilistRelationGraphScreen>
         _viewport.height / 2 - center.dy * _focusScale,
         0)
       ..scaleByDouble(_focusScale, _focusScale, 1, 1);
+    _moveTo(target, animate: animate);
+  }
+
+  void _moveTo(Matrix4 target, {required bool animate}) {
     if (!animate) {
       _focusAnim.stop();
       _focusTween = null;
