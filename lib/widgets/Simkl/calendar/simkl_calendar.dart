@@ -617,30 +617,34 @@ class _SimklCalendarPageState extends State<SimklCalendarPage> with SingleTicker
       padding: const EdgeInsets.fromLTRB(8, 8, 4, 4),
       child: Row(
         children: [
-          Flexible(
-            child: Tooltip(
-              message: _week ? S.current.Skca_Show_Month : S.current.Skca_Show_Week,
-              child: TextButton(
-                style: TextButton.styleFrom(foregroundColor: scheme.onSurface),
-                onPressed: () => _layout.pick(_week ? _layout.lastMonth : SimklCalendarLayout.week),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        monthName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+          // The month name takes all the room the buttons leave (a Flexible next to a Spacer
+          // only got half of it and cut "January" to "Jan...").
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Tooltip(
+                message: _week ? S.current.Skca_Show_Month : S.current.Skca_Show_Week,
+                child: TextButton(
+                  style: TextButton.styleFrom(foregroundColor: scheme.onSurface),
+                  onPressed: () => _layout.pick(_week ? _layout.lastMonth : SimklCalendarLayout.week),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          monthName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                        ),
                       ),
-                    ),
-                    Icon(_week ? Icons.expand_more_rounded : Icons.expand_less_rounded),
-                  ],
+                      Icon(_week ? Icons.expand_more_rounded : Icons.expand_less_rounded),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          const Spacer(),
           IconButton(
             visualDensity: VisualDensity.compact,
             tooltip: S.current.Skca_Go_To_Date,

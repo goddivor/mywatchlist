@@ -471,7 +471,12 @@ class SimklMonthPosters extends StatelessWidget {
   Widget _posterCell(BuildContext context, DateTime d) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final groups = byDay[d] ?? const <SimklAiringGroup>[];
+    final all = byDay[d] ?? const <SimklAiringGroup>[];
+    // Titles with a poster come first, so a day does not open on an empty tile.
+    final groups = [
+      ...all.where((g) => g.media.posterUrl != null),
+      ...all.where((g) => g.media.posterUrl == null),
+    ];
     final isToday = d == today;
     final isSelected = d == selected;
     final inRange = !d.isBefore(firstDay) && !d.isAfter(lastDay);
