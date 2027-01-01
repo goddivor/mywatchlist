@@ -143,8 +143,8 @@ class SimklEntryCardRow extends StatelessWidget {
   final void Function(int index)? onQuickAdd;
   final double horizPadding;
 
-  /// Past [maxItems] cards, a last "View All (N)" card calls it (the MAL Related row's); null:
-  /// every card is drawn.
+  /// A last "View All (N)" card calls it, after at most [maxItems] cards (the MAL Related row's,
+  /// on every row: the full page is always reachable); null: every card is drawn, no last card.
   final VoidCallback? onSeeAll;
   final int maxItems;
 
@@ -191,8 +191,8 @@ class SimklEntryCardRow extends StatelessWidget {
       hideUserScoreAndProgress: true,
     );
     final now = DateTime.now();
-    final seeAll = onSeeAll != null && entries.length > maxItems;
-    final visible = seeAll ? maxItems : entries.length;
+    final seeAll = onSeeAll != null;
+    final visible = seeAll && entries.length > maxItems ? maxItems : entries.length;
     return SizedBox(
       height: height,
       child: ListView.separated(

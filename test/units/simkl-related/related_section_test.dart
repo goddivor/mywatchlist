@@ -101,18 +101,28 @@ void main() {
     expect(find.text(S.current.Rel_Entries_Count(12)), findsOneWidget);
   });
 
-  testWidgets('a short row: every card, no "View All"', (tester) async {
-    await pump(tester, _anime(SimklEntryCardRow.defaultMaxItems), _Host());
-    expect(find.byType(SimklSeeAllCard), findsNothing);
+  testWidgets('a short row ends with "View All (N)" too: the full page is always reachable', (tester) async {
+    await pump(tester, _anime(2), _Host());
+    expect(find.text('Related 0'), findsOneWidget);
+    expect(find.text('Related 1'), findsOneWidget);
+    expect(find.text('${S.current.View_All} (2)'), findsOneWidget);
+
+    await tester.drag(find.byType(Scrollable).last, const Offset(-600, 0)); // to the row's end
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('${S.current.View_All} (2)'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SimklRelatedGridScreen>(find.byType(SimklRelatedGridScreen)).items, hasLength(2));
   });
 
-  testWidgets('a long row ends with "View All (N)", which opens every relation grouped by type', (tester) async {
+  testWidgets('a long row: 12 cards, then "View All (N)", which opens every relation grouped by type', (tester) async {
     const n = SimklEntryCardRow.defaultMaxItems + 3;
     await pump(tester, _anime(n), _Host());
 
     final seeAll = find.byType(SimklSeeAllCard);
     await tester.scrollUntilVisible(seeAll, 300, scrollable: find.byType(Scrollable).last);
     expect(find.text('${S.current.View_All} ($n)'), findsOneWidget);
+    expect(find.text('Related ${SimklEntryCardRow.defaultMaxItems}'), findsNothing,
+        reason: 'the row draws at most 12 cards');
 
     await tester.tap(seeAll);
     await tester.pumpAndSettle();

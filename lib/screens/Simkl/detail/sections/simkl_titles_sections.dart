@@ -70,8 +70,8 @@ SimklRelatedSource? simklRelatedSource(SimklDetailData data) {
 
 /// Related: the movies of the collection in release order, the anime / show relations (with
 /// their relation), or TMDB's recommendations for a show without any: the MAL page's Related
-/// section ("Watch order" next to the title, "View All (N)" at the end of a long row opens every
-/// relation grouped by type; the graph is in the watch order's app bar).
+/// section ("Watch order" next to the title, "View All (N)" at the end of the row opens every relation
+/// grouped by type; the graph is in the watch order's app bar).
 SimklDetailSection? simklRelatedSection(SimklDetailData data, SimklDetailHost host) {
   final source = simklRelatedSource(data);
   if (source == null) return null;
