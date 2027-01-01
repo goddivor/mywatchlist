@@ -100,13 +100,14 @@ class AnilistRateLimiter {
 
   Duration get _interval => Duration(microseconds: 60000000 ~/ _limit);
 
-  /// Waits until one request may be sent, and takes its token.
-  Future<void> acquire() {
+  /// Waits until one request may be sent, and takes its tokens: [cost] is what AniList charges
+  /// for it (one per top-level alias of a batch, measured: 6 aliases = 6 of the 30 a minute).
+  Future<void> acquire([int cost = 1]) {
     // The caller is released before the next waiter's turn starts: callers resume in order.
     final ticket = Completer<void>();
     _queue = _queue.then((_) async {
       try {
-        await _take();
+        await _take(cost);
         ticket.complete();
       } catch (e, st) {
         ticket.completeError(e, st);
@@ -115,7 +116,9 @@ class AnilistRateLimiter {
     return ticket.future;
   }
 
-  Future<void> _take() async {
+  Future<void> _take(int cost) async {
+    // Never more than a full bucket: a bigger batch waits for a full one, then drains it.
+    final need = cost.clamp(1, _limit).toDouble();
     while (true) {
       final now = _clock();
       final until = _pausedUntil;
@@ -124,11 +127,11 @@ class AnilistRateLimiter {
         continue;
       }
       _refill(now);
-      if (_tokens >= 1) {
-        _tokens -= 1;
+      if (_tokens >= need) {
+        _tokens -= need;
         return;
       }
-      await _sleep(_interval * (1 - _tokens));
+      await _sleep(_interval * (need - _tokens));
     }
   }
 
@@ -363,6 +366,7 @@ class AnilistGraphql {
       {for (final e in variables.entries) e.key: e.value.value},
       auth: auth,
       write: false,
+      cost: parts.length,
     );
     final data = decoded['data'];
     if (data is! Map<String, dynamic>) throw _errorOf(status, decoded);
@@ -401,12 +405,13 @@ class AnilistGraphql {
     Map<String, dynamic> variables, {
     required bool auth,
     required bool write,
+    int cost = 1,
   }) async {
     final body = jsonEncode({'query': operation, 'variables': variables});
     final send = write ? _mutationSender : _sender;
     var retried = false;
     while (true) {
-      await _limiter?.acquire();
+      await _limiter?.acquire(cost);
       final response = await send(body, auth: auth);
       if (response == null) throw const AnilistSessionExpired();
       final pause = _limiter?.observe(response.statusCode, response.headers);
