@@ -362,7 +362,13 @@ class SimklHomePreferences {
     return copyWith(sections: list);
   }
 
+  /// Version of the saved layout: 2 once the TMDB lists exist. A layout saved before (version 1)
+  /// gets the default TMDB sections appended once, at the end, so the new sections show up
+  /// without touching the user's order; removing them later is kept.
+  static const int layoutVersion = 2;
+
   Map<String, dynamic> toJson() => {
+        'layout': layoutVersion,
         'sections': [for (final s in sections) s.toJson()],
         'tileSize': tileSize.name,
       };
@@ -377,6 +383,10 @@ class SimklHomePreferences {
               if (SimklHomeSection.tryFromJson(s) case final parsed?) parsed,
           ]
         : const <SimklHomeSection>[];
+    final version = json['layout'] is int ? json['layout'] as int : 1;
+    if (version < 2 && sections.isNotEmpty && sections.every((s) => s.type != SimklHomeSectionType.tmdb)) {
+      sections.addAll(defaultSections.where((s) => s.type == SimklHomeSectionType.tmdb));
+    }
     return SimklHomePreferences(
       sections: sections.isEmpty ? null : sections,
       tileSize: HomePageTileSize.values.where((t) => t.name == json['tileSize']).firstOrNull ?? HomePageTileSize.l,

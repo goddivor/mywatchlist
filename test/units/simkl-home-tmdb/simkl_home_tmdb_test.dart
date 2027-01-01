@@ -94,9 +94,23 @@ void main() {
         'tileSize': 'm',
       };
       final prefs = SimklHomePreferences.fromJson(old);
-      expect(prefs.sections.map((s) => s.type), [SimklHomeSectionType.best, SimklHomeSectionType.airing]);
-      expect(prefs.sections.every((s) => s.tmdbFeed == null), isTrue);
+      expect(prefs.sections.map((s) => s.type), [
+        SimklHomeSectionType.best,
+        SimklHomeSectionType.airing,
+        SimklHomeSectionType.tmdb,
+        SimklHomeSectionType.tmdb,
+      ]);
+      // A layout saved before the TMDB lists gets their default sections once, at the end.
+      expect(prefs.sections.skip(2).map((s) => s.tmdbFeed), [SimklTmdbFeed.trendingPersonWeek, SimklTmdbFeed.popularMovie]);
       expect(prefs.sections[1].enabled, isFalse);
+    });
+
+    test('a layout saved with the TMDB lists keeps their removal', () {
+      final saved = SimklHomePreferences(sections: const [
+        SimklHomeSection(type: SimklHomeSectionType.best, kind: SimklHomeKind.tv),
+      ]).toJson();
+      final prefs = SimklHomePreferences.fromJson(saved);
+      expect(prefs.sections.map((s) => s.type), [SimklHomeSectionType.best]);
     });
 
     test('a TMDB section with an unknown or missing list is skipped', () {
