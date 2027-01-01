@@ -5,6 +5,7 @@ import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/preferences/preferences_bloc.dart';
+import 'package:mywatchlist/widgets/Simkl/edit/simkl_entry_actions.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart' show EntryGridCard;
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart' show EntryActions, EntryCardStyle;
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
@@ -23,12 +24,16 @@ class SimklRelatedGridItem {
   final VoidCallback onOpen;
   final VoidCallback? onEdit;
 
+  /// The "+" of a title off the list (Simkl's "Add to list action"); [onEdit] when null.
+  final VoidCallback? onQuickAdd;
+
   const SimklRelatedGridItem({
     required this.relation,
     required this.label,
     required this.view,
     required this.onOpen,
     this.onEdit,
+    this.onQuickAdd,
   });
 }
 
@@ -165,8 +170,9 @@ class _RelatedGrid extends StatelessWidget {
               subType: DisplaySubType.comfortable,
               style: style,
               now: now,
-              actions: EntryActions(
+              actions: SimklEntryActions(
                 onOpen: (_) => item.onOpen(),
+                onQuickAdd: item.onQuickAdd == null ? null : (_) => item.onQuickAdd!(),
                 onEdit: item.onEdit == null
                     ? null
                     : (_) {
