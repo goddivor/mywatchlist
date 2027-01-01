@@ -66,6 +66,23 @@ class AnilistDiskCache {
   /// active-tracker switch clears those), only to the sign-out ([wipeAll]).
   static void ensureRegistered() {}
 
+  /// A short digest of [ids] that is the same in every run (FNV-1a over the sorted ids, in
+  /// hex), for a key built from a set of titles. Never `hashCode` or `Object.hashAll` in a
+  /// key kept on the device: Dart seeds them anew in each process, so a restart would never
+  /// find the row again.
+  static String stableIdsHash(Iterable<int> ids) {
+    final sorted = ids.toList()..sort();
+    var h = 0x811c9dc5;
+    for (final id in sorted) {
+      // Each id as its decimal digits and a separator: the same bytes in every run.
+      for (final c in '$id,'.codeUnits) {
+        h ^= c;
+        h = (h * 0x01000193) & 0xffffffff;
+      }
+    }
+    return h.toRadixString(16).padLeft(8, '0');
+  }
+
   static String _key(String key) => key.startsWith(prefix) ? key : '$prefix$key';
 
   /// The answer kept under [key] when it is younger than [maxAge] (null: any age before the

@@ -513,7 +513,10 @@ class AnilistListService {
   Future<List<ListEntryView>> _open(String category, String who) async {
     _ensureRegistered();
     final epoch = _epoch;
-    final saved = await _readSaved(category, who);
+    // The account's name not known yet (not saved on the device at sign in): the shared
+    // Viewer read gives it, a small request where the whole list would be several.
+    final name = who.isNotEmpty ? who : await _viewerName();
+    final saved = await _readSaved(category, name);
     if (saved == null || epoch != _epoch) return _load(category, who);
     final kept = await _keptOf(saved, category, who, at: saved.at);
     if (epoch != _epoch) return _load(category, who);
@@ -820,7 +823,8 @@ class AnilistListService {
   /// and its newest change: the next refresh reads the write back and changes nothing.
   Future<void> _patchSaved(ListEntryView entry,
       {required bool removed, AnilistListEntry? detail}) async {
-    final who = owner ?? '';
+    final known = owner ?? '';
+    final who = known.isNotEmpty ? known : (_viewer.current()?.name ?? '');
     final diskEpoch = AnilistDiskCache.epoch;
     final saved = await _readSaved(entry.category, who);
     if (saved == null) return;
@@ -949,9 +953,25 @@ class AnilistListService {
   /// The airing anime of the user's Watching and Plan to watch lists, keyed by their MAL
   /// id, for the airing notifications. Titles AniList does not link to MAL are skipped
   /// (the schedule and the notifications work on MAL ids).
-  Future<List<AiringCandidate>> airingCandidates() async {
-    final entries = await all('anime', force: true);
-    return airingCandidatesOf(entries);
+  Future<List<AiringCandidate>> airingCandidates() async =>
+      airingCandidatesOf(await upToDate('anime'));
+
+  /// [all], waiting for the background refresh a cold start begins: the saved list brought
+  /// up to date (at most the small request of the changes), never a whole read by itself.
+  /// For the readers that need the list as it is now but must not cost a whole read at each
+  /// start (the reminders and home screen widgets ask at every launch).
+  Future<List<ListEntryView>> upToDate(String category) async {
+    final entries = await all(category);
+    final running = _refreshing[category];
+    if (running == null) return entries;
+    try {
+      await running;
+    } on AnilistSessionExpired {
+      rethrow;
+    } catch (_) {
+      // A failed refresh keeps the saved copy.
+    }
+    return _kept[category]?.entries ?? entries;
   }
 
   @visibleForTesting

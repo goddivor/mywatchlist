@@ -4,6 +4,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_forum_page.dart';
 import 'package:mywatchlist/pages/Anilist/anilist_media_page.dart' show openAnilistMediaPage;
 import 'package:mywatchlist/pages/Anilist/anilist_user_page.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_feeds_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
@@ -81,6 +82,12 @@ List<int> anilistWeekIdsOf(List<ListEntryView> entries, DateTime end) {
   ]..sort((a, b) => a.nextAiringAt!.compareTo(b.nextAiringAt!));
   return [for (final e in airing.take(100)) e.id];
 }
+
+/// The key of the "airing this week" part of the titles [ids] for the week of [start]: the
+/// same in every run for the same titles, in any order (it is also the key of the copy kept
+/// on the device, read back after a restart).
+String anilistWeekPartKey(DateTime start, List<int> ids) =>
+    'week:${start.year}-${start.month}-${start.day}:${ids.length}:${AnilistDiskCache.stableIdsHash(ids)}';
 
 /// What the next card of an "Up next" entry says: the next episode (chapter) and, when it has
 /// not aired yet, the countdown to it; [canMark] false when it cannot be marked yet.
@@ -353,8 +360,7 @@ class _Week extends StatelessWidget {
 
   const _Week(this.c);
 
-  String _key(DateTime start, List<int> ids) =>
-      'week:${start.year}-${start.month}-${start.day}:${ids.length}:${Object.hashAll(ids)}';
+  String _key(DateTime start, List<int> ids) => anilistWeekPartKey(start, ids);
 
   Map<int, ListEntryStatus> _statuses(List<ListEntryView> entries) => {
         for (final e in entries)
