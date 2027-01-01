@@ -336,28 +336,38 @@ class _SimklFeedPageState extends State<SimklFeedPage> {
       appBar: AppBar(title: Text(widget.feed.titleOf(widget.kind))),
       body: RefreshIndicator(
         onRefresh: _onRefresh,
-        child: HomeAsync<List<SimklMedia>>(
-          cacheKey: widget.feed.cacheKeyOf(widget.kind),
-          maxAge: const Duration(minutes: 30),
-          refresh: _refresh,
-          load: () => widget.feed.load(_service, widget.kind),
-          loading: const Align(
-            alignment: Alignment.topCenter,
-            child: Padding(padding: EdgeInsets.only(top: 16), child: SimklRowSkeleton()),
-          ),
-          builder: (context, items) => CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              const SliverToBoxAdapter(child: SizedBox(height: 12)),
-              if (items.isEmpty)
-                SliverToBoxAdapter(child: HomeMessage(icon: Icons.movie_filter_outlined, text: s.Sk_Feed_Empty))
-              else
-                SimklMediaGrid(items: items, onTap: (media) => openSimklMedia(context, media, service: _service)),
-              SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
-            ],
-          ),
+        // The loading and failed states do not scroll: the page scrolls around them, so the pull
+        // works there too; the grid's own scroll (one level down) still pulls once loaded.
+        notificationPredicate: (n) => n.depth <= 1,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverFillRemaining(child: _list(s)),
+          ],
         ),
       ),
     );
   }
+
+  Widget _list(S s) => HomeAsync<List<SimklMedia>>(
+        cacheKey: widget.feed.cacheKeyOf(widget.kind),
+        maxAge: const Duration(minutes: 30),
+        refresh: _refresh,
+        load: () => widget.feed.load(_service, widget.kind),
+        loading: const Align(
+          alignment: Alignment.topCenter,
+          child: Padding(padding: EdgeInsets.only(top: 16), child: SimklRowSkeleton()),
+        ),
+        builder: (context, items) => CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            if (items.isEmpty)
+              SliverToBoxAdapter(child: HomeMessage(icon: Icons.movie_filter_outlined, text: s.Sk_Feed_Empty))
+            else
+              SimklMediaGrid(items: items, onTap: (media) => openSimklMedia(context, media, service: _service)),
+            SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
+          ],
+        ),
+      );
 }
