@@ -87,7 +87,7 @@ List<Widget> kitsuPagerState({required bool empty, KitsuPeoplePager<Object?, Obj
           child: TextButton.icon(
             onPressed: pager.loadMore,
             icon: const Icon(Icons.refresh, size: 18),
-            label: Text(S.current.Alp_Retry),
+            label: Text(S.current.Kpe_Retry),
           ),
         ),
       ),
@@ -103,7 +103,7 @@ List<Widget> kitsuPagerState({required bool empty, KitsuPeoplePager<Object?, Obj
   if (empty) {
     return [
       SliverToBoxAdapter(
-        child: KitsuPersonMessage(icon: Icons.filter_alt_off_outlined, message: S.current.Alp_Nothing_Found),
+        child: KitsuPersonMessage(icon: Icons.filter_alt_off_outlined, message: S.current.Kpe_Nothing_Found),
       ),
     ];
   }
@@ -216,7 +216,8 @@ class _KitsuPersonFrameState extends State<KitsuPersonFrame> {
   }
 }
 
-/// The header: the round picture (tap to zoom), the name, [subtitles] and the favourites pill.
+/// The header: the round picture (tap to zoom), the name and [subtitles] (Kitsu counts no
+/// favourites of a character or a person: the heart of the app bar toggles it).
 class KitsuPersonHeader extends StatelessWidget {
   const KitsuPersonHeader({
     super.key,
@@ -225,9 +226,6 @@ class KitsuPersonHeader extends StatelessWidget {
     this.heroTag,
     this.nameKey,
     this.subtitles = const [],
-    this.favourites,
-    this.isFavourite = false,
-    this.onFavourite,
   });
 
   final String name;
@@ -237,11 +235,6 @@ class KitsuPersonHeader extends StatelessWidget {
   final Object? heroTag;
   final GlobalKey? nameKey;
   final List<String> subtitles;
-  final int? favourites;
-  final bool isFavourite;
-
-  /// Tapping the pill toggles the favourite too.
-  final VoidCallback? onFavourite;
 
   @override
   Widget build(BuildContext context) {
@@ -298,42 +291,6 @@ class KitsuPersonHeader extends StatelessWidget {
                     style: theme.textTheme.titleMedium?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ],
-              if (favourites != null) ...[
-                const SizedBox(height: 12),
-                Material(
-                  color: isFavourite ? scheme.errorContainer : scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(10),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: onFavourite,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      child: Semantics(
-                        label: S.current.Alp_Favourites_Count(favourites!),
-                        excludeSemantics: true,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isFavourite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              size: 16,
-                              color: isFavourite ? scheme.onErrorContainer : scheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              NumberFormat.decimalPattern().format(favourites),
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: isFavourite ? scheme.onErrorContainer : null,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
@@ -354,7 +311,7 @@ class KitsuPersonSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final names = labels ?? [S.current.Fch_About, S.current.Fch_Details];
+    final names = labels ?? [S.current.Kpe_About, S.current.Kpe_Details];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: SegmentedButton<int>(
@@ -471,7 +428,7 @@ class KitsuSortButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppPopupMenu<KitsuPeopleSort>(
-        tooltip: S.current.Fch_Sort,
+        tooltip: S.current.Kpe_Sort,
         icon: const Icon(Icons.sort),
         onSelected: onChanged,
         itemBuilder: (_) => [
@@ -591,12 +548,12 @@ class KitsuNames extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.current;
     final rows = [
-      if (names.original != null) KitsuFactRow(Icons.translate_rounded, s.Alpe_Native_Name, names.original!),
+      if (names.original != null) KitsuFactRow(Icons.translate_rounded, s.Kpe_Native_Name, names.original!),
       if (names.romanized != null) KitsuFactRow(Icons.abc_rounded, s.Kpe_Romanized_Name, names.romanized!),
       for (final e in names.localized.entries)
         KitsuFactRow(Icons.language_rounded, s.Kpe_Name_In(kitsuLocaleLabel(e.key)), e.value),
       if (names.alternatives.isNotEmpty)
-        KitsuFactRow(Icons.label_outline_rounded, s.Alp_Alt_Names, names.alternatives.join(', ')),
+        KitsuFactRow(Icons.label_outline_rounded, s.Kpe_Alt_Names, names.alternatives.join(', ')),
     ];
     return rows.isEmpty ? const SizedBox.shrink() : KitsuFacts(rows: rows);
   }
@@ -625,10 +582,10 @@ class KitsuPersonDescription extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(S.current.Alpe_Description, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+        Text(S.current.Kpe_Description, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),
         if (text == null || text.trim().isEmpty)
-          Text(S.current.Fch_No_About, style: style)
+          Text(S.current.Kpe_No_About, style: style)
         else
           KitsuDescriptionHtml(html: kitsuDescriptionHtml(text), style: style),
       ],
@@ -1087,7 +1044,7 @@ class KitsuPersonMessage extends StatelessWidget {
                 FilledButton.tonalIcon(
                   onPressed: retry,
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: Text(S.current.Alp_Retry),
+                  label: Text(S.current.Kpe_Retry),
                 ),
               ],
             ],

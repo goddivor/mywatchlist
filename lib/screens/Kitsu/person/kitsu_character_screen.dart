@@ -118,7 +118,7 @@ class _KitsuCharacterScreenState extends State<KitsuCharacterScreen> {
   void _share(KitsuCharacterDetail c) => showShareBuilder(
         context,
         subject: c.name,
-        title: S.current.Fch_Share_Character,
+        title: S.current.Kpe_Share_Character,
         fields: personShareFields(name: c.name, about: c.description),
       );
 
@@ -141,7 +141,7 @@ class _KitsuCharacterScreenState extends State<KitsuCharacterScreen> {
     final page = _page;
     final signedIn = KitsuCardScope.of(context).signedIn && _service.signedIn;
     return KitsuPersonFrame(
-      title: page?.detail.name ?? S.current.Fch_Character,
+      title: page?.detail.name ?? S.current.Kpe_Character,
       nameKey: _nameKey,
       onNearEnd: page == null ? null : _nearEnd,
       onRefresh: () => _load(force: true),
@@ -207,7 +207,7 @@ class _KitsuCharacterScreenState extends State<KitsuCharacterScreen> {
     if (all.isEmpty && !pager.hasNext) {
       return [
         SliverToBoxAdapter(
-          child: KitsuPersonMessage(icon: Icons.movie_outlined, message: S.current.Alp_Nothing_Found),
+          child: KitsuPersonMessage(icon: Icons.movie_outlined, message: S.current.Kpe_Nothing_Found),
         ),
       ];
     }
@@ -226,7 +226,7 @@ class _KitsuCharacterScreenState extends State<KitsuCharacterScreen> {
     final actors = anime ? _actors(all.where((a) => a.media.isAnime).toList()) : const <KitsuPeopleRef>[];
     return [
       if (actors.isNotEmpty) ...[
-        SliverToBoxAdapter(child: KitsuSectionHeader(title: S.current.Fch_Voice_Actors, count: actors.length)),
+        SliverToBoxAdapter(child: KitsuSectionHeader(title: S.current.Kpe_Voice_Actors, count: actors.length)),
         SliverToBoxAdapter(
           child: SizedBox(
             height: 148,
@@ -247,7 +247,7 @@ class _KitsuCharacterScreenState extends State<KitsuCharacterScreen> {
       ],
       SliverToBoxAdapter(
         child: KitsuSectionHeader(
-          title: S.current.Alpe_Appearances,
+          title: S.current.Kpe_Appearances,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -261,12 +261,12 @@ class _KitsuCharacterScreenState extends State<KitsuCharacterScreen> {
         child: KitsuChipRow(
           children: [
             if (hasAnime && hasManga) ...[
-              KitsuChoiceChip(label: S.current.Alp_Anime, selected: anime, onTap: () => setState(() => _anime = true)),
-              KitsuChoiceChip(label: S.current.Alp_Manga, selected: !anime, onTap: () => setState(() => _anime = false)),
+              KitsuChoiceChip(label: S.current.Kpe_Anime, selected: anime, onTap: () => setState(() => _anime = true)),
+              KitsuChoiceChip(label: S.current.Kpe_Manga, selected: !anime, onTap: () => setState(() => _anime = false)),
             ],
             if (KitsuCardScope.of(context).signedIn)
               KitsuChoiceChip(
-                label: S.current.Alp_On_My_List,
+                label: S.current.Kpe_On_My_List,
                 selected: _onList,
                 onTap: () => setState(() => _onList = !_onList),
               ),

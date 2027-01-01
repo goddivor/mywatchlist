@@ -131,7 +131,7 @@ class _KitsuCompanyScreenState extends State<KitsuCompanyScreen> {
       _sort,
       (w) => w.media,
     );
-    final groups = kitsuSortByDate(_sort) ? kitsuCompanyGroups(shown, S.current.Alp_Tba) : [('', shown)];
+    final groups = kitsuSortByDate(_sort) ? kitsuCompanyGroups(shown, S.current.Kpe_Tba) : [('', shown)];
     return [
       SliverToBoxAdapter(
         child: KitsuPersonHeader(
@@ -142,7 +142,7 @@ class _KitsuCompanyScreenState extends State<KitsuCompanyScreen> {
       ),
       SliverToBoxAdapter(
         child: KitsuSectionHeader(
-          title: S.current.Alpe_Titles,
+          title: S.current.Kpe_Titles,
           count: page.works.length,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -157,7 +157,7 @@ class _KitsuCompanyScreenState extends State<KitsuCompanyScreen> {
         child: KitsuChipRow(
           children: [
             if (roles.length > 1) ...[
-              KitsuChoiceChip(label: S.current.Skpe_All, selected: _role == null, onTap: () => setState(() => _role = null)),
+              KitsuChoiceChip(label: S.current.Kpe_All, selected: _role == null, onTap: () => setState(() => _role = null)),
               for (final r in roles)
                 KitsuChoiceChip(
                   label: kitsuCompanyRoleLabel(r),
@@ -167,7 +167,7 @@ class _KitsuCompanyScreenState extends State<KitsuCompanyScreen> {
             ],
             if (env.signedIn)
               KitsuChoiceChip(
-                label: S.current.Alp_On_My_List,
+                label: S.current.Kpe_On_My_List,
                 selected: _onList,
                 onTap: () => setState(() => _onList = !_onList),
               ),

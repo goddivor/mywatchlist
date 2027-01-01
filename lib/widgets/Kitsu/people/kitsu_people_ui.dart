@@ -16,10 +16,10 @@ String kitsuPeopleSortLabel(KitsuPeopleSort sort) {
   final s = S.current;
   return switch (sort) {
     KitsuPeopleSort.newest => s.Kpe_Sort_Newest,
-    KitsuPeopleSort.oldest => s.Skpe_Sort_Oldest,
-    KitsuPeopleSort.title => s.Skpe_Sort_Title,
-    KitsuPeopleSort.score => s.Alp_Sort_Score,
-    KitsuPeopleSort.popularity => s.Alp_Sort_Popularity,
+    KitsuPeopleSort.oldest => s.Kpe_Sort_Oldest,
+    KitsuPeopleSort.title => s.Kpe_Sort_Title,
+    KitsuPeopleSort.score => s.Kpe_Sort_Score,
+    KitsuPeopleSort.popularity => s.Kpe_Sort_Popularity,
   };
 }
 
@@ -53,9 +53,9 @@ List<T> kitsuSortPeopleMedia<T>(List<T> items, KitsuPeopleSort sort, KitsuPeople
 String? kitsuRoleLabel(String? role) {
   final s = S.current;
   return switch (role?.toUpperCase()) {
-    'MAIN' => s.Alp_Role_Main,
+    'MAIN' => s.Kpe_Role_Main,
     'RECURRING' => s.Kpe_Role_Recurring,
-    'BACKGROUND' => s.Alp_Role_Background,
+    'BACKGROUND' => s.Kpe_Role_Background,
     'CAMEO' => s.Kpe_Role_Cameo,
     _ => null,
   };
@@ -65,8 +65,8 @@ String? kitsuRoleLabel(String? role) {
 String kitsuCompanyRoleLabel(String role) {
   final s = S.current;
   return switch (role.toLowerCase()) {
-    'studio' => s.Alpe_Studio,
-    'producer' => s.Alpe_Producer,
+    'studio' => s.Kpe_Studio,
+    'producer' => s.Kpe_Producer,
     'licensor' => s.Kpe_Licensor,
     'serialization' => s.Kpe_Serialization,
     _ => role,
@@ -79,16 +79,16 @@ String kitsuLocaleLabel(String locale) {
   final s = S.current;
   final lang = locale.toLowerCase().split(RegExp('[_-]')).first;
   return switch (lang) {
-    'ja' => s.Alp_Lang_Japanese,
-    'en' => s.Alp_Lang_English,
-    'ko' => s.Alp_Lang_Korean,
-    'fr' => s.Alp_Lang_French,
-    'de' => s.Alp_Lang_German,
-    'it' => s.Alp_Lang_Italian,
-    'es' => s.Alp_Lang_Spanish,
-    'pt' => s.Alp_Lang_Portuguese,
-    'he' => s.Alp_Lang_Hebrew,
-    'hu' => s.Alp_Lang_Hungarian,
+    'ja' => s.Kpe_Lang_Japanese,
+    'en' => s.Kpe_Lang_English,
+    'ko' => s.Kpe_Lang_Korean,
+    'fr' => s.Kpe_Lang_French,
+    'de' => s.Kpe_Lang_German,
+    'it' => s.Kpe_Lang_Italian,
+    'es' => s.Kpe_Lang_Spanish,
+    'pt' => s.Kpe_Lang_Portuguese,
+    'he' => s.Kpe_Lang_Hebrew,
+    'hu' => s.Kpe_Lang_Hungarian,
     'zh' => s.Kpe_Lang_Chinese,
     'ru' => s.Kpe_Lang_Russian,
     _ => locale,
@@ -121,9 +121,9 @@ int kitsuYearsBetween(DateTime from, DateTime to) {
 String kitsuPeopleErrorText(Object error) {
   final s = S.current;
   if (error is KitsuSessionExpired) return s.Kitsu_Session_Expired;
-  if (error is KitsuHttpError && error.statusCode == 404) return s.Prof_Not_Found_Body;
+  if (error is KitsuHttpError && error.statusCode == 404) return s.Kpe_Not_Found;
   if (error is KitsuRateLimited) return s.Kpe_Rate_Limited;
-  return s.Prof_Error_Body;
+  return s.Kpe_Error;
 }
 
 /// The grid / list choice of the people pages' title lists, kept across pages and launches.
@@ -186,7 +186,7 @@ class KitsuFavouriteAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return IconButton(
-      tooltip: isFavourite ? s.Alp_Remove_Favourite : s.Alp_Add_Favourite,
+      tooltip: isFavourite ? s.Kpe_Remove_Favourite : s.Kpe_Add_Favourite,
       icon: Icon(isFavourite ? Icons.favorite : Icons.favorite_border),
       color: isFavourite ? Theme.of(context).colorScheme.error : null,
       onPressed: busy ? null : onPressed,
