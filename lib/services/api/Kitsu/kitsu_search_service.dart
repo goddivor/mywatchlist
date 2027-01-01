@@ -270,7 +270,8 @@ query SearchUsers($username: String!, $first: Int!, $after: String) {
         id: '${r['id']}',
         name: name,
         slug: _text(a['slug']),
-        imageUrl: image is Map ? (_text(image['medium']) ?? _text(image['original'])) : null,
+        // The original: Kitsu's resized character pictures are broken on its CDN.
+        imageUrl: image is Map ? (_text(image['original']) ?? _text(image['medium'])) : null,
         detail: other != null && other != name ? other : null,
       ));
     }
