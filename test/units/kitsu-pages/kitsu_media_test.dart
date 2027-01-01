@@ -35,26 +35,13 @@ void main() {
       expect(title('ro'), 'Frieren');
     });
 
-    test('a title without a MyAnimeList mapping has no card model', () {
+    test('a title without a MyAnimeList mapping has no MAL id', () {
       final doc = KitsuDocument.from({
         'data': [animeResource(2, 'Local only')],
         'included': mappingsOf(2),
       });
       final media = KitsuMedia.fromResource(doc.data.first, doc, titleLang: 'ro');
       expect(media.malId, isNull);
-      expect(media.toAnime(), isNull);
-    });
-
-    test('the card model is keyed by the MyAnimeList id', () {
-      final doc = KitsuDocument.from({
-        'data': [animeResource(3, 'Mapped', malId: 77)],
-        'included': mappingsOf(3, malId: 77),
-      });
-      final anime = KitsuMedia.fromResource(doc.data.first, doc, titleLang: 'ro').toAnime()!;
-      expect(anime.id, 77);
-      expect(anime.imageUrl, 'https://img/l3.jpg');
-      expect(anime.score, closeTo(8.25, 0.001));
-      expect(anime.mediaType, 'tv');
     });
 
     test('manga subtypes map to MyAnimeList media types', () {

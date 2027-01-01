@@ -14,7 +14,6 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuMedia
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_feed_parts.dart';
 import 'package:mywatchlist/widgets/MAL/home/section_header.dart';
 import 'package:mywatchlist/widgets/home/home_sections.dart';
-import 'package:mywatchlist/services/api/MAL/mal_anime.dart' show Anime;
 import 'package:mywatchlist/user/MAL/mal_home_page_preferences.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
@@ -110,25 +109,6 @@ KitsuMedia kitsuEntryToMedia(ListEntryView entry) => KitsuMedia(
       endDate: entry.releaseEnd,
       malId: entry.malId,
     );
-
-/// The home-card model of a list entry; null when Kitsu maps its title to no MyAnimeList page.
-Anime? kitsuEntryToAnime(ListEntryView entry) {
-  final mal = entry.malId;
-  if (mal == null) return null;
-  return Anime(
-    id: mal,
-    title: entry.title,
-    imageUrl: entry.largeImageUrl ?? entry.imageUrl ?? '',
-    score: entry.meanScore ?? 0,
-    members: entry.members ?? 0,
-    popularity: entry.popularity,
-    numEpisodes: entry.isAnime ? entry.total : null,
-    numVolumes: entry.totalVolumes == 0 ? null : entry.totalVolumes,
-    startDate: entry.releaseStart,
-    endDate: entry.releaseEnd,
-    mediaType: entry.mediaType,
-  );
-}
 
 /// The "News" row of the home: the latest posts of the Kitsu News Network group as cards, each
 /// opening its thread. Draws nothing when the group answers nothing, since a failing bonus row
