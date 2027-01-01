@@ -31,17 +31,26 @@ class SimklHomeHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Flexible(
-            child: Semantics(
-              header: true,
-              child: Text(title, style: style, maxLines: 2, overflow: TextOverflow.ellipsis),
+          // The title takes all the room the source leaves (a Spacer next to it would take
+          // half of it and wrap a short title).
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Flexible(
+                  child: Semantics(
+                    header: true,
+                    child: Text(title, style: style, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+                if (source != null) ...[
+                  const SizedBox(width: 6),
+                  Text(source, style: style?.copyWith(color: scheme.onSurfaceVariant)),
+                ],
+              ],
             ),
           ),
-          if (source != null) ...[
-            const SizedBox(width: 6),
-            Text(source, style: style?.copyWith(color: scheme.onSurfaceVariant)),
-          ],
-          const Spacer(),
           if (onTap != null)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 8),
