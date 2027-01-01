@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mywatchlist/generated/l10n.dart';
@@ -85,6 +86,12 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
 
   AnilistRelationsService get _service => widget.links.service;
 
+  /// The running walk of the opened title: what it knows so far shows after each answer.
+  ValueListenable<AnilistFranchiseGraph?>? _live;
+
+  /// The media types the user's lists were asked for.
+  Set<AnilistRelationKind>? _listKinds;
+
   Set<String> _expandedFor(AnilistRelationKind kind) => _expanded.putIfAbsent(kind, () => <String>{});
 
   @override
@@ -101,6 +108,7 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
 
   @override
   void dispose() {
+    _live?.removeListener(_onLive);
     _scrollController.removeListener(_syncScrollTopVisibility);
     _scrollController.dispose();
     _showScrollTop.dispose();
@@ -125,12 +133,26 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
     }
 
     notify ? setState(apply) : apply();
-    unawaited(_loadLists(graph));
+    // A running walk shows again after each answer: the lists are read again only when it
+    // brings a new media type.
+    final kinds = graph.kinds.toSet();
+    if (_listKinds == null || !_listKinds!.containsAll(kinds)) {
+      _listKinds = kinds;
+      unawaited(_loadLists(graph));
+    }
+  }
+
+  /// A new answer of the running walk (shown until the whole franchise is there).
+  void _onLive() {
+    final partial = _live?.value;
+    if (!mounted || partial == null || partial.nodes.isEmpty) return;
+    if (_graph != null && !_graph!.inProgress) return;
+    _show(partial);
   }
 
   Future<void> _loadLists(AnilistFranchiseGraph graph) async {
     final lists = await widget.links.statuses(graph.kinds);
-    if (!mounted) return;
+    if (!mounted || _listKinds == null || !_listKinds!.containsAll(graph.kinds)) return;
     setState(() {
       _lists = lists;
       _listsLoaded = true;
@@ -163,19 +185,41 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
     } else {
       setState(() => _reloading = true);
     }
+    final live = _service.liveOf(widget.mediaId);
+    if (!identical(live, _live)) {
+      _live?.removeListener(_onLive);
+      _live = live..addListener(_onLive);
+    }
+    // Another screen's walk of the same title may be running already.
+    if (_graph == null) _onLive();
     try {
       final graph = await _service.load(widget.mediaId, force: force);
       if (!mounted) return;
       if (graph == null || graph.nodes.isEmpty) {
-        setState(() => _state = _LoadState.empty);
+        setState(() {
+          _graph = null;
+          _state = _LoadState.empty;
+        });
       } else {
         _show(graph);
       }
     } on AnilistRelationsRateLimited {
-      if (mounted && _graph == null) setState(() => _state = _LoadState.rateLimited);
+      if (mounted && (_graph == null || _graph!.inProgress)) {
+        setState(() {
+          _graph = null;
+          _state = _LoadState.rateLimited;
+        });
+      }
     } catch (_) {
-      if (mounted && _graph == null) setState(() => _state = _LoadState.failed);
+      if (mounted && (_graph == null || _graph!.inProgress)) {
+        setState(() {
+          _graph = null;
+          _state = _LoadState.failed;
+        });
+      }
     } finally {
+      _live?.removeListener(_onLive);
+      _live = null;
       if (mounted && _reloading) setState(() => _reloading = false);
     }
   }
@@ -349,7 +393,9 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
     final neutralLine = cs.outlineVariant.withValues(alpha: 0.5);
     final completedLine = cs.onSurface.withValues(alpha: 0.55);
     final rows = _buildTimelineDescriptors(order, neutralLine: neutralLine, completedLine: completedLine);
-    final notice = graph.rateLimited
+    final notice = graph.inProgress
+        ? s.Rel_Found_Titles(graph.nodes.length)
+        : graph.rateLimited
         ? s.Alr_Rate_Limited
         : graph.failed
             ? s.Alft_Partial_Failed
@@ -455,7 +501,8 @@ class _AnilistWatchOrderScreenState extends State<AnilistWatchOrderScreen> {
                         child: _PartialNotice(
                           text: notice,
                           onRetry: !canRetry || _reloading ? null : () => _load(force: true),
-                          busy: _reloading,
+                          busy: _reloading || graph.inProgress,
+                          neutral: graph.inProgress,
                         ),
                       ),
                     ),
@@ -651,37 +698,46 @@ class _PartialNotice extends StatelessWidget {
   /// A retry is running.
   final bool busy;
 
-  const _PartialNotice({required this.text, this.onRetry, this.busy = false});
+  /// The walk is still running (progress, not a warning).
+  final bool neutral;
+
+  const _PartialNotice({required this.text, this.onRetry, this.busy = false, this.neutral = false});
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final warning = AppColors.of(context).warning;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: warning.container, borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        child: Row(
-          children: [
-            Icon(Icons.info_outline, size: 20, color: warning.onContainer),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: warning.onContainer)),
-            ),
-            if (busy)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: 12),
-                child: SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: warning.onContainer),
-                ),
-              )
-            else if (onRetry != null)
-              TextButton(
-                onPressed: onRetry,
-                style: TextButton.styleFrom(foregroundColor: warning.onContainer),
-                child: Text(S.current.Rg_Retry),
+    final background = neutral ? cs.surfaceContainerHigh : warning.container;
+    final foreground = neutral ? cs.onSurfaceVariant : warning.onContainer;
+    return Semantics(
+      liveRegion: neutral,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Row(
+            children: [
+              Icon(neutral ? Icons.travel_explore_outlined : Icons.info_outline, size: 20, color: foreground),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: foreground)),
               ),
-          ],
+              if (busy)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 12),
+                  child: SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: foreground),
+                  ),
+                )
+              else if (onRetry != null)
+                TextButton(
+                  onPressed: onRetry,
+                  style: TextButton.styleFrom(foregroundColor: foreground),
+                  child: Text(S.current.Rg_Retry),
+                ),
+            ],
+          ),
         ),
       ),
     );

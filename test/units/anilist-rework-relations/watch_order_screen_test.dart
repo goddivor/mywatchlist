@@ -89,13 +89,13 @@ void main() {
     expect(find.text('Show 2'), findsWidgets);
     expect(find.text('Continue watching'), findsOneWidget);
     expect(find.text('Manga'), findsOneWidget, reason: 'the source manga has its tab');
-    expect(anilist.requests, hasLength(3));
+    expect(anilist.requests, hasLength(2));
 
     await tester.tap(find.byTooltip('Relation graph'));
     await tester.pumpAndSettle();
     expect(find.byType(AnilistRelationGraphScreen), findsOneWidget);
     expect(find.text('6 titles'), findsOneWidget);
-    expect(anilist.requests, hasLength(3), reason: 'the graph reuses the walk');
+    expect(anilist.requests, hasLength(2), reason: 'the graph reuses the walk');
   });
 
   testWidgets('the manga tab lists the source', (tester) async {
