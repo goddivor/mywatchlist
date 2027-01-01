@@ -112,15 +112,19 @@ class _FakeAnilist {
           ],
         },
       };
+    } else if (query.contains('mediaListEntry {') && query.contains('Media(id:')) {
+      data = {
+        'Media': {'mediaListEntry': onList},
+        if (query.contains('Viewer {'))
+          'Viewer': {
+            'options': {'displayAdultContent': false},
+          },
+      };
     } else if (query.contains('displayAdultContent')) {
       data = {
         'Viewer': {
           'options': {'displayAdultContent': false},
         },
-      };
-    } else if (query.contains('mediaListEntry {') && query.contains('Media(id:')) {
-      data = {
-        'Media': {'mediaListEntry': onList},
       };
     } else {
       data = {};
