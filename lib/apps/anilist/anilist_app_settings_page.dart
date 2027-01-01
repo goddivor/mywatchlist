@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mywatchlist/pages/Anilist/anilist_home_settings_page.dart' show openAnilistHomeSettings;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/apps/anilist/anilist_preferences_page.dart';
 import 'package:mywatchlist/apps/anilist/anilist_settings_search_screen.dart';
@@ -61,13 +62,7 @@ class AnilistAppSettingsPage extends StatelessWidget {
         MaterialPageRoute<void>(builder: (_) => const AnilistPreferencesPage()),
       );
 
-  // TODO(anilist-rework-home): wire the AniList home settings at merge. The home unit adds
-  // `openAnilistHomeSettings(context)` in lib/pages/Anilist/anilist_home_settings_page.dart;
-  // then set [showHomeSettings] to true and call it from [openHomeSettings] (and add its hit
-  // to the settings search).
-  static const bool showHomeSettings = false;
-
-  static Future<void> openHomeSettings(BuildContext context) async {}
+  static Future<void> openHomeSettings(BuildContext context) => openAnilistHomeSettings(context);
 
   @override
   Widget build(BuildContext context) {
@@ -125,8 +120,7 @@ class AnilistAppSettingsPage extends StatelessWidget {
           SliverToBoxAdapter(
             child: Column(
               children: [
-                if (showHomeSettings)
-                  AnilistSettingsTile(
+                AnilistSettingsTile(
                     key: const ValueKey('anilist-home-settings'),
                     icon: Icons.dashboard_customize_outlined,
                     title: s.Hw_Set_Title,

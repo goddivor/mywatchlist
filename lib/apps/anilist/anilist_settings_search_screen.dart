@@ -7,7 +7,7 @@ import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/common/select/searchable_select.dart' show foldForSearch;
 
 /// The page of the AniList settings a search result opens.
-enum AnilistSettingsTarget { anilistPart, preferences, appSection }
+enum AnilistSettingsTarget { anilistPart, preferences, home, appSection }
 
 /// One result of the AniList settings search: a page, or one option of a page.
 class AnilistSettingsHit {
@@ -28,24 +28,28 @@ class AnilistSettingsHit {
   String get pageTitle => switch (target) {
         AnilistSettingsTarget.anilistPart => AnilistSettingsPage.titleOf(part),
         AnilistSettingsTarget.preferences => S.current.Alsh_Prefs_Title,
+        AnilistSettingsTarget.home => S.current.Hw_Set_Title,
         AnilistSettingsTarget.appSection => section!.title,
       };
 
   String get pageDescription => switch (target) {
         AnilistSettingsTarget.anilistPart => AnilistAppSettingsPage.partDescription(part!),
         AnilistSettingsTarget.preferences => S.current.Alsh_Prefs_Desc,
+        AnilistSettingsTarget.home => S.current.Skh_Settings_Desc,
         AnilistSettingsTarget.appSection => section!.description,
       };
 
   IconData get icon => switch (target) {
         AnilistSettingsTarget.anilistPart => AnilistAppSettingsPage.partIcon(part!),
         AnilistSettingsTarget.preferences => Icons.tune,
+        AnilistSettingsTarget.home => Icons.dashboard_customize_outlined,
         AnilistSettingsTarget.appSection => section!.icon,
       };
 
   Future<void> open(BuildContext context) => switch (target) {
         AnilistSettingsTarget.anilistPart => AnilistAppSettingsPage.openPart(context, part!),
         AnilistSettingsTarget.preferences => AnilistAppSettingsPage.openPreferences(context),
+        AnilistSettingsTarget.home => AnilistAppSettingsPage.openHomeSettings(context),
         AnilistSettingsTarget.appSection => AppRoutes.openSettingsPage(context, section!),
       };
 }
@@ -108,6 +112,7 @@ List<AnilistSettingsHit> searchAnilistSettings(String query) {
     for (final part in AnilistAppSettingsPage.anilistParts)
       AnilistSettingsHit(AnilistSettingsTarget.anilistPart, part: part),
     const AnilistSettingsHit(AnilistSettingsTarget.preferences),
+    const AnilistSettingsHit(AnilistSettingsTarget.home),
   ];
   return [
     for (final page in pages)
