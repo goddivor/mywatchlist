@@ -369,7 +369,7 @@ query QuickUpdate(\$type: MediaTypeEnum!, \$n: Int!) {
   /// Makes the title a favourite; returns the favourite's id.
   Future<String> addFavourite(KitsuMediaKind kind, String mediaId) async {
     final node = await _mutate(
-      'mutation Fav(\$input: FavoriteCreateInput!) { favorite { create(input: \$input) { errors { message } result { id } } } }',
+      'mutation Fav(\$input: FavoriteCreateInput!) { favorite { create(input: \$input) { errors { __typename ... on Error { message } } result { id } } } }',
       {'id': mediaId, 'type': kind.graphql},
       'favorite.create',
     );
@@ -381,7 +381,7 @@ query QuickUpdate(\$type: MediaTypeEnum!, \$n: Int!) {
 
   /// Removes favourite [favouriteId].
   Future<void> removeFavourite(String favouriteId) => _mutate(
-        'mutation Unfav(\$input: FavoriteDeleteInput!) { favorite { delete(input: \$input) { errors { message } } } }',
+        'mutation Unfav(\$input: FavoriteDeleteInput!) { favorite { delete(input: \$input) { errors { __typename ... on Error { message } } } } }',
         {'favoriteId': favouriteId},
         'favorite.delete',
       );
