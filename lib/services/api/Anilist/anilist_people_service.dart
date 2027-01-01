@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
 
@@ -143,6 +144,10 @@ class AnilistPeopleMedia {
   /// The signed-in user's list status for it (`mediaListEntry.status`), when on their list.
   final String? listStatus;
 
+  /// AniList's score (0-100, null when not scored yet) and popularity: what a title card shows.
+  final int? score;
+  final int? popularity;
+
   const AnilistPeopleMedia({
     required this.id,
     required this.category,
@@ -152,10 +157,12 @@ class AnilistPeopleMedia {
     this.year,
     this.status,
     this.listStatus,
+    this.score,
+    this.popularity,
   });
 
   static const String fields = '''
-    id type format status seasonYear startDate { year }
+    id type format status seasonYear startDate { year } weightedScore popularity
     title { userPreferred } coverImage { large } mediaListEntry { status }
   ''';
 
@@ -177,6 +184,11 @@ class AnilistPeopleMedia {
           (start is Map ? (start['year'] as num?)?.toInt() : null),
       status: _strOrNull(json['status']),
       listStatus: entry is Map ? _strOrNull(entry['status']) : null,
+      score: switch (json['weightedScore'] ?? json['averageScore']) {
+        final num v when v > 0 => v.round(),
+        _ => null,
+      },
+      popularity: (json['popularity'] as num?)?.toInt(),
     );
   }
 }
@@ -649,6 +661,26 @@ class AnilistPeopleService {
 
   bool get signedIn => _signedIn ?? UserAnilistV2.instance.status == AuthStatus.AUTHENTICATED;
 
+  /// How long the first screen of a character, staff or studio page is kept: opening the same
+  /// page again within it asks nothing (the next pages are asked on scroll only).
+  static const Duration keepPagesFor = Duration(minutes: 30);
+
+  // Per service (each memo has its own keys); a page answer holds the user's list statuses,
+  // so the key carries the account.
+  final SessionMemo<AnilistCharacterBundle> _characters = SessionMemo(keepFor: keepPagesFor);
+  final SessionMemo<AnilistStaffBundle> _staff = SessionMemo(keepFor: keepPagesFor);
+  final SessionMemo<AnilistStudioBundle> _studios = SessionMemo(keepFor: keepPagesFor);
+
+  String _pageKey(int id) =>
+      '$id|${signedIn ? 'u:${(UserAnilistV2.instance.username ?? '').toLowerCase()}' : 'anon'}';
+
+  /// Forgets every kept page (account change, tests).
+  void clearPages() {
+    _characters.clear();
+    _staff.clear();
+    _studios.clear();
+  }
+
   Future<Map<String, dynamic>> _read(String query, Map<String, dynamic> variables) =>
       _gql.query(query, variables: variables, auth: signedIn);
 
@@ -708,7 +740,10 @@ class AnilistPeopleService {
 
   /// The character and the first page of its anime (most popular first, voice actors in
   /// Japanese) and manga: the whole first screen of the page in one request.
-  Future<AnilistCharacterBundle> characterPage(int id) async {
+  Future<AnilistCharacterBundle> characterPage(int id, {bool force = false}) =>
+      _characters.get(_pageKey(id), () => _characterPage(id), force: force);
+
+  Future<AnilistCharacterBundle> _characterPage(int id) async {
     final data = await _read('''
       query (\$id: Int, \$perPage: Int) {
         Character(id: \$id) {
@@ -824,7 +859,10 @@ class AnilistPeopleService {
 
   /// The staff member and the first page of their voice roles and production credits (the
   /// newest first): the whole first screen of the page in one request.
-  Future<AnilistStaffBundle> staffPage(int id) async {
+  Future<AnilistStaffBundle> staffPage(int id, {bool force = false}) =>
+      _staff.get(_pageKey(id), () => _staffPage(id), force: force);
+
+  Future<AnilistStaffBundle> _staffPage(int id) async {
     final data = await _read('''
       query (\$id: Int, \$perPage: Int) {
         Staff(id: \$id) {
@@ -938,7 +976,10 @@ class AnilistPeopleService {
   }
 
   /// The studio and the first page of its titles (the newest first), in one request.
-  Future<AnilistStudioBundle> studioPage(int id) async {
+  Future<AnilistStudioBundle> studioPage(int id, {bool force = false}) =>
+      _studios.get(_pageKey(id), () => _studioPage(id), force: force);
+
+  Future<AnilistStudioBundle> _studioPage(int id) async {
     final data = await _read('''
       query (\$id: Int, \$perPage: Int) {
         Studio(id: \$id) {
@@ -1065,8 +1106,20 @@ class AnilistPeopleService {
   // ---------------------------------------------------------------- favourites
 
   /// Adds the item to the favourites, or removes it (the caller flips what it shows).
-  Future<void> toggleFavourite(AnilistFavouriteKind kind, int id) =>
-      _write.toggleFavourite(kind, id);
+  /// The page kept for the item is dropped, so it shows the new state when opened again.
+  Future<void> toggleFavourite(AnilistFavouriteKind kind, int id) async {
+    await _write.toggleFavourite(kind, id);
+    switch (kind) {
+      case AnilistFavouriteKind.character:
+        _characters.forget(_pageKey(id));
+      case AnilistFavouriteKind.staff:
+        _staff.forget(_pageKey(id));
+      case AnilistFavouriteKind.studio:
+        _studios.forget(_pageKey(id));
+      default:
+        break;
+    }
+  }
 
   // ---------------------------------------------------------------- home loaders
 
