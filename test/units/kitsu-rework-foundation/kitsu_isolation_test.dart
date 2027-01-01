@@ -33,7 +33,6 @@ void main() {
   const allowedUi = {
     'lib/pages/Kitsu/kitsu_explore_page.dart widgets/MAL/home/homeappbar.dart',
     'lib/pages/Kitsu/kitsu_explore_page.dart widgets/MAL/home/section_header.dart',
-    'lib/pages/Kitsu/kitsu_forum_page.dart widgets/MAL/home/homeappbar.dart',
     'lib/pages/Kitsu/kitsu_media_page.dart screens/MAL/detail/sections/section_states.dart',
     'lib/pages/Kitsu/kitsu_user_page.dart widgets/MAL/home/homeappbar.dart',
     'lib/widgets/Kitsu/media/kitsu_media_header.dart screens/MAL/detail/header/header_background.dart',
