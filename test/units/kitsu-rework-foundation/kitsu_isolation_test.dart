@@ -36,12 +36,8 @@ void main() {
     'lib/pages/Kitsu/kitsu_forum_page.dart widgets/MAL/home/homeappbar.dart',
     'lib/pages/Kitsu/kitsu_media_page.dart screens/MAL/detail/sections/section_states.dart',
     'lib/pages/Kitsu/kitsu_user_page.dart widgets/MAL/home/homeappbar.dart',
-    'lib/widgets/Kitsu/kitsu_profile_view.dart screens/user_profile/sections/profile_tab.dart',
     'lib/widgets/Kitsu/media/kitsu_media_header.dart screens/MAL/detail/header/header_background.dart',
     'lib/widgets/Kitsu/media/kitsu_paged_screen.dart screens/MAL/detail/sections/section_states.dart',
-    'lib/widgets/Kitsu/profile/kitsu_favourites_tab.dart screens/user_profile/sections/profile_tab.dart',
-    'lib/widgets/Kitsu/profile/kitsu_groups_tab.dart screens/user_profile/sections/profile_tab.dart',
-    'lib/widgets/Kitsu/profile/kitsu_paged_tab.dart screens/user_profile/sections/profile_tab.dart',
   };
 
   Iterable<(String file, int line, String import)> imports() sync* {
