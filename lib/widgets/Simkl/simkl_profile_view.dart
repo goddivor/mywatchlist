@@ -3,6 +3,7 @@ import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_stats_service.dart';
+import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -31,7 +32,8 @@ export 'package:mywatchlist/widgets/Simkl/profile/simkl_profile_tabs.dart' show 
 ///
 /// The profile is kept for the session ([SimklProfileMemo], 30 minutes): coming back to the
 /// Profile tab shows it at once without a request, on the tab left last. Pull to refresh asks
-/// Simkl again.
+/// Simkl again. A list edit made anywhere (the list status cache changes) makes it reload
+/// quietly the next time it is on screen.
 class SimklProfileView extends StatefulWidget {
   /// Shows a back button (when the profile is pushed as a page).
   final bool showBack;
@@ -49,6 +51,10 @@ class SimklProfileView extends StatefulWidget {
   /// Test hook: the chosen banner's file.
   final Future<String?> Function()? bannerPath;
 
+  /// The list statuses whose changes (an edit) make the profile stale; the shared cache by
+  /// default.
+  final ListStatusCache? statusCache;
+
   const SimklProfileView({
     super.key,
     this.showBack = false,
@@ -56,6 +62,7 @@ class SimklProfileView extends StatefulWidget {
     this.memo,
     this.listService,
     this.bannerPath,
+    this.statusCache,
   });
 
   /// Tests: forget the tab left last, so the next profile opens on Stats.
@@ -75,9 +82,17 @@ class _SimklProfileViewState extends State<SimklProfileView> {
   /// One profile per signed-in account.
   String get _memoKey => UserSimklV2.instance.username ?? '';
 
+  late final ListStatusCache _cache = widget.statusCache ?? ListStatusCache.instance;
+
+  /// A list changed since the profile was loaded; reloaded once it is on screen.
+  bool _stale = false;
+  bool _visible = true;
+  bool _loading = false;
+
   @override
   void initState() {
     super.initState();
+    _cache.addListener(_onListChanged);
     final kept = _memo?.profile(_memoKey);
     if (kept != null) {
       _data = kept;
@@ -86,8 +101,37 @@ class _SimklProfileViewState extends State<SimklProfileView> {
     }
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A hidden tab of the Simkl app, or covered by a pushed page (the title being edited).
+    _visible = TickerMode.of(context) && (ModalRoute.isCurrentOf(context) ?? true);
+    _reloadIfStale();
+  }
+
+  @override
+  void dispose() {
+    _cache.removeListener(_onListChanged);
+    super.dispose();
+  }
+
+  void _onListChanged() {
+    if (_data == null) return;
+    _stale = true;
+    _memo?.dropProfile(_memoKey);
+    _reloadIfStale();
+  }
+
+  /// Quietly, without forcing: the lists bring only what changed.
+  void _reloadIfStale() {
+    if (!_stale || !_visible || _loading) return;
+    _stale = false;
+    _load();
+  }
+
   Future<void> _load({bool force = false}) async {
     final loader = widget.loader ?? ({bool force = false}) => loadSimklProfile(force: force);
+    _loading = true;
     try {
       final data = await loader(force: force);
       _memo?.putProfile(_memoKey, data);
@@ -100,7 +144,10 @@ class _SimklProfileViewState extends State<SimklProfileView> {
     } catch (e) {
       // A refresh that fails keeps the profile already on screen.
       if (mounted && _data == null) setState(() => _error = e);
+    } finally {
+      _loading = false;
     }
+    if (mounted) _reloadIfStale();
   }
 
   Future<void> _refresh() async {
