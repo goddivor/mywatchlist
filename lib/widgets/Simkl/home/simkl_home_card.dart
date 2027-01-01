@@ -7,20 +7,24 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
 /// Title row of a Simkl home section, drawn like MyAnimeList's home headers: the title, then
-/// (for Simkl's own charts, as its terms ask) "on Simkl", and the "View all" arrow when [onTap]
-/// opens the whole list. The whole row is the tap target.
+/// (for Simkl's own charts, as its terms ask) "on Simkl" or another [source] ("on TMDB"), and
+/// the "View all" arrow when [onTap] opens the whole list. The whole row is the tap target.
 class SimklHomeHeader extends StatelessWidget {
   final String title;
   final bool onSimkl;
+
+  /// Where the list comes from, after the title (ignored with [onSimkl]).
+  final String? source;
   final VoidCallback? onTap;
 
-  const SimklHomeHeader({super.key, required this.title, this.onSimkl = false, this.onTap});
+  const SimklHomeHeader({super.key, required this.title, this.onSimkl = false, this.source, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final style = theme.textTheme.titleLarge;
+    final source = onSimkl ? S.current.Skr_On_Simkl : this.source;
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
       child: Row(
@@ -33,9 +37,9 @@ class SimklHomeHeader extends StatelessWidget {
               child: Text(title, style: style, maxLines: 2, overflow: TextOverflow.ellipsis),
             ),
           ),
-          if (onSimkl) ...[
+          if (source != null) ...[
             const SizedBox(width: 6),
-            Text(S.current.Skr_On_Simkl, style: style?.copyWith(color: scheme.onSurfaceVariant)),
+            Text(source, style: style?.copyWith(color: scheme.onSurfaceVariant)),
           ],
           const Spacer(),
           if (onTap != null)
