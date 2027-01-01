@@ -1,6 +1,8 @@
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_http.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_relations_service.dart' show SimklRelationsService;
+import 'package:mywatchlist/services/api/SimKl/simkl_title_language.dart' show SimklTitlePreference;
 import 'package:mywatchlist/services/auth/simkl_auth.dart';
 import 'package:mywatchlist/services/auth/simkl_authresp.dart';
 import 'package:mywatchlist/user/base_user.dart';
@@ -105,10 +107,13 @@ class UserSimklV2 extends BaseUser<SimklAuthResponse> {
         SimklOAuth2.refreshGrant(refreshToken: refreshTok, clientId: SimklOAuth2.clientId),
       );
 
-  // Clear override to include AccountManager
+  // Clear override to include AccountManager and what the Simkl pages kept for this account
+  // (its title language, the franchises walked in it).
   @override
   void clear() {
     super.clear();
     AccountManager().clear();
+    SimklTitlePreference.reset();
+    SimklRelationsService.instance.clear();
   }
 }

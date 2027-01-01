@@ -369,7 +369,15 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
     final target = _data.tmdbTarget;
     if (target == null || !target.isTv) return;
     unawaited(openSimklSeasons(context,
-        tmdbTvId: target.id, simklId: widget.simklId, title: _title, kind: widget.kind));
+            tmdbTvId: target.id, simklId: widget.simklId, title: _title, kind: widget.kind)
+        .then(_keepSeasonMarks));
+  }
+
+  /// The list entry the seasons screens wrote (episodes marked there), null when nothing was
+  /// written: the page shows the new progress at once.
+  void _keepSeasonMarks(ListEntryView? saved) {
+    if (saved == null || !mounted) return;
+    _update(_data.copyWith(byId: {..._data.byId, saved.id: saved}));
   }
 
   @override
@@ -377,7 +385,8 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
     final target = _data.tmdbTarget;
     if (target == null || !target.isTv) return;
     unawaited(openSimklSeason(context,
-        tmdbTvId: target.id, seasonNumber: number, simklId: widget.simklId, title: _title, kind: widget.kind));
+            tmdbTvId: target.id, seasonNumber: number, simklId: widget.simklId, title: _title, kind: widget.kind)
+        .then(_keepSeasonMarks));
   }
 
   @override
@@ -494,8 +503,8 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
   }
 
   @override
-  Future<void> editLinked(SimklLinkedTitle item, {bool quickAdd = false}) async {
-    if (!_signedIn) return;
+  Future<ListEditResult?> editLinked(SimklLinkedTitle item, {bool quickAdd = false}) async {
+    if (!_signedIn) return null;
     final kind = item.kind ?? _kind;
     final lists = kind == _kind ? _lists : SimklListService.of(kind);
     final entry = (kind == _kind ? _data.byId[item.simklId] : null) ??
@@ -512,7 +521,7 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
     final result = quickAdd
         ? await simklAddOrEdit(context, entry, service: lists)
         : await showSimklEditSheet(context, entry, service: lists);
-    if (kind != _kind) return;
+    if (kind != _kind || !mounted) return result;
     switch (result) {
       case ListEditUpdated(entry: final saved):
         _update(_data.copyWith(byId: {..._data.byId, saved.id: saved}));
@@ -521,6 +530,7 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
       case ListEditUnchanged():
         break;
     }
+    return result;
   }
 
   @override
