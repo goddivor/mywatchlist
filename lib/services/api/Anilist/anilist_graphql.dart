@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -241,6 +242,21 @@ class AnilistGraphql {
 
   static const String endpoint = 'https://graphql.anilist.co';
   static final Uri _endpointUri = Uri.parse(endpoint);
+
+  /// Debug and profile builds log every request sent (`adb logcat | grep anilist-req`), to
+  /// count what a screen costs; release builds log nothing.
+  static final bool _underTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  static void _traceRequest(String body) {
+    final query = RegExp(r'"query"\s*:\s*"([^"]{0,400})').firstMatch(body)?.group(1) ?? '';
+    final fields = RegExp(r'\b([A-Za-z_][A-Za-z0-9_]*)\s*(?::\s*[A-Za-z]+)?\s*(?:\(|\{)')
+        .allMatches(query.replaceAll(r'\n', ' '))
+        .map((m) => m.group(1)!)
+        .where((w) => w != 'query' && w != 'mutation')
+        .take(4)
+        .join(',');
+    debugPrint('anilist-req ${DateTime.now().toIso8601String().substring(11, 19)} $fields');
+  }
   static final http.Client _publicClient = http.Client();
 
   final GraphqlSender _sender;
@@ -259,6 +275,7 @@ class AnilistGraphql {
 
   static Future<http.Response?> _post(String body,
       {required bool auth, required bool idempotent}) async {
+    if (!kReleaseMode && !_underTest) _traceRequest(body);
     const headers = {'Content-Type': 'application/json', 'Accept': 'application/json'};
     if (!auth) {
       Future<http.Response> sendOnce() => _publicClient
