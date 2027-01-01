@@ -131,6 +131,9 @@ String anilistDetourSummary(AnilistDetourGroup group, AnilistStatusOf statusOf) 
   }
   return [
     ...kinds,
-    if (done > 0) S.current.Rel_Watched_Of(done, group.entries.length),
+    if (done > 0)
+      group.entries.first.kind == AnilistRelationKind.manga
+          ? S.current.Alft_Read_Of(done, group.entries.length)
+          : S.current.Rel_Watched_Of(done, group.entries.length),
   ].join(' · ');
 }

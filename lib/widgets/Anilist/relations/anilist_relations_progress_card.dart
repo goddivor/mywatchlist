@@ -37,7 +37,7 @@ class AnilistRelationsProgressCard extends StatelessWidget {
       progress.completedMain,
       progress.totalMain,
     );
-    final unitsLabel = _formatUnitsLabel(s);
+    final unitsLabel = _formatUnitsLabel(s, manga: order.kind == AnilistRelationKind.manga);
     final barSemantics = unitsLabel != null
         ? '$mainLabel, $unitsLabel'
         : mainLabel;
@@ -103,20 +103,21 @@ class AnilistRelationsProgressCard extends StatelessWidget {
     );
   }
 
-  String? _formatUnitsLabel(S s) {
+  String? _formatUnitsLabel(S s, {required bool manga}) {
+    String seen(int n) => manga ? s.Alft_Chapters_Read(n) : s.Rel_Eps_Watched(n);
     if (progress.totalUnits <= 0) {
-      if (progress.watchedUnits > 0) {
-        return s.Rel_Eps_Watched(progress.watchedUnits);
-      }
+      if (progress.watchedUnits > 0) return seen(progress.watchedUnits);
       return null;
     }
     // Avoid misleading `38 / 38 eps` when an unreleased season has unknown eps.
     if (progress.hasUnknownUnits &&
         progress.watchedUnits >= progress.totalUnits &&
         !progress.isFullyCompleted) {
-      return s.Rel_Eps_Watched(progress.watchedUnits);
+      return seen(progress.watchedUnits);
     }
-    return s.Rel_Eps_Progress(progress.watchedUnits, progress.totalUnits);
+    return manga
+        ? s.Alft_Chapters_Progress(progress.watchedUnits, progress.totalUnits)
+        : s.Rel_Eps_Progress(progress.watchedUnits, progress.totalUnits);
   }
 
   Widget _buildFooter(BuildContext context) {
@@ -128,8 +129,7 @@ class AnilistRelationsProgressCard extends StatelessWidget {
     if (upNext != null) {
       final String statusLabel;
       if (progress.upNextIsWatching) {
-        statusLabel =
-            s.Rel_Continue_Watching;
+        statusLabel = order.kind == AnilistRelationKind.manga ? s.Alft_Continue_Reading : s.Rel_Continue_Watching;
       } else if (progress.upNextIsUpcoming) {
         statusLabel = s.Rel_Coming_Next;
       } else {
