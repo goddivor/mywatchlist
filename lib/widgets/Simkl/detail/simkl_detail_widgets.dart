@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show DisplaySubType;
 import 'package:mywatchlist/user/preferences/preferences.dart';
+import 'package:mywatchlist/widgets/Simkl/edit/simkl_entry_actions.dart';
 import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
@@ -136,6 +137,9 @@ class SimklEntryCardRow extends StatelessWidget {
 
   /// Long press: the list editor of the title (null: none).
   final void Function(int index)? onEdit;
+
+  /// The "+" of a title off the list (Simkl's "Add to list action"); [onEdit] when null.
+  final void Function(int index)? onQuickAdd;
   final double horizPadding;
 
   static const double cardWidth = 122;
@@ -146,6 +150,7 @@ class SimklEntryCardRow extends StatelessWidget {
     required this.entries,
     required this.onOpen,
     this.onEdit,
+    this.onQuickAdd,
     this.horizPadding = 15,
   });
 
@@ -192,7 +197,7 @@ class SimklEntryCardRow extends StatelessWidget {
             subType: DisplaySubType.comfortable,
             style: style,
             now: now,
-            actions: EntryActions(
+            actions: SimklEntryActions(
               onOpen: (_) => onOpen(i),
               onEdit: onEdit == null
                   ? null
@@ -200,6 +205,7 @@ class SimklEntryCardRow extends StatelessWidget {
                       HapticFeedback.selectionClick();
                       onEdit!(i);
                     },
+              onQuickAdd: onQuickAdd == null ? null : (_) => onQuickAdd!(i),
               onStep: null,
               canStep: (_) => false,
               busy: EntryActions.idleBusy,

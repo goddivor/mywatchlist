@@ -25,8 +25,9 @@ abstract interface class SimklDetailHost {
   /// Opens the Simkl page of a TMDB title (looked up by its TMDB id).
   void openTmdbTitle(int tmdbId, {required bool isTv});
 
-  /// Opens the list editor of another title (long press on a card).
-  void editLinked(SimklLinkedTitle item);
+  /// Opens the list editor of another title (long press on a card). With [quickAdd] (the "+" of
+  /// a card off the list), Simkl's "Add to list action" decides: added at once, or the editor.
+  void editLinked(SimklLinkedTitle item, {bool quickAdd = false});
 
   void openPerson(int tmdbPersonId, String name);
   void openFullCast();

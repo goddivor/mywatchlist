@@ -77,6 +77,7 @@ SimklDetailSection? simklRelatedSection(SimklDetailData data, SimklDetailHost ho
   late final List<ListEntryView> entries;
   late final void Function(int) open;
   void Function(int)? edit;
+  void Function(int)? quickAdd;
   switch (source) {
     case SimklRelatedSource.collection:
       final parts = data.tmdb!.collection!.parts;
@@ -88,6 +89,7 @@ SimklDetailSection? simklRelatedSection(SimklDetailData data, SimklDetailHost ho
       entries = [for (final r in t.relations) simklLinkedEntry(data, r, caption: SimklFormat.relation(r.relationType))];
       open = (i) => host.openTitle(t.relations[i]);
       edit = (i) => host.editLinked(t.relations[i]);
+      quickAdd = (i) => host.editLinked(t.relations[i], quickAdd: true);
     case SimklRelatedSource.tmdbRecommendations:
       final recs = data.tmdb!.recommendations;
       entries = [for (final r in recs) simklTmdbEntry(r)];
@@ -97,7 +99,13 @@ SimklDetailSection? simklRelatedSection(SimklDetailData data, SimklDetailHost ho
       t.franchises.any((f) => f.items.any((i) => i.simklId != t.simklId));
   return SimklDetailSection(
     SimklSectionType.related,
-    SimklEntryCardRow(entries: entries, onOpen: open, onEdit: edit, horizPadding: simklDetailPadding),
+    SimklEntryCardRow(
+      entries: entries,
+      onOpen: open,
+      onEdit: edit,
+      onQuickAdd: quickAdd,
+      horizPadding: simklDetailPadding,
+    ),
     onViewAll: source == SimklRelatedSource.relations
         ? (context) => openSimklRelatedGrid(
               context,
@@ -112,6 +120,7 @@ SimklDetailSection? simklRelatedSection(SimklDetailData data, SimklDetailHost ho
                     view: simklLinkedEntry(data, r),
                     onOpen: () => host.openTitle(r),
                     onEdit: () => host.editLinked(r),
+                    onQuickAdd: () => host.editLinked(r, quickAdd: true),
                   ),
               ],
             )
@@ -143,22 +152,34 @@ SimklDetailSection? simklRecommendationsSection(SimklDetailData data, SimklDetai
     for (final r in tm?.similar ?? const <SimklTmdbTitleRef>[]) if (seen.add(_key(r.title, r.year))) r,
   ];
 
-  final recs = <(ListEntryView, VoidCallback, VoidCallback?)>[
+  // (card, open, long press: the editor, "+": the add to list action)
+  final recs = <(ListEntryView, VoidCallback, VoidCallback?, VoidCallback?)>[
     for (final r in t.recommendations)
-      (simklLinkedEntry(data, r, caption: _recCaption(r)), () => host.openTitle(r), () => host.editLinked(r)),
-    for (final r in tmdbRecs) (simklTmdbEntry(r), () => host.openTmdbTitle(r.id, isTv: r.isTv), null),
+      (
+        simklLinkedEntry(data, r, caption: _recCaption(r)),
+        () => host.openTitle(r),
+        () => host.editLinked(r),
+        () => host.editLinked(r, quickAdd: true),
+      ),
+    for (final r in tmdbRecs) (simklTmdbEntry(r), () => host.openTmdbTitle(r.id, isTv: r.isTv), null, null),
   ];
-  final similar = <(ListEntryView, VoidCallback, VoidCallback?)>[
+  final similar = <(ListEntryView, VoidCallback, VoidCallback?, VoidCallback?)>[
     for (final r in t.similar)
-      (simklLinkedEntry(data, r, caption: r.year?.toString()), () => host.openTitle(r), () => host.editLinked(r)),
-    for (final r in tmdbSimilar) (simklTmdbEntry(r), () => host.openTmdbTitle(r.id, isTv: r.isTv), null),
+      (
+        simklLinkedEntry(data, r, caption: r.year?.toString()),
+        () => host.openTitle(r),
+        () => host.editLinked(r),
+        () => host.editLinked(r, quickAdd: true),
+      ),
+    for (final r in tmdbSimilar) (simklTmdbEntry(r), () => host.openTmdbTitle(r.id, isTv: r.isTv), null, null),
   ];
   if (recs.isEmpty && similar.isEmpty) return null;
 
-  Widget row(List<(ListEntryView, VoidCallback, VoidCallback?)> items) => SimklEntryCardRow(
+  Widget row(List<(ListEntryView, VoidCallback, VoidCallback?, VoidCallback?)> items) => SimklEntryCardRow(
         entries: [for (final i in items) i.$1],
         onOpen: (i) => items[i].$2(),
         onEdit: (i) => items[i].$3?.call(),
+        onQuickAdd: (i) => items[i].$4?.call(),
         horizPadding: simklDetailPadding,
       );
   return SimklDetailSection(

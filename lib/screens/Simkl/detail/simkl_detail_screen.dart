@@ -452,7 +452,7 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
   }
 
   @override
-  Future<void> editLinked(SimklLinkedTitle item) async {
+  Future<void> editLinked(SimklLinkedTitle item, {bool quickAdd = false}) async {
     if (!_signedIn) return;
     final kind = item.kind ?? _kind;
     final lists = kind == _kind ? _lists : SimklListService.of(kind);
@@ -467,7 +467,9 @@ class _SimklDetailScreenState extends State<SimklDetailScreen> with TickerProvid
           mediaType: item.animeType,
           total: kind == SimklKind.movie ? 1 : 0,
         );
-    final result = await showSimklEditSheet(context, entry, service: lists);
+    final result = quickAdd
+        ? await simklAddOrEdit(context, entry, service: lists)
+        : await showSimklEditSheet(context, entry, service: lists);
     if (kind != _kind) return;
     switch (result) {
       case ListEditUpdated(entry: final saved):
