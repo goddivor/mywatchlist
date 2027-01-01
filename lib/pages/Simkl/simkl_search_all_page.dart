@@ -6,9 +6,11 @@ import 'package:mywatchlist/pages/Simkl/search/simkl_search_filter_sheet.dart';
 import 'package:mywatchlist/pages/Simkl/search/simkl_search_filters.dart';
 import 'package:mywatchlist/pages/Simkl/search/simkl_search_history.dart';
 import 'package:mywatchlist/pages/Simkl/search/simkl_search_home_view.dart';
+import 'package:mywatchlist/pages/Simkl/search/simkl_search_people.dart';
 import 'package:mywatchlist/pages/Simkl/search/simkl_search_tiles.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
+import 'package:mywatchlist/services/api/SimKl/tmdb/simkl_tmdb_client.dart';
 import 'package:mywatchlist/widgets/Simkl/calendar/simkl_calendar.dart' show simklListById;
 import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_media_widgets.dart';
@@ -26,7 +28,9 @@ enum SimklSearchStage { notStarted, started, loaded, empty, error }
 /// pills to narrow it (every catalogue by default) and the active filter chips; before a search
 /// the autocomplete, the recent searches, the recently opened titles, the years and the
 /// rankings ([SimklSearchHomeView]); results as the cards of the list, one tab per catalogue
-/// with results when all are searched.
+/// with results when all are searched. A People pill searches people instead (actors, voice
+/// actors, directors): Simkl has none, so TMDB's through the metadata API ([SimklTmdbClient]),
+/// each opening the Simkl person page; the title filters are hidden there.
 ///
 /// A text searches Simkl (`GET /search/{type}`); without one, the filters browse the catalogue
 /// (`GET /{type}/genres/...`). The filter sheet is the one of MyAnimeList's search
@@ -36,6 +40,7 @@ class SimklSearchAllPage extends StatefulWidget {
     super.key,
     this.service,
     this.history,
+    this.tmdb,
     this.initialQuery = '',
     this.filters = SimklSearchFilters.empty,
     this.title,
@@ -52,6 +57,9 @@ class SimklSearchAllPage extends StatefulWidget {
 
   /// Test hook; defaults to [SimklSearchHistory.instance].
   final SimklSearchHistory? history;
+
+  /// Test hook for the people search; defaults to [SimklTmdbClient.instance].
+  final SimklTmdbClient? tmdb;
   final String initialQuery;
   final SimklSearchFilters filters;
 
@@ -100,11 +108,20 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
   List<SimklKind> _tabs = const [];
   TabController? _tabController;
 
+  /// The search is over people (TMDB's) instead of Simkl's catalogues.
+  bool _people = false;
+
+  /// The loaded pages of the people search.
+  List<SimklTmdbListItem> _persons = const [];
+  int _peoplePage = 0;
+  bool _peopleHasMore = false;
+
   /// The user's Simkl list by id (statuses on the cards, the edit sheet).
   Map<int, ListEntryView> _listed = const {};
 
   SimklDiscoverService get _service => widget.service ?? SimklDiscoverService.instance;
   SimklSearchHistory get _history => widget.history ?? SimklSearchHistory.instance;
+  SimklTmdbClient get _tmdb => widget.tmdb ?? SimklTmdbClient.instance;
   bool get _searching => _query.isNotEmpty;
 
   @override
@@ -162,13 +179,25 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
       _suggestions.value = SimklSuggestions.idle;
       return;
     }
-    _suggestions.value = SimklSuggestions(query: text, items: _suggestions.value.items, loading: true);
+    final shown = _suggestions.value;
+    _suggestions.value = SimklSuggestions(
+      query: text,
+      items: _people ? const [] : shown.items,
+      people: _people ? shown.people : const [],
+      loading: true,
+    );
     _suggestTimer = Timer(_suggestDelay, () => _suggest(text));
   }
 
   /// The first titles of every searched catalogue matching [text].
   Future<void> _suggest(String text) async {
     final token = ++_suggestToken;
+    if (_people) {
+      final page = await _tmdb.searchPeople(text);
+      if (!mounted || token != _suggestToken) return;
+      _suggestions.value = SimklSuggestions(query: text, people: (page?.items ?? const []).take(6).toList());
+      return;
+    }
     final kinds = _kinds;
     final answers = await Future.wait([
       for (final k in kinds)
@@ -194,6 +223,7 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
       _history.addQuery(query);
       if (_controller.text.trim() != query) _controller.text = query;
     }
+    if (_people) return _runPeople(query);
     final token = ++_token;
     final kinds = _kinds;
     setState(() {
@@ -212,7 +242,10 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
         }),
     ]);
     if (!mounted || token != _token) return;
-    final tabs = [for (final k in kinds) if (_results[k]?.hits.isNotEmpty ?? false) k];
+    final tabs = [
+      for (final k in kinds)
+        if (_results[k]?.hits.isNotEmpty ?? false) k
+    ];
     setState(() {
       _tabController?.dispose();
       _tabController = null;
@@ -225,6 +258,65 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
         _tabs = tabs;
         if (_filters.kind == null) _tabController = TabController(length: tabs.length, vsync: this);
       }
+    });
+  }
+
+  /// The first page of the people named [query].
+  Future<void> _runPeople(String query) async {
+    final token = ++_token;
+    _tabController?.dispose();
+    _tabController = null;
+    setState(() {
+      _query = query;
+      _results.clear();
+      _persons = const [];
+      _peoplePage = 0;
+      _peopleHasMore = false;
+      _moreFailed = false;
+      _loadingMore = false;
+      _stage = query.isEmpty ? SimklSearchStage.notStarted : SimklSearchStage.started;
+    });
+    if (query.isEmpty) return;
+    final page = await _tmdb.searchPeople(query);
+    if (!mounted || token != _token) return;
+    setState(() {
+      if (page == null) {
+        _stage = SimklSearchStage.error;
+      } else if (page.items.isEmpty) {
+        _stage = SimklSearchStage.empty;
+      } else {
+        _stage = SimklSearchStage.loaded;
+        _persons = page.items;
+        _peoplePage = page.page;
+        _peopleHasMore = page.hasMore;
+      }
+    });
+  }
+
+  /// The next page of the people search (scrolled near its end, or the retry button).
+  Future<void> _loadMorePeople() async {
+    if (!_peopleHasMore || _loadingMore || _stage != SimklSearchStage.loaded) return;
+    final token = _token;
+    setState(() {
+      _loadingMore = true;
+      _moreFailed = false;
+    });
+    final next = await _tmdb.searchPeople(_query, page: _peoplePage + 1);
+    if (!mounted || token != _token) return;
+    setState(() {
+      _loadingMore = false;
+      if (next == null) {
+        _moreFailed = true;
+        return;
+      }
+      final seen = {for (final p in _persons) p.id};
+      _persons = [
+        ..._persons,
+        for (final p in next.items)
+          if (seen.add(p.id)) p
+      ];
+      _peoplePage = _peoplePage + 1;
+      _peopleHasMore = next.hasMore && next.items.isNotEmpty;
     });
   }
 
@@ -244,7 +336,11 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
       final seen = {for (final h in current.hits) h.media.simklId};
       setState(() {
         _results[kind] = _KindResults(
-          [...current.hits, for (final h in next.hits) if (seen.add(h.media.simklId)) h],
+          [
+            ...current.hits,
+            for (final h in next.hits)
+              if (seen.add(h.media.simklId)) h
+          ],
           current.page + 1,
           next.hasMore,
         );
@@ -264,13 +360,33 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
   /// Runs the search again with the current filters, when one is shown (or the filters alone
   /// now browse).
   void _rerun() {
+    if (_people) return;
     if (_hasResults || !_filters.isEmpty) _run(_controller.text);
   }
 
   void _pickKind(SimklKind? kind) {
-    final next = _filters.kind == kind ? null : kind;
-    setState(() => _filters = _filters.forKind(next));
-    if (_hasResults) _run(_controller.text);
+    final next = !_people && _filters.kind == kind ? null : kind;
+    setState(() {
+      _people = false;
+      _filters = _filters.forKind(next);
+    });
+    _switched();
+  }
+
+  /// People, or back to every catalogue on a second tap.
+  void _pickPeople() {
+    setState(() => _people = !_people);
+    _switched();
+  }
+
+  /// The search moved to other catalogues (or to people): the results and the autocomplete
+  /// follow.
+  void _switched() {
+    if (_hasResults) {
+      _run(_controller.text);
+    } else if (_controller.text.trim().isNotEmpty) {
+      _onChanged(_controller.text);
+    }
   }
 
   void _clearAll() {
@@ -348,10 +464,12 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
   Widget _bar(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final canClear = _controller.text.isNotEmpty || !_filters.isEmpty;
+    final canClear = _controller.text.isNotEmpty || (!_people && !_filters.isEmpty);
     final loadedAll = _tabController != null && _stage == SimklSearchStage.loaded;
     final titled = widget.title != null && _controller.text.isEmpty && _hasResults;
-    final active = _filters.active(searching: _searching || _controller.text.trim().isNotEmpty);
+    final active = _people
+        ? const <SimklFilterField>[]
+        : _filters.active(searching: _searching || _controller.text.trim().isNotEmpty);
     return Material(
       color: scheme.surface,
       child: SafeArea(
@@ -398,16 +516,17 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
                     onPressed: _toggleGrid,
                     icon: Icon(_grid ? Icons.view_agenda_outlined : Icons.grid_view_rounded),
                   ),
-                  IconButton(
-                    key: const ValueKey('simkl-search-filters'),
-                    tooltip: S.current.Srch_Tab_Filter,
-                    onPressed: _openFilters,
-                    icon: Badge(
-                      isLabelVisible: active.isNotEmpty,
-                      label: Text('${active.length}'),
-                      child: Icon(active.isNotEmpty ? Icons.filter_alt_rounded : Icons.filter_alt_outlined),
+                  if (!_people)
+                    IconButton(
+                      key: const ValueKey('simkl-search-filters'),
+                      tooltip: S.current.Srch_Tab_Filter,
+                      onPressed: _openFilters,
+                      icon: Badge(
+                        isLabelVisible: active.isNotEmpty,
+                        label: Text('${active.length}'),
+                        child: Icon(active.isNotEmpty ? Icons.filter_alt_rounded : Icons.filter_alt_outlined),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -421,8 +540,7 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
             else
               _pills(theme),
             if (active.isNotEmpty) _activeFilters(theme, active),
-            if (!loadedAll)
-              Divider(height: 1, thickness: 0.5, color: scheme.outlineVariant.withValues(alpha: 0.35)),
+            if (!loadedAll) Divider(height: 1, thickness: 0.5, color: scheme.outlineVariant.withValues(alpha: 0.35)),
           ],
         ),
       ),
@@ -456,11 +574,15 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
               textInputAction: TextInputAction.search,
               onChanged: _onChanged,
               onSubmitted: (value) {
-                if (value.trim().isNotEmpty || !_filters.isEmpty) _run(value);
+                if (value.trim().isNotEmpty || (!_people && !_filters.isEmpty)) _run(value);
               },
               style: theme.textTheme.bodyMedium,
               decoration: InputDecoration(
-                hintText: kind == null ? S.current.Skn_Search_All : S.current.Skm_Search_In(simklKindLabel(kind)),
+                hintText: _people
+                    ? S.current.Sps_Search_People
+                    : kind == null
+                        ? S.current.Skn_Search_All
+                        : S.current.Skm_Search_In(simklKindLabel(kind)),
                 hintStyle: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
@@ -487,40 +609,56 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
     );
   }
 
-  /// Movies / TV shows / Anime: a tap narrows the search to that catalogue, a second tap
-  /// searches them all again.
+  /// Movies / TV shows / Anime / People: a tap narrows the search to that catalogue (or to
+  /// people), a second tap searches every catalogue again.
   Widget _pills(ThemeData theme) {
     final scheme = theme.colorScheme;
+    Widget pill({required Key key, required String label, required bool selected, required VoidCallback onTap}) {
+      return Material(
+        key: key,
+        color: selected ? scheme.inverseSurface : scheme.surfaceContainerHigh,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Center(
+              child: Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: selected ? scheme.onInverseSurface : scheme.onSurface,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return SizedBox(
       height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-        itemCount: simklToggleOrder.length,
+        itemCount: simklToggleOrder.length + 1,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
+          if (i == simklToggleOrder.length) {
+            return pill(
+              key: const ValueKey('simkl-search-pill-people'),
+              label: S.current.Srch_Cat_Person,
+              selected: _people,
+              onTap: _pickPeople,
+            );
+          }
           final kind = simklToggleOrder[i];
-          final selected = kind == _filters.kind;
-          return Material(
+          return pill(
             key: ValueKey('simkl-search-pill-${kind.name}'),
-            color: selected ? scheme.inverseSurface : scheme.surfaceContainerHigh,
-            shape: const StadiumBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => _pickKind(kind),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                child: Center(
-                  child: Text(
-                    simklKindLabel(kind),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: selected ? scheme.onInverseSurface : scheme.onSurface,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            label: simklKindLabel(kind),
+            selected: !_people && kind == _filters.kind,
+            onTap: () => _pickKind(kind),
           );
         },
       ),
@@ -559,6 +697,8 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
           history: _history,
           suggestions: _suggestions,
           kind: _filters.kind,
+          people: _people,
+          tmdb: widget.tmdb,
           onQuery: _run,
           onYear: _browseYear,
           onOpen: _open,
@@ -585,6 +725,7 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
           ),
         );
       case SimklSearchStage.loaded:
+        if (_people) return _peopleView(context);
         final tabs = _tabController;
         if (tabs != null) {
           return TabBarView(
@@ -636,6 +777,40 @@ class _SimklSearchAllPageState extends State<SimklSearchAllPage> with TickerProv
           SliverToBoxAdapter(child: _loadMoreButton(context)),
         SliverToBoxAdapter(child: SizedBox(height: 100 + MediaQuery.paddingOf(context).bottom)),
       ],
+    );
+  }
+
+  /// The people found, the next page loaded as the end comes near.
+  Widget _peopleView(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 600 && !_moreFailed) _loadMorePeople();
+        return false;
+      },
+      child: CustomScrollView(
+        key: const PageStorageKey('simkl-search-people'),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          const SliverToBoxAdapter(child: SizedBox(height: 8)),
+          simklPeopleResultsSliver(people: _persons, grid: _grid),
+          if (_loadingMore)
+            const SliverToBoxAdapter(
+              child: Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+            )
+          else if (_moreFailed)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: TextButton.icon(
+                  onPressed: _loadMorePeople,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(S.current.Srch_Retry),
+                ),
+              ),
+            ),
+          SliverToBoxAdapter(child: SizedBox(height: 100 + MediaQuery.paddingOf(context).bottom)),
+        ],
+      ),
     );
   }
 
