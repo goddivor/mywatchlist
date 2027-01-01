@@ -221,7 +221,9 @@ void main() {
     expect(find.text('Mine 1'), findsOneWidget);
     expect(find.text('Other 2'), findsNothing);
     expect(find.text('Finale'), findsOneWidget);
-    await tester.tap(find.text('All anime'));
+    await tester.tap(find.byKey(const ValueKey('simkl-calendar-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All anime').last);
     await tester.pumpAndSettle();
     expect(find.text('Other 2'), findsOneWidget);
     expect(fake.writes(), isEmpty);
