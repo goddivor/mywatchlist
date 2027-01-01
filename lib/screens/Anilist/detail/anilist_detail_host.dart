@@ -1,0 +1,51 @@
+import 'package:mywatchlist/screens/Anilist/detail/anilist_detail_data.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_media_detail.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
+
+/// What the sections of the AniList title page ask the screen: open another page, write to
+/// the user's AniList (only on the user's tap), load the lazy parts. The screen implements
+/// it; tests pass a fake.
+abstract interface class AnilistDetailHost {
+  AnilistSocialService get social;
+
+  /// The clock of the countdowns (tests).
+  DateTime now();
+
+  /// Bumped by a pull to refresh: the lazy blocks (recent activity) load again.
+  int get generation;
+
+  /// A "+1" is being written.
+  bool get stepping;
+
+  /// The voice actor language of the Characters section (`JAPANESE`…) and its characters
+  /// (null while they load; the page's first rows for Japanese).
+  String get voiceLanguage;
+  List<AnilistCastEdge>? get characters;
+  void setVoiceLanguage(String language);
+
+  void openTitle(AnilistTitleRef ref);
+
+  /// The AniList editor of a linked title (long press on its card).
+  Future<void> editLinked(AnilistTitleRef ref);
+
+  /// The user's entry: the editor, or one more episode / chapter.
+  Future<void> edit();
+  Future<void> plusOne();
+
+  void vote(AnilistRecommendation r, AnilistRecommendationVote vote);
+
+  void openEpisode(AnilistEpisode episode);
+  void openEpisodes();
+  void openAllCharacters();
+  void openAllStaff();
+  void openAllRecommendations();
+  void openAllReviews();
+  void openAllThreads();
+  void openActivity();
+
+  /// The watch order of the title; [graph] its relation graph.
+  void openWatchOrder({bool graph = false});
+
+  void openUrl(String url);
+  void playTrailer(AnilistTrailer trailer);
+}
