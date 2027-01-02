@@ -16,7 +16,6 @@ import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Anilist/anilist_browse_screen.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_labels.dart';
 import 'package:mywatchlist/widgets/Anilist/search/anilist_result_tiles.dart';
-import 'package:mywatchlist/widgets/user/sync/sync_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

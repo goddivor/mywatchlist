@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/widgets/Anilist/cards/anilist_title_card.dart' show AnilistTitleCard;
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
