@@ -187,9 +187,7 @@ class _StudioScreenState extends State<StudioScreen> {
   /// The logo takes the screen's width (a square), at most 55 % of its height.
   double _headerHeight(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final side =
-        size.width < size.height * 0.55 ? size.width : size.height * 0.55;
-    return side;
+    return size.width < size.height * 0.55 ? size.width : size.height * 0.55;
   }
 
   bool _onScroll(ScrollNotification n) {
@@ -660,7 +658,7 @@ class _AnimeBar extends SliverPersistentHeaderDelegate {
       old.sortLabel != sortLabel ||
       old.filterCount != filterCount ||
       old.display != display ||
-      old.types != types;
+      !setEquals(old.types, types);
 
   static IconData _displayIcon(StudioAnimeDisplay d) => switch (d) {
         StudioAnimeDisplay.grid3 => Icons.apps_rounded,
