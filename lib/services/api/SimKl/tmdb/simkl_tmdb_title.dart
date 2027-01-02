@@ -732,7 +732,7 @@ class SimklTmdbTitle {
 
     final alt = simklMap(json['alternative_titles']);
     final altTitles = <SimklTmdbAltTitle>[
-      for (final a in [..._maps(alt['titles']), ..._maps(alt['results'])])
+      for (final a in [...simklMaps(alt['titles']), ...simklMaps(alt['results'])])
         if (simklText(a['title']) case final t?) SimklTmdbAltTitle(t, country: simklText(a['iso_3166_1']), type: simklText(a['type'])),
     ];
 

@@ -387,7 +387,7 @@ class SimklTitle {
       country: simklText(m['country']),
       originalLanguage: simklText(m['original_language']),
       overview: _plain(m['overview']),
-      genres: _list(m['genres']).map(_text).whereType<String>().toList(),
+      genres: _list(m['genres']).map(simklText).whereType<String>().toList(),
       network: simklText(m['network']),
       status: simklText(m['status']),
       firstAired: simklText(m['first_aired']),

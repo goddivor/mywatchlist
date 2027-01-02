@@ -3,7 +3,6 @@ import 'package:mywatchlist/widgets/user/list/list_session.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_discover_service.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_app_bar.dart';
 import 'package:mywatchlist/widgets/Simkl/simkl_catalogue.dart' show simklKindLabel, simklToggleOrder;
 import 'package:mywatchlist/widgets/Simkl/simkl_states.dart';
