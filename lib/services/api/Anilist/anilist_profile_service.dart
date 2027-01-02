@@ -346,7 +346,8 @@ class AnilistProfileService {
   /// How long a read stays kept.
   static const Duration keepFor = Duration(minutes: 30);
 
-  /// Requests this service sent (tests, diagnostics).
+  /// Requests this service sent.
+  @visibleForTesting
   int requests = 0;
 
   final AnilistGraphql? _client;

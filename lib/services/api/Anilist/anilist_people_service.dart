@@ -694,7 +694,8 @@ class AnilistPeopleService {
   final AnilistDiskCache? _disk;
   AnilistDiskCache get _store => _disk ?? AnilistDiskCache.instance;
 
-  /// Requests this service sent (tests, diagnostics).
+  /// Requests this service sent.
+  @visibleForTesting
   int requests = 0;
 
   /// The first screen of a [kind] page: AniList's raw answer saved on the device

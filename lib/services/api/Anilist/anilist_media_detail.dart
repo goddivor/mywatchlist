@@ -1037,7 +1037,8 @@ class AnilistMediaDetailService {
   final Map<String, Future<Object?>> _memoInflight = {};
   int _epoch = 0;
 
-  /// Requests this service sent (tests, diagnostics).
+  /// Requests this service sent.
+  @visibleForTesting
   int requests = 0;
 
   String _scopeKey() {

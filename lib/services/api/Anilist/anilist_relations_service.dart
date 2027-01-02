@@ -231,7 +231,8 @@ class AnilistRelationsService {
 
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
 
-  /// Requests sent since the service was made (tests, diagnostics).
+  /// Requests sent since the service was made.
+  @visibleForTesting
   int requests = 0;
 
   final LinkedHashMap<String, AnilistFranchiseGraph> _graphs = LinkedHashMap();

@@ -361,7 +361,8 @@ class AnilistFeedsService {
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
   AnilistDiskCache get _store => _disk ?? AnilistDiskCache.instance;
 
-  /// Requests this service sent (tests, diagnostics).
+  /// Requests this service sent.
+  @visibleForTesting
   int requests = 0;
 
   /// [feed] as saved on the device: AniList's raw answer and what it was read for.

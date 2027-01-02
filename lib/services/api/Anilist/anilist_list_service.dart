@@ -430,7 +430,8 @@ class AnilistListService {
   final ValueNotifier<int> _revision = ValueNotifier(0);
   int _epoch = 0;
 
-  /// Requests this service sent (tests, diagnostics).
+  /// Requests this service sent.
+  @visibleForTesting
   int requests = 0;
 
   AnilistGraphql get _gql => _client ?? AnilistGraphql.instance;
