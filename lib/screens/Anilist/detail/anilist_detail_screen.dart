@@ -442,9 +442,9 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
       title: _title,
       initialTab: tab,
       isAnime: _data.isAnime,
-      // The title page's rows carry only the Japanese voice actor: the full cast reads an
-      // anime's characters again with every language, and keeps a manga's (no voice actor).
-      firstCast: d == null ? null : AnilistPeoplePage(d.characters, hasNext: d.moreCharacters),
+      // The title page's rows carry only the Japanese voice actor: an anime's characters are
+      // read again with every language, a manga's (no voice actor) are reused.
+      firstCast: d == null || _data.isAnime ? null : AnilistPeoplePage(d.characters, hasNext: d.moreCharacters),
       firstStaff: d == null ? null : AnilistPeoplePage(d.staff, hasNext: d.moreStaff),
       service: _service,
     )));

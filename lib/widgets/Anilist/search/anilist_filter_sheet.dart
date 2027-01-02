@@ -41,8 +41,8 @@ class AnilistFilterSheet extends StatefulWidget {
   final AnilistCatalogData catalog;
   final bool signedIn;
   final bool adultAllowed;
-  final ValueChanged<AnilistMediaQuery>? onApply;
-  final VoidCallback? onClose;
+  final ValueChanged<AnilistMediaQuery> onApply;
+  final VoidCallback onClose;
   final ScrollController? scrollController;
   final FilterSheetDragControls? dragControls;
 
@@ -52,8 +52,8 @@ class AnilistFilterSheet extends StatefulWidget {
     required this.catalog,
     required this.signedIn,
     required this.adultAllowed,
-    this.onApply,
-    this.onClose,
+    required this.onApply,
+    required this.onClose,
     this.scrollController,
     this.dragControls,
   });
@@ -72,8 +72,8 @@ class _AnilistFilterSheetState extends State<AnilistFilterSheet> {
 
   List<T> _toggle<T>(List<T> list, T v) => list.contains(v) ? ([...list]..remove(v)) : [...list, v];
 
-  void _apply() => widget.onApply != null ? widget.onApply!(_q) : Navigator.of(context).pop(_q);
-  void _close() => widget.onClose != null ? widget.onClose!() : Navigator.of(context).pop();
+  void _apply() => widget.onApply(_q);
+  void _close() => widget.onClose();
 
   @override
   Widget build(BuildContext context) {

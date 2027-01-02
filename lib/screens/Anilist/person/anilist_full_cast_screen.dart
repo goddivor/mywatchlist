@@ -48,8 +48,8 @@ class AnilistFullCastScreen extends StatefulWidget {
   /// Anime (voice actors) or manga.
   final bool isAnime;
 
-  /// The first rows, read with the title page. An anime's characters are used only by the
-  /// manga (their Japanese voice actor alone is not the full cast): see the class doc.
+  /// The first rows, read with the title page. An anime's characters are not passed (their
+  /// Japanese voice actor alone is not the full cast): see the class doc.
   final AnilistPeoplePage<AnilistCastEdge>? firstCast;
   final AnilistPeoplePage<AnilistStaffEdge>? firstStaff;
   final AnilistMediaDetailService? service;

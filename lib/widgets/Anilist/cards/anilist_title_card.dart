@@ -19,9 +19,9 @@ export 'package:mywatchlist/widgets/Anilist/cards/anilist_quick_add_flow.dart'
     show AnilistCardEnvironment, AnilistCardScope, AnilistCardTitle, anilistAddOrEdit;
 
 // One NumberFormat per locale: a card is built many times while a row scrolls.
-final Map<String, NumberFormat> _compact = {};
+final Map<String, NumberFormat> _compactFormats = {};
 final Map<String, NumberFormat> _percent = {};
-String _compactOf(int n) => _compact.putIfAbsent(Intl.getCurrentLocale(), NumberFormat.compact).format(n);
+String _compactOf(int n) => _compactFormats.putIfAbsent(Intl.getCurrentLocale(), NumberFormat.compact).format(n);
 String _percentOf(int score) =>
     _percent.putIfAbsent(Intl.getCurrentLocale(), NumberFormat.percentPattern).format(score / 100);
 
