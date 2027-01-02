@@ -84,7 +84,6 @@ void main() {
       expect(anime.toSet().length, anime.length);
       expect(anime.indexOf(TabType.ScoreStats), anime.indexOf(TabType.Stats) + 1);
       expect(defaultMangaTabOrder, isNot(contains(TabType.Media)));
-      expect(defaultMangaTabOrder, contains(TabType.Related_Anime));
     });
   });
 

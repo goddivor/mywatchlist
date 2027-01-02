@@ -1117,7 +1117,6 @@ enum TabType {
   Staff,
   Forums,
   Pictures,
-  Related_Anime,
   News,
   Featured_Articles,
   User_Updates,

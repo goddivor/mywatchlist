@@ -145,7 +145,6 @@ class ContentPreferences extends Equatable {
     DetailTabPreference(TabType.Interest_Stacks),
     DetailTabPreference(TabType.Characters),
     DetailTabPreference(TabType.Pictures),
-    DetailTabPreference(TabType.Related_Anime),
     DetailTabPreference(TabType.Forums),
     DetailTabPreference(TabType.Clubs),
     DetailTabPreference(TabType.News),
