@@ -231,7 +231,7 @@ void main() {
     expect(calls.where((p) => p == 2), hasLength(1));
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -30000));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(S.current.Hw_Retry));
+    await tester.tap(find.text(S.current.Skpe_Retry));
     await tester.pumpAndSettle();
     expect(calls.where((p) => p == 2), hasLength(2));
   });

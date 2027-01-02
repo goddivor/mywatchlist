@@ -118,5 +118,5 @@ class SimklProfileTab extends StatelessWidget {
   const SimklProfileTab({super.key});
 
   @override
-  Widget build(BuildContext context) => const SimklUserProfilePage(isSelf: true);
+  Widget build(BuildContext context) => const SimklUserProfilePage();
 }

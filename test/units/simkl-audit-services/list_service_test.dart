@@ -33,12 +33,12 @@ void main() {
         return {'ok': true};
       });
       final service = SimklListService(client: server.client, owner: () => 'me');
-      final first = service.anime();
+      final first = service.entries();
       await Future<void>.delayed(Duration.zero);
       // The user saves while the refresh waits on the activities check.
       watched = 4;
       await service.save(const ListEntryView(id: 1, category: 'anime', title: 'T', status: ListEntryStatus.current));
-      final second = service.anime();
+      final second = service.entries();
       expect(identical(first, second), isFalse, reason: 'a read after the write does not join the old refresh');
       hold.complete();
       await first;
@@ -59,13 +59,13 @@ void main() {
         return {'ok': true};
       });
       final service = SimklListService(client: server.client, owner: () => 'me');
-      final first = service.anime();
+      final first = service.entries();
       await Future<void>.delayed(Duration.zero);
       items = [listItem(2, 'plantowatch')];
       await service.remove(const ListEntryView(id: 1, category: 'anime', title: 'T'));
       hold.complete();
       await first;
-      final after = await service.anime();
+      final after = await service.entries();
       expect(after.map((e) => e.id), [2]);
       expect(service.fullPulls, 2);
       expect(server.count('/sync/remove-from-list'), 1);
@@ -170,7 +170,7 @@ void main() {
         return null;
       });
       final service = SimklListService(client: server.client, owner: () => 'me');
-      final list = await service.anime();
+      final list = await service.entries();
       expect(list, hasLength(400));
       expect(list.where((e) => e.status == ListEntryStatus.current), hasLength(200));
     });
