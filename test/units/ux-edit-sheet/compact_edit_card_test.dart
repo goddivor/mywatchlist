@@ -187,7 +187,7 @@ void main() {
     expect(client.reads, 1);
     expect(find.text('Sync'), findsOneWidget);
     expect(find.text('Edit'), findsOneWidget);
-    // The summary line of the old panel is gone.
+    // No summary line under the header.
     expect(find.textContaining('MyAnimeList ·'), findsNothing);
 
     await _scrollToEnd(tester);

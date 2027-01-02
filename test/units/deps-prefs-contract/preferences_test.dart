@@ -64,7 +64,7 @@ void main() {
   setUp(Preferences.reset);
 
   group('defaults', () {
-    test('match DailyAL', () async {
+    test('are the documented defaults', () async {
       final prefs = PreferencesStore(await _prefs()).read();
       expect(prefs, const AppPreferences());
       expect(prefs.general.preferredTitle, TitleLang.ro);

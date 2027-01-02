@@ -233,12 +233,13 @@ void main() {
     test('a silent Tenrai: Jikan only after the Tenrai timeout, never in parallel', () async {
       final rig = SourceRig(tenrai: ServerMode.silent, requestTimeout: const Duration(milliseconds: 60));
       await rig.source.start(await _prefs());
-      final watch = Stopwatch()..start();
-      final response = await rig.get('/anime/1/statistics');
+      final pending = rig.get('/anime/1/statistics');
+      await Future<void>.delayed(Duration.zero);
+      expect(rig.tenraiServer.requests, hasLength(1));
+      expect(rig.jikanServer.requests, isEmpty, reason: 'Jikan is asked only once Tenrai gave up, no hedge');
+      final response = await pending;
       await rig.source.confirmation;
       expect(response.body, contains('"jikan"'));
-      expect(watch.elapsed, greaterThanOrEqualTo(const Duration(milliseconds: 60)),
-          reason: 'Jikan is asked only once Tenrai gave up, no hedge');
       expect(rig.source.active, DataSource.jikan);
     });
 

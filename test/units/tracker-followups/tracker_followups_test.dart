@@ -103,7 +103,7 @@ void main() {
 
   test('the Simkl list page has its three catalogues and no title workaround', () {
     final source = File('lib/pages/Simkl/simkl_user_page.dart').readAsStringSync();
-    // Movies / TV shows / Anime, the owner's order since the MAL-like shell (simkl-shell).
+    // Movies, TV shows, then Anime.
     expect(source, contains("categories = ['movie', 'tv', 'anime']"));
     expect(source, isNot(contains('keepSwitch')));
     expect(source, isNot(contains('defaultCategory')));

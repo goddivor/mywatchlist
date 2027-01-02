@@ -20,7 +20,7 @@ import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_post_tile.dart';
 
 /// Saved from anonymous read-only calls to kitsu.io (2026-10-28). Nothing here reaches Kitsu,
 /// nothing writes to a tracker account. Pictures are dropped so no widget fetches one.
-String _fixture(String name) => File('test/units/kitsu-community/fixtures/$name.json')
+String _fixture(String name) => File('test/units/kitsu-graphql/fixtures/$name.json')
     .readAsStringSync()
     .replaceAll(RegExp(r'https://media\.kitsu[^"]*'), '');
 

@@ -101,7 +101,7 @@ void main() {
   });
 
   group('sign in', () {
-    test('V2: consent URL with PKCE S256 and both scopes, code exchanged once', () async {
+    test('V2 consent URL with PKCE S256 and both scopes, code exchanged once', () async {
       final requests = <http.Request>[];
       final auth = SimklAuthV2(
         httpClient: () => MockClient((r) async {

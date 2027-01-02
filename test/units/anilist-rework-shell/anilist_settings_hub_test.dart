@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../helpers/no_network.dart';
 import '../anilist-settings/anilist_settings_page_test.dart' show FakeService;
 
-/// The AniList settings are a hub like MyAnimeList's: groups of tiles opening one page each,
+/// The AniList settings are a hub: groups of tiles opening one page each,
 /// and a search over the AniList options and the MyWatchList pages it shows.
 void main() {
   setUpAll(() async {

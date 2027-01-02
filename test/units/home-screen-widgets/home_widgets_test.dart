@@ -247,7 +247,7 @@ void main() {
   });
 
   group('app', () {
-    test('an unchanged snapshot is not written nor redrawn again (#527)', () async {
+    test('an unchanged snapshot is not written nor redrawn again', () async {
       final platform = FakePlatform()..widgets = 1;
       final widgets = service(platform);
       await widgets.refresh();

@@ -100,7 +100,7 @@ void main() {
     }
   });
 
-  testWidgets('openUserList inside the shell switches to the My List tab (#145)', (tester) async {
+  testWidgets('openUserList inside the shell switches to the My List tab', (tester) async {
     final selected = <int>[];
     await tester.pumpWidget(MaterialApp(
       home: HomeShell(

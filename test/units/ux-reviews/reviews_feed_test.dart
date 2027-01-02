@@ -12,7 +12,7 @@ void main() {
     ReviewsFeed.resetLoaders();
   });
 
-  test('MAL repeating the first page past the end: no duplicate, the feed ends (#493)', () async {
+  test('MAL repeating the first page past the end: no duplicate, the feed ends', () async {
     final asked = <int>[];
     // 6 reviews: MAL answers every later page with the same 6.
     JikanFallbacks.reviews = (id, category, page) async {

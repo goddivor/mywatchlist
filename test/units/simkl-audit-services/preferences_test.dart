@@ -8,7 +8,7 @@ import 'package:mywatchlist/user/Simkl/simkl_quick_add.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('S16 a layout change made while the saved one is read is kept', () async {
+  test('a layout change made while the saved one is read is kept', () async {
     SharedPreferences.setMockInitialValues({
       SimklHomePreferences.storageKey: jsonEncode(SimklHomePreferences(tileSize: HomePageTileSize.xs).toJson()),
     });
@@ -20,7 +20,7 @@ void main() {
     expect(cubit.state.preferences.tileSize, HomePageTileSize.xl);
   });
 
-  test('S16 a quick add choice made while the saved one is read is kept', () async {
+  test('a quick add choice made while the saved one is read is kept', () async {
     SharedPreferences.setMockInitialValues({SimklQuickAdd.prefKey: SimklQuickAddAction.addToList.name});
     SimklQuickAdd.reset();
     addTearDown(SimklQuickAdd.reset);

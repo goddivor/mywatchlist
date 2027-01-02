@@ -74,9 +74,9 @@ void main() {
 
   Finder tab(String label) => find.descendant(of: find.byType(BottomNavBar), matching: find.byTooltip(label));
 
-  testWidgets('the bottom bar is MyAnimeList\'s: Home, Search, My List, Explore, Profile', (tester) async {
+  testWidgets('the bottom bar has Home, Search, My List, Explore, Profile', (tester) async {
     await pumpApp(tester);
-    expect(find.byType(NavigationBar), findsNothing, reason: 'the old AniList bar is gone');
+    expect(find.byType(NavigationBar), findsNothing, reason: 'one bottom bar only');
     final bar = tester.widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
     expect([for (final i in bar.items) i.label], ['Home', 'Search', 'My List', 'Explore', 'Profile']);
     expect(find.text('page:home'), findsOneWidget);
@@ -140,7 +140,7 @@ void main() {
     expect(find.text('page:home'), findsOneWidget);
   });
 
-  test('the real tabs are the AniList pages; the forum tab and Home sub-tabs are gone', () {
+  test('the real tabs are the AniList pages, with no forum tab nor Home sub-tabs', () {
     final app = File('lib/apps/anilist/anilist_app.dart').readAsStringSync();
     for (final page in [
       'AnilistHomePage(embedded: true)',
