@@ -550,7 +550,7 @@ class TrackerProfileScreen extends StatelessWidget {
           UserSimklV2.instance,
           signedIn: (_) => simklSignedIn,
           view: (u) => SimklProfileView(key: ValueKey(u.username), showBack: true),
-          prompt: const SimklUserProfilePage(isSelf: true),
+          prompt: const SimklUserProfilePage(),
         );
       case AccountType.myanimelist:
       case AccountType.none:
