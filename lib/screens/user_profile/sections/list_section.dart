@@ -90,9 +90,6 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
   /// Titles picked to add to (or remove from) the signed-in user's list.
   final ListSelection _selection = ListSelection();
 
-  /// The entries shown last (after the compare filter), for "select all".
-  List<ListEntryView> _shown = const [];
-
   /// Whether the signed-in user can write a MAL list (bulk add needs it).
   bool get _canWrite => const MalListEntryService().canEdit && UserMalV2.instance.username != null;
 
@@ -220,40 +217,60 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
     final controller = _current;
     return ListenableBuilder(
       listenable: Listenable.merge([controller, _selection]),
-      builder: (context, _) => PopScope(
-        canPop: !_selection.active,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && _selection.active) _selection.stop();
-        },
-        child: Stack(
-          children: [
-            ProfileTabScroll(
-              storageKey: 'list_${widget.username}_$_category',
-              slivers: [
-                SliverToBoxAdapter(
-                  child: _header(context, comparing: _comparing(context)),
-                ),
-                ..._body(context, controller, comparing: _comparing(context)),
-                if (_selection.active) const SliverToBoxAdapter(child: SizedBox(height: 120)),
-              ],
-            ),
-            if (_selection.active)
-              PositionedDirectional(start: 0, end: 0, bottom: 0, child: _bulkBar(context)),
-          ],
-        ),
-      ),
+      builder: (context, _) {
+        final comparing = _comparing(context);
+        final shown = _entriesShown(controller, comparing: comparing);
+        if (_selection.active) _retainAfterFrame(shown);
+        return PopScope(
+          canPop: !_selection.active,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _selection.active) _selection.stop();
+          },
+          child: Stack(
+            children: [
+              ProfileTabScroll(
+                storageKey: 'list_${widget.username}_$_category',
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: _header(context, comparing: comparing),
+                  ),
+                  ..._body(context, controller, shown, comparing: comparing),
+                  if (_selection.active) const SliverToBoxAdapter(child: SizedBox(height: 120)),
+                ],
+              ),
+              if (_selection.active)
+                PositionedDirectional(start: 0, end: 0, bottom: 0, child: _bulkBar(context, shown)),
+            ],
+          ),
+        );
+      },
     );
   }
 
-  List<ListEntryView> _picked() => [for (final e in _shown) if (_selection.contains(e.id)) e];
+  /// The entries on screen: the loaded ones after the compare filter.
+  List<ListEntryView> _entriesShown(UserListTabController c, {required bool comparing}) =>
+      switch (comparing ? _compare : _Compare.all) {
+        _Compare.all => c.entries,
+        _Compare.common => c.entries.where(_inMine).toList(),
+        _Compare.missing => c.entries.where((e) => !_inMine(e)).toList(),
+      };
 
-  Widget _bulkBar(BuildContext context) {
+  /// Drops the picked titles that left the screen (another chip, a filter), once the
+  /// frame is built, so the bulk actions only ever act on what is shown.
+  void _retainAfterFrame(List<ListEntryView> shown) {
+    final ids = [for (final e in shown) e.id];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _selection.active) _selection.retain(ids);
+    });
+  }
+
+  Widget _bulkBar(BuildContext context, List<ListEntryView> shown) {
     final s = S.of(context);
-    final picked = _picked();
+    final picked = [for (final e in shown) if (_selection.contains(e.id)) e];
     final inMine = [for (final e in picked) if (_inMine(e)) e];
     return BulkActionBar(
       selection: _selection,
-      shown: [for (final e in _shown) e.id],
+      shown: [for (final e in shown) e.id],
       actions: [
         BulkAction(
           icon: Icons.playlist_add_rounded,
@@ -388,14 +405,14 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
     );
   }
 
-  List<Widget> _body(BuildContext context, UserListTabController c, {required bool comparing}) {
+  List<Widget> _body(
+    BuildContext context,
+    UserListTabController c,
+    List<ListEntryView> entries, {
+    required bool comparing,
+  }) {
     final s = S.of(context);
     final compare = comparing ? _compare : _Compare.all;
-    final entries = switch (compare) {
-      _Compare.all => c.entries,
-      _Compare.common => c.entries.where(_inMine).toList(),
-      _Compare.missing => c.entries.where((e) => !_inMine(e)).toList(),
-    };
     Widget fill(Widget child) => SliverFillRemaining(hasScrollBody: false, child: child);
     if (entries.isEmpty) {
       final error = c.error;
@@ -434,8 +451,6 @@ class _ListSectionState extends State<ListSection> with AutomaticKeepAliveClient
       return [fill(ProfileMessage(icon: Icons.inbox_outlined, title: s.Pl_List_Empty))];
     }
 
-    _shown = entries;
-    if (_selection.active) _selection.retain(entries.map((e) => e.id));
     Widget pickable(ListEntryView e, Widget card, {bool isList = false}) =>
         SelectableEntry(
           selection: _selection,
