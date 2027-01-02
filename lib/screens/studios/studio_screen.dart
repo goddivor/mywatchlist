@@ -43,6 +43,11 @@ class StudioScreen extends StatefulWidget {
   State<StudioScreen> createState() => _StudioScreenState();
 }
 
+/// The letter drawn in place of a missing logo. A deep link without a slug gives an
+/// empty name until the page answers.
+String studioInitial(String name) =>
+    name.isEmpty ? '?' : name.characters.first.toUpperCase();
+
 /// How the studio's anime are laid out.
 enum StudioAnimeDisplay { grid3, grid2, list }
 
@@ -543,7 +548,7 @@ class _Header extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(16, top * 0.6, 16, 16),
                 child: Center(
                   child: Text(
-                    name.characters.first.toUpperCase(),
+                    studioInitial(name),
                     style: const TextStyle(fontSize: 96, color: Colors.black38),
                   ),
                 ),

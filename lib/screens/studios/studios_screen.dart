@@ -333,7 +333,7 @@ class _StudioTile extends StatelessWidget {
                         decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: radius),
                         child: Center(
                           child: Text(
-                            studio.name.characters.first.toUpperCase(),
+                            studioInitial(studio.name),
                             style: theme.textTheme.titleLarge?.copyWith(color: scheme.onSecondaryContainer),
                           ),
                         ),
@@ -484,7 +484,7 @@ class _StudioGridTile extends StatelessWidget {
                         color: colors.shimmerBase,
                         child: Center(
                           child: Text(
-                            studio.name.characters.first.toUpperCase(),
+                            studioInitial(studio.name),
                             style: theme.textTheme.headlineMedium
                                 ?.copyWith(color: scheme.onSecondaryContainer),
                           ),
