@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:html_unescape/html_unescape_small.dart';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/screens/user_profile/sections/profile_tabs_source.dart';
+import 'package:mywatchlist/services/api/Jikan/jikan_json.dart' show englishMonth;
 import 'package:mywatchlist/services/api/MAL/scrapper/user_friends.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_client.dart';
 import 'package:mywatchlist/services/api/MAL/web/mal_web_form_submitter.dart';
@@ -733,7 +734,6 @@ final RegExp _rssDescription =
     RegExp(r'^\s*(.+?)\s+-\s+(\d+|\?)\s+of\s+(\d+|\?)\s+\w+', caseSensitive: false);
 final RegExp _rfc822 = RegExp(
     r'(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([+-]\d{4}|GMT|UTC|UT|Z)?');
-const _months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 final HtmlUnescape _unescape = HtmlUnescape();
 
 String? _rssTag(String item, String tag) {
@@ -750,11 +750,11 @@ DateTime? parseRssDate(String? text) {
   if (text == null) return null;
   final m = _rfc822.firstMatch(text);
   if (m == null) return null;
-  final month = _months.indexOf(m.group(2)!.toLowerCase());
-  if (month < 0) return null;
+  final month = englishMonth(m.group(2)!);
+  if (month == null) return null;
   var at = DateTime.utc(
     int.parse(m.group(3)!),
-    month + 1,
+    month,
     int.parse(m.group(1)!),
     int.parse(m.group(4)!),
     int.parse(m.group(5)!),

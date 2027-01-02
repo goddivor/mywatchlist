@@ -704,21 +704,11 @@ class MalApi {
   ]) {
     timezonePref ??= Preferences.content.timezone;
     try {
-      final weekday = weekdaysOrderMap[broadcast.dayOfTheWeek];
-      if (weekday == null || broadcast.startTime.isEmpty) return null;
-
-      final timeSplit = broadcast.startTime.split(":");
-      final hours = int.tryParse(timeSplit[0]);
-      final mins = int.tryParse(timeSplit[1]);
-      if (hours == null || mins == null) return null;
-
-      final now = DateTime.now();
-
-      // Get airing date in UTC (subtracts 9h from JST)
+      // Airing date in UTC (9 h before the JST slot); null for an unknown slot.
       final airingDate = getAiringDate(broadcast);
       if (airingDate == null) return null;
 
-      // Adjust time based on user's timezone preference
+      final now = DateTime.now();
       final adjustedTime = getAdjustedTime(airingDate, now, timezonePref);
 
       dateFormat ??= DateFormat('EEEE h:mm a');
@@ -736,8 +726,8 @@ class MalApi {
     final nowDate = DateTime.now();
     try {
       final weekday = weekdaysOrderMap[broadcast.dayOfTheWeek];
-      if (weekday != null) {
-        final timeSplit = broadcast.startTime.split(":");
+      final timeSplit = broadcast.startTime.split(":");
+      if (weekday != null && timeSplit.length >= 2) {
         final hours = int.tryParse(timeSplit[0]);
         final mins = int.tryParse(timeSplit[1]);
         if (hours != null && mins != null) {

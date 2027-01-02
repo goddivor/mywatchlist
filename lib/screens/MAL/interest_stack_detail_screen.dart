@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:auto_size_text/auto_size_text.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -10,7 +11,7 @@ import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/contentdetailedscreen.dart';
 import 'package:mywatchlist/screens/seasonal/seasonal_data.dart' show entryFromAnime;
 import 'package:mywatchlist/services/api/Jikan/jikan_json.dart'
-    show jikanBestImage, jikanDouble, jikanInt, jikanStr;
+    show englishMonth, jikanBestImage, jikanDouble, jikanInt, jikanStr;
 import 'package:mywatchlist/services/api/MAL/mal_anime.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_detailed_html.dart';
 import 'package:mywatchlist/services/api/Tenrai/tenrai_api.dart';
@@ -54,8 +55,8 @@ String formatStackDate(String raw, String locale) {
   }
   final match = _stackDate.firstMatch(cleaned);
   if (match == null) return cleaned;
-  final month = _months.indexOf(match.group(1)!.toLowerCase()) + 1;
-  if (month == 0) return cleaned;
+  final month = englishMonth(match.group(1)!);
+  if (month == null) return cleaned;
   final day = int.parse(match.group(2)!);
   final year = int.parse(match.group(3)!);
   final hourText = match.group(4);
@@ -71,7 +72,6 @@ String formatStackDate(String raw, String locale) {
 
 final RegExp _stackDate = RegExp(
     r'([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2})\s*([AaPp][Mm]))?');
-const List<String> _months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 /// Converts Tenrai's `GET /stacks/{id}` `data` object into the detail map shape
 /// expected by [InterestStackDetailScreen].

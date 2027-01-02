@@ -1,4 +1,5 @@
 import 'package:auto_size_text/auto_size_text.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:mywatchlist/cache/bookmarks.dart';
@@ -24,6 +25,26 @@ import 'package:mywatchlist/widgets/common/share_builder.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
+/// The `relations` of a Tenrai article or news item, by relation name.
+Map<String, List<RelatedEntry>> _relatedEntriesFromTenrai(Object? raw) {
+  final relations = jikanMap(raw);
+  if (relations == null) return {};
+  final result = <String, List<RelatedEntry>>{};
+  for (final entry in relations.entries) {
+    if (entry.value is! List) continue;
+    final list = <RelatedEntry>[];
+    for (final item in entry.value as List) {
+      final m = jikanMap(item);
+      if (m == null) continue;
+      final relTitle = jikanStr(m['name'] ?? m['title']) ?? '';
+      if (relTitle.isEmpty) continue;
+      list.add(RelatedEntry(id: jikanInt(m['mal_id'] ?? m['id']), title: relTitle));
+    }
+    if (list.isNotEmpty) result[entry.key] = list;
+  }
+  return result;
+}
+
 /// Converts Tenrai's `GET /articles/{id}` payload into a [FeaturedArticle].
 @visibleForTesting
 FeaturedArticle? featuredArticleFromTenrai(int id, Map<String, dynamic> data) {
@@ -34,22 +55,7 @@ FeaturedArticle? featuredArticleFromTenrai(int id, Map<String, dynamic> data) {
   final tags = (data['tags'] is List)
       ? [for (final t in data['tags'] as List) if (t is String && t.isNotEmpty) t]
       : const <String>[];
-  final dbEntries = <String, List<RelatedEntry>>{};
-  final relations = jikanMap(data['relations']);
-  if (relations != null) {
-    for (final entry in relations.entries) {
-      if (entry.value is! List) continue;
-      final list = <RelatedEntry>[];
-      for (final raw in entry.value as List) {
-        final m = jikanMap(raw);
-        if (m == null) continue;
-        final relTitle = jikanStr(m['name'] ?? m['title']) ?? '';
-        if (relTitle.isEmpty) continue;
-        list.add(RelatedEntry(id: jikanInt(m['mal_id'] ?? m['id']), title: relTitle));
-      }
-      if (list.isNotEmpty) dbEntries[entry.key] = list;
-    }
-  }
+  final dbEntries = _relatedEntriesFromTenrai(data['relations']);
   final views = jikanInt(data['views']);
   final published = jikanStr(data['published_at']);
   return FeaturedArticle(
@@ -74,22 +80,7 @@ FeaturedArticle? newsArticleFromTenrai(int id, Map<String, dynamic> data) {
   final contentMap = jikanMap(data['content']);
   final html = jikanStr(contentMap?['html']);
   if (html == null) return null;
-  final dbEntries = <String, List<RelatedEntry>>{};
-  final relations = jikanMap(data['relations']);
-  if (relations != null) {
-    for (final entry in relations.entries) {
-      if (entry.value is! List) continue;
-      final list = <RelatedEntry>[];
-      for (final raw in entry.value as List) {
-        final m = jikanMap(raw);
-        if (m == null) continue;
-        final relTitle = jikanStr(m['name'] ?? m['title']) ?? '';
-        if (relTitle.isEmpty) continue;
-        list.add(RelatedEntry(id: jikanInt(m['mal_id'] ?? m['id']), title: relTitle));
-      }
-      if (list.isNotEmpty) dbEntries[entry.key] = list;
-    }
-  }
+  final dbEntries = _relatedEntriesFromTenrai(data['relations']);
   final published = jikanStr(data['date'] ?? data['published_at']);
   final forumUrl = jikanStr(data['forum_url']);
   final topicMatch = forumUrl != null ? RegExp(r'topicid=(\d+)').firstMatch(forumUrl) : null;
