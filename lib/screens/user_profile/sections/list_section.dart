@@ -29,7 +29,7 @@ import 'package:mywatchlist/widgets/user/profile/profile_states.dart';
 /// What the List tab shows next to the signed-in user's own list.
 enum _Compare { all, common, missing }
 
-/// Status filters of the List tab, "All" first (DailyAL's order).
+/// Status filters of the List tab, "All" first.
 const List<ListEntryStatus?> _statuses = [
   null,
   ListEntryStatus.current,
@@ -39,7 +39,7 @@ const List<ListEntryStatus?> _statuses = [
   ListEntryStatus.planned,
 ];
 
-/// Another MyAnimeList user's anime and manga list (DailyAL's "List" tab of a profile): an
+/// Another MyAnimeList user's anime and manga list (the "List" tab of a profile): an
 /// Anime / Manga switch and the status chips pinned over the cards, sort, filter and
 /// display through the shared sheet. Read only: a card opens the title, nothing edits
 /// [username]'s list. Their statuses never reach the signed-in user's status cache, and
