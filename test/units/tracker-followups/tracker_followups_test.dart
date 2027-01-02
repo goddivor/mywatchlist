@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
+import 'package:mywatchlist/pages/Simkl/simkl_user_page.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_list_service.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_library.dart';
 import 'package:mywatchlist/services/notifications/notification_service.dart';
@@ -104,7 +105,7 @@ void main() {
   test('the Simkl list page has its three catalogues and no title workaround', () {
     final source = File('lib/pages/Simkl/simkl_user_page.dart').readAsStringSync();
     // Movies, TV shows, then Anime.
-    expect(source, contains("categories = ['movie', 'tv', 'anime']"));
+    expect(SimklUserPage.categories, ['movie', 'tv', 'anime']);
     expect(source, isNot(contains('keepSwitch')));
     expect(source, isNot(contains('defaultCategory')));
   });
