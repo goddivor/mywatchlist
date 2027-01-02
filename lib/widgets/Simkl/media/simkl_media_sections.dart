@@ -149,7 +149,7 @@ class SimklChips extends StatelessWidget {
   }
 }
 
-/// One counter of the reactions bar (C7).
+/// One counter of the reactions bar.
 class SimklCounter {
   final IconData icon;
   final String label;
@@ -258,7 +258,7 @@ class SimklAvatar extends StatelessWidget {
   }
 }
 
-/// Reviews summary (C3): share of positive reviews and the three counts.
+/// Reviews summary: share of positive reviews and the three counts.
 class SimklReviewSummaryRow extends StatelessWidget {
   final SimklReviewSummary summary;
 
@@ -301,7 +301,7 @@ class SimklReviewSummaryRow extends StatelessWidget {
   }
 }
 
-/// A review card (C3): author, date, overall score, the five sub-scores and the excerpt.
+/// A review card: author, date, overall score, the five sub-scores and the excerpt.
 /// [compact] = DailyAL's fixed-width card of the strip (excerpt folded); otherwise full width.
 class SimklReviewCard extends StatelessWidget {
   final SimklReview review;
@@ -420,7 +420,7 @@ class SimklReviewCard extends StatelessWidget {
   }
 }
 
-/// A comment (C4): avatar, name, VIP badge, date, likes and the text; a spoiler stays folded
+/// A comment: avatar, name, VIP badge, date, likes and the text; a spoiler stays folded
 /// until tapped. Replies are indented.
 class SimklCommentTile extends StatefulWidget {
   final SimklComment comment;
@@ -506,7 +506,7 @@ class _SimklCommentTileState extends State<SimklCommentTile> {
   }
 }
 
-/// A memo (C5): member, likes and the one-line note.
+/// A memo: member, likes and the one-line note.
 class SimklMemoTile extends StatelessWidget {
   final SimklMemo memo;
 

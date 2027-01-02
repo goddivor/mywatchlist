@@ -6,14 +6,14 @@ import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
 
-/// The Simkl app's copy of its answers in the app's SQLite database (the `query_cache` table,
-/// as MyAnimeList's `CacheManager` uses it): raw text (JSON, or a simkl.com page without its
-/// scripts), never Dart objects, under the `simkl` tracker, so that a restart shows what was
-/// read without asking again while it is younger than its max age.
+/// The Simkl app's copy of its answers in the app's SQLite database (the `query_cache` table):
+/// raw text (JSON, or a simkl.com page without its scripts), never Dart objects, under the
+/// `simkl` tracker, so that a restart shows what was read without asking again while it is
+/// younger than its max age.
 ///
 /// Keys start with [prefix]; the signed-in user's data (lists, profile, settings) with
 /// [userPrefix] of the account. Every call does nothing when the database is not open (web,
-/// most tests): the services then behave as before, memory only.
+/// most tests): the services then keep everything in memory only.
 abstract final class SimklStore {
   static const String prefix = 'simkl:';
 

@@ -22,7 +22,7 @@ typedef SimklListAnswer = ({List<ListEntryView> items, Map<int, SimklNextToWatch
 /// and the ids taken off the list.
 typedef SimklListChanges = void Function(SimklKind kind, List<ListEntryView> changed, Set<int> removed);
 
-/// A paused viewing session reported by a scrobbler (`GET /sync/playback/anime`): the title, the
+/// A paused viewing session reported by a scrobbler (`GET /sync/playback/{type}`): the title, the
 /// episode and how far the viewer got.
 class SimklPlayback {
   final int simklId;
@@ -144,7 +144,7 @@ class SimklEpisodesMissing implements Exception {
   String toString() => 'SimklEpisodesMissing($simklId)';
 }
 
-/// The community score of a title (`GET /ratings/anime`).
+/// The community score of a title (`GET /ratings/{type}`).
 class SimklCommunityRating {
   final double rating;
   final int votes;
@@ -170,15 +170,15 @@ class SimklCommunityRating {
   }
 }
 
-/// The signed-in user's Simkl anime list: kept for [ttl] and shared by the list tab, the home
-/// sections, the profile and the notifications. Simkl has no manga, no paging and no per-status
-/// server sort.
+/// The signed-in user's Simkl list of one [kind] (TV shows, anime or movies; one instance per
+/// kind): kept for [ttl] and shared by the list tab, the home sections, the profile and the
+/// notifications. Simkl has no paging and no per-status server sort.
 ///
 /// The list is not downloaded again each time: `GET /sync/activities` (the cheapest call) says
 /// whether anything changed. Nothing changed: the kept list stays. Only entries changed or added:
-/// `GET /sync/all-items/anime?date_from=` brings those and they are merged in. A removal (or a
+/// `GET /sync/all-items/{type}?date_from=` brings those and they are merged in. A removal (or a
 /// first load, or another account) downloads the whole list. The community score of each title
-/// comes from one `GET /ratings/anime` call, kept longer than the list.
+/// comes from one `GET /ratings/{type}` call, kept longer than the list.
 ///
 /// The list is also saved in the app's database ([SimklStore], per account and kind): the items
 /// as Simkl sent them, with the activities stamps they match and the community scores. After a
@@ -272,8 +272,10 @@ class SimklListService {
   /// Whether the last check read something from Simkl (a delta or the whole list).
   bool _pulled = false;
 
-  /// Requests the service has made, by kind (tests and diagnostics).
+  /// Requests the service has made, by kind (tests).
+  @visibleForTesting
   int fullPulls = 0;
+  @visibleForTesting
   int deltaPulls = 0;
 
   /// Marks the kept list as out of date (after a write elsewhere or a pull to refresh): the next
@@ -367,7 +369,7 @@ class SimklListService {
   }
 
   /// First read of the run for [who]: the saved list at once, the activities check behind it
-  /// ([force]: after it). Without a saved list, the check as before.
+  /// ([force]: after it). Without a saved list, the activities check alone.
   Future<List<ListEntryView>> _fromSaved(String who, {required bool force}) async {
     if (_savedLookedFor != who) {
       _savedLookedFor = who;
@@ -701,7 +703,7 @@ class SimklListService {
     return e.copyWith(meanScore: r.rating, scoringUsers: r.votes > 0 ? r.votes : null);
   }
 
-  /// The user's paused viewing sessions (`GET /sync/playback/anime`), latest first. The caller
+  /// The user's paused viewing sessions (`GET /sync/playback/{type}`), latest first. The caller
   /// decides when to ask; the answer is saved with the `playback` stamp of the activities (the
   /// check the lists share) and read again only when that stamp moved.
   Future<List<SimklPlayback>> playback() async {

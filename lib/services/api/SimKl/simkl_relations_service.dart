@@ -243,7 +243,8 @@ class SimklRelationsService {
   final String Function() _language;
   final DateTime Function() _now;
 
-  /// Records fetched (not found in memory) since the service was made (tests, diagnostics).
+  /// Records fetched (not found in memory) since the service was made (tests).
+  @visibleForTesting
   int fetches = 0;
 
   final LinkedHashMap<String, SimklTitle> _titles = LinkedHashMap();
