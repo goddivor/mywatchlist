@@ -176,7 +176,7 @@ void main() {
     });
   });
 
-  testWidgets('calendar: My shows first, All anime on demand, finale of a listed title', (tester) async {
+  testWidgets('calendar: My anime first, All anime on demand, finale of a listed title', (tester) async {
     final now = DateTime.now();
     final at = DateTime(now.year, now.month, now.day, 23, 30).toUtc().toIso8601String();
     final fake = FakeSimkl(
