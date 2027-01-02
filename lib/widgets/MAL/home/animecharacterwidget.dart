@@ -251,21 +251,14 @@ String primaryStaffRole(String raw) {
   return bestRole;
 }
 
-/// Theme-aware foreground for empty character/person/staff avatar icons:
-/// black on light themes, white on dark/black themes.
-Color emptyAvatarIconColor(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black;
-
-/// Which outer corners of a [CastPicture] are rounded: DailyAL rounds the
-/// side facing the edge of the row (character on the left, voice actor on
-/// the right).
+/// Which outer corners of a [CastPicture] are rounded: the side facing the
+/// edge of the row (character on the left, voice actor on the right).
 enum CastPictureSide { start, end, all }
 
-/// A character's, voice actor's or staff member's portrait in DailyAL's
-/// shape: a 5:6 picture with rounded outer corners. Unlike DailyAL there is
-/// no elevation and nothing painted behind the picture (owner's rule: no
-/// grey shadow or box). A missing picture (MAL's question mark, broken link)
-/// is the round person placeholder of [RoundAvatar], never a grey rectangle.
+/// A character's, voice actor's or staff member's portrait: a 5:6 picture
+/// with rounded outer corners, without elevation or anything painted behind
+/// it. A missing picture (MAL's question mark, broken link) is the round
+/// person placeholder of [RoundAvatar], never a grey rectangle.
 class CastPicture extends StatelessWidget {
   final String? url;
   final double width;
