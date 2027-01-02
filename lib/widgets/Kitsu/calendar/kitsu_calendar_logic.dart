@@ -47,10 +47,9 @@ class KitsuAiringGroup {
     final a = first.episode;
     final b = last.episode;
     if (a == null || b == null) return S.current.Kso_Next_Episode;
-    final head = S.current.Sk_Episode_Short(a);
-    final range = b != a ? '$head - $b' : head;
+    final range = b != a ? S.current.Kcl_Episode_Range(a, b) : S.current.Kcl_Episode_Short(a);
     final total = first.media.episodes;
-    return total > 0 ? '$range / $total' : range;
+    return total > 0 ? S.current.Kcl_Episode_Of_Total(range, total) : range;
   }
 
   /// Episodes left before this one on the viewer's entry (episode minus progress).
