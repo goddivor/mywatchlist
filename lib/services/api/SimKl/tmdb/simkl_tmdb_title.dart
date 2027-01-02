@@ -499,7 +499,6 @@ class SimklTmdbTitle {
 
   /// Movie: `release_date`; show: `first_air_date`.
   final DateTime? releaseDate;
-  final DateTime? lastAirDate;
 
   /// Movie runtime, or a show's usual episode length, in minutes.
   final int? runtime;
@@ -541,9 +540,6 @@ class SimklTmdbTitle {
   final List<SimklTmdbSeasonSummary> seasons;
   final int? numberOfSeasons;
   final int? numberOfEpisodes;
-
-  /// TMDB's show type (`Scripted`, `Miniseries`, `Documentary`...).
-  final String? showType;
   final SimklTmdbEpisodeRef? nextEpisode;
   final SimklTmdbEpisodeRef? lastEpisode;
 
@@ -558,7 +554,6 @@ class SimklTmdbTitle {
     this.status,
     this.homepage,
     this.releaseDate,
-    this.lastAirDate,
     this.runtime,
     this.budget,
     this.revenue,
@@ -592,7 +587,6 @@ class SimklTmdbTitle {
     this.seasons = const [],
     this.numberOfSeasons,
     this.numberOfEpisodes,
-    this.showType,
     this.nextEpisode,
     this.lastEpisode,
   });
@@ -768,7 +762,6 @@ class SimklTmdbTitle {
       status: _text(json['status']),
       homepage: _text(json['homepage']),
       releaseDate: _date(json['release_date']) ?? _date(json['first_air_date']),
-      lastAirDate: _date(json['last_air_date']),
       runtime: _int(json['runtime']) ?? (runTimes is List && runTimes.isNotEmpty ? _int(runTimes.first) : null),
       budget: _int(json['budget']),
       revenue: _int(json['revenue']),
@@ -837,7 +830,6 @@ class SimklTmdbTitle {
       ],
       numberOfSeasons: _int(json['number_of_seasons']),
       numberOfEpisodes: _int(json['number_of_episodes']),
-      showType: isTv ? _text(json['type']) : null,
       nextEpisode: SimklTmdbEpisodeRef.fromJson(json['next_episode_to_air']),
       lastEpisode: SimklTmdbEpisodeRef.fromJson(json['last_episode_to_air']),
     );

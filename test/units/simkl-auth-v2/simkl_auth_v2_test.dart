@@ -379,23 +379,6 @@ void main() {
       expect((await api.searchAnime('x')).single['title'], 'Y');
     });
 
-    test('a title by id is always anonymous (cached catalogue)', () async {
-      user.setAuthResponse(_v2Auth());
-      final api = SimklApi(
-          client: SimklClient(
-            auth: (send, {idempotent}) async => fail('no token for /anime/{id}'),
-            publicGet: (uri, headers) async {
-              expect(headers.containsKey('Authorization'), isFalse);
-              public.add(uri);
-              return http.Response('{"ids":{"mal":5114}}', 200);
-            },
-            appVersion: () async => '1.0.0',
-          ),
-          signedIn: () => true);
-      expect((await api.getAnimeDetails(11))['ids'], {'mal': 5114});
-      expect(public.single.path, '/anime/11');
-    });
-
     test('sync client maps SimklClient errors to sync errors', () async {
       final sync = SimklEntryClient(client: fakeClient());
       status = 500;

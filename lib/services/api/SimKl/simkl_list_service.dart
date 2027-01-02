@@ -310,8 +310,7 @@ class SimklListService {
     if (who != null && _items != null) unawaited(_saveMeta(who));
   }
 
-  /// Forgets everything kept (sign out, another account). The saved copy stays: [clearSaved]
-  /// forgets it.
+  /// Forgets everything kept in memory (sign out, another account). The saved copy stays.
   void reset() {
     _items = null;
     _at = null;
@@ -328,12 +327,8 @@ class SimklListService {
     _savedMeta = null;
   }
 
-  /// The whole list. [force] checks Simkl even inside the [ttl].
-  Future<List<ListEntryView>> entries({bool force = false}) => anime(force: force);
-
-  /// The whole list of [kind] (named after the first catalogue it held). [force] checks Simkl
-  /// even inside the [ttl].
-  Future<List<ListEntryView>> anime({bool force = false}) {
+  /// The whole list of [kind]. [force] checks Simkl even inside the [ttl].
+  Future<List<ListEntryView>> entries({bool force = false}) {
     final who = _owner();
     final items = _items;
     final at = _at;
@@ -383,7 +378,7 @@ class SimklListService {
       }).ignore();
     }
     final shown = await (_readingSaved ?? Future.value(false));
-    if (_owner() != who) return anime(force: force);
+    if (_owner() != who) return entries(force: force);
     final saved = _items;
     if (!shown || force || saved == null) return _check(who, force: force);
     if (_inflight == null) {
@@ -578,9 +573,6 @@ class SimklListService {
     await SimklStore.write(_metaKey(who), meta, maxAge: savedFor, now: _clock());
   }
 
-  /// Forgets the saved lists of [who] (every kind).
-  static Future<void> clearSaved(String who) => SimklStore.clearUser(who);
-
   static Map<int, SimklCommunityRating> _ratingsFrom(Object? raw) {
     if (raw is! Map) return const {};
     final out = <int, SimklCommunityRating>{};
@@ -746,7 +738,7 @@ class SimklListService {
 
   /// Entries per status of the (kept) list.
   Future<Map<ListEntryStatus, int>> counts() async {
-    final stats = SimklListStats.from(await anime());
+    final stats = SimklListStats.from(await entries());
     return stats.byStatus;
   }
 
@@ -1075,7 +1067,7 @@ class SimklListService {
   /// Watching and Plan to watch titles that can still air, keyed by MyAnimeList id, in the shape
   /// of `NotificationPlanner` (entries without a MAL id are skipped: the schedule is keyed by it).
   Future<List<AiringCandidate>> airingCandidates() async {
-    final list = await anime();
+    final list = await entries();
     return [
       for (final e in list)
         if (e.malId != null &&

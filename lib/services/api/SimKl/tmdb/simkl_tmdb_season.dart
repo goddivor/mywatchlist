@@ -89,7 +89,6 @@ class SimklTmdbShowSeasons {
   final List<SimklTmdbSeasonSummary> seasons;
   final String? imdbId;
   final SimklTmdbEpisodeRef? lastAired;
-  final SimklTmdbEpisodeRef? nextToAir;
 
   const SimklTmdbShowSeasons({
     required this.id,
@@ -98,7 +97,6 @@ class SimklTmdbShowSeasons {
     this.seasons = const [],
     this.imdbId,
     this.lastAired,
-    this.nextToAir,
   });
 
   /// The seasons other than the specials.
@@ -128,7 +126,6 @@ class SimklTmdbShowSeasons {
       seasons: sortSeasons(_maps(json['seasons']).map(SimklTmdbSeasonSummary.fromJson).whereType<SimklTmdbSeasonSummary>()),
       imdbId: ids is Map ? _text(ids['imdb_id']) : null,
       lastAired: _ref(json['last_episode_to_air']),
-      nextToAir: _ref(json['next_episode_to_air']),
     );
   }
 }

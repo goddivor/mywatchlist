@@ -282,9 +282,6 @@ class SimklTitle {
   final int? budget;
   final int? revenue;
 
-  /// Shows: `2008 - 2013`.
-  final String? yearStartEnd;
-
   /// Every external id the record carries (`anilist`, `kitsu`, `imdb`, `tmdb`, `tvdb`, `anidb`,
   /// `mal`...), by key, as text; Simkl's own ids (`simkl`, `simkl_id`, `slug`) are left out.
   final Map<String, String> externalIds;
@@ -333,7 +330,6 @@ class SimklTitle {
     this.director,
     this.budget,
     this.revenue,
-    this.yearStartEnd,
     this.externalIds = const {},
     this.titleRomaji,
     this.simklRating,
@@ -407,7 +403,6 @@ class SimklTitle {
       director: _text(m['director']),
       budget: _int(m['budget']),
       revenue: _int(m['revenue']),
-      yearStartEnd: _text(m['year_start_end']),
       simklRating: SimklRating.fromJson(ratings['simkl']),
       malRating: SimklRating.fromJson(ratings['mal']),
       imdbRating: SimklRating.fromJson(ratings['imdb']),

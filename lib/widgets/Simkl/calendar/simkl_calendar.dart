@@ -43,27 +43,6 @@ DateTime simklZoneDay(DateTime utc, {TimezonePref? zone}) {
   return DateTime(t.year, t.month, t.day);
 }
 
-/// The calendar episodes airing on [day] (in the time zone setting), by air time, joined with
-/// [list] (Simkl id to entry). [mine] keeps only titles of the list; [mineFirst] puts them before
-/// the others, keeping the time order inside each group.
-List<SimklAiring> simklAiringOn(
-  List<SimklMedia> calendar,
-  DateTime day, {
-  Map<int, ListEntryView> list = const {},
-  bool mine = false,
-  bool mineFirst = false,
-  TimezonePref? zone,
-}) {
-  final target = DateTime(day.year, day.month, day.day);
-  final out = <SimklAiring>[
-    for (final m in calendar)
-      if (m.airDate case final at? when simklZoneDay(at, zone: zone) == target)
-        if (!mine || list.containsKey(m.simklId)) SimklAiring(m, list[m.simklId]),
-  ]..sort((a, b) => a.media.airDate!.compareTo(b.media.airDate!));
-  if (!mineFirst) return out;
-  return [...out.where((a) => a.entry != null), ...out.where((a) => a.entry == null)];
-}
-
 /// The signed-in user's list by Simkl id, or empty (signed out, dead session, network).
 ///
 /// Without [service], the lists of [kinds] (by default every list of the account: shows, anime

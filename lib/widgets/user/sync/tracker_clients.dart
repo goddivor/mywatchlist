@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/constants/constants.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
-import 'package:mywatchlist/services/api/SimKl/simkl_api.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
 import 'package:mywatchlist/user/user_simkl_v2.dart';
@@ -397,7 +396,7 @@ class SimklEntryClient implements TrackerEntryClient {
       : _clock = clock ?? DateTime.now,
         _client = client ??
             (auth == null
-                ? SimklApi.sessionClient
+                ? SimklClient.instance
                 : SimklClient(
                     auth: auth,
                     clientId: () => UserSimklV2.instance.apiClientId));
