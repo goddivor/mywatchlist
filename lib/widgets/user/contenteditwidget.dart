@@ -27,24 +27,6 @@ import 'package:mywatchlist/widgets/user/edit/number_bar.dart' show editEaseOut;
 import 'package:mywatchlist/widgets/user/edit/private_note_field.dart';
 import 'package:mywatchlist/widgets/user/edit/quick_edit_sheet.dart';
 
-/// Kept for backwards compatibility with callers/tests referencing edit fields.
-enum EditField {
-  add,
-  status,
-  score,
-  progress,
-  volumes,
-  repeating,
-  timesRepeated,
-  repeatValue,
-  startDate,
-  finishDate,
-  priority,
-  comments,
-  tags,
-  delete,
-}
-
 enum _Phase { loading, ready, failed, sessionExpired, notEditable }
 
 enum _EditSubView { main, rewatch, note, privateNote }
@@ -267,22 +249,26 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
       _subView = _EditSubView.main;
       _measuredSubViewBodyH = 0;
       _resetDeleteConfirm();
+      _savePendingPrivateNote(oldWidget);
       _privateNoteOverride = null;
-      _privateNoteDirty = false;
-      _privateNoteDebounce?.cancel();
       _extrasKey = EditExtras.keyOf(widget.id, widget.category);
       _load();
     }
   }
 
+  /// Writes a private note still waiting for its debounce, for the entry [w] shows.
+  void _savePendingPrivateNote(ContentEditWidget w) {
+    _privateNoteDebounce?.cancel();
+    if (!_privateNoteDirty) return;
+    _privateNoteDirty = false;
+    final category = w.category.toLowerCase() == 'anime' ? 'anime' : 'manga';
+    unawaited((w.notesStore ?? PrivateNotesStore.instance).write(w.id, category, _noteController.text));
+  }
+
   @override
   void dispose() {
     _deleteConfirmTimer?.cancel();
-    _privateNoteDebounce?.cancel();
-    if (_privateNoteDirty) {
-      unawaited((widget.notesStore ?? PrivateNotesStore.instance)
-          .write(widget.id, _isAnime ? 'anime' : 'manga', _noteController.text));
-    }
+    _savePendingPrivateNote(widget);
     _extras.removeListener(_onExtras);
     if (_claimed) _extras.release(_extrasKey);
     _progressController.dispose();
