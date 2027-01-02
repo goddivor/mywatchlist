@@ -262,7 +262,7 @@ void main() {
     }
 
     testWidgets('shows the posts of group 596', (tester) async {
-      final body = File('test/units/kitsu-home-extras/fixtures/feed_group.json')
+      final body = File('test/units/kitsu-graphql/fixtures/feed_group.json')
           .readAsStringSync()
           .replaceAll(RegExp(r'https://media\.kitsu[^"]*'), '');
       final fake = _Fake((r) async => http.Response.bytes(utf8.encode(body), 200,

@@ -20,6 +20,7 @@ import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../kitsu-rework-foundation/fakes.dart';
+import '../../helpers/without_keys.dart';
 
 /// Saved from anonymous read-only calls to kitsu.app on 2027-01-01 (the title page's own
 /// GraphQL document). Nothing here reaches Kitsu.
@@ -29,16 +30,7 @@ Map<String, dynamic> fixture(String name) =>
 const _pictureKeys = {'posterImage', 'bannerImage', 'avatarImage', 'thumbnail', 'image'};
 
 /// Drops every picture so a widget test never asks the network for one.
-Object? withoutPictures(Object? json) {
-  if (json is Map) {
-    return <String, dynamic>{
-      for (final e in json.entries)
-        if (!_pictureKeys.contains(e.key)) '${e.key}': withoutPictures(e.value),
-    };
-  }
-  if (json is List) return [for (final e in json) withoutPictures(e)];
-  return json;
-}
+Object? withoutPictures(Object? json) => withoutKeys(json, _pictureKeys);
 
 /// The Frieren anime answer with a cast, a staff member and a quote added (Kitsu has none yet
 /// for it), [edit] changing the root object.
