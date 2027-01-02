@@ -17,7 +17,8 @@ import 'package:mywatchlist/pages/MAL/mal_home_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_page.dart';
 import 'package:mywatchlist/pages/MAL/mal_user_profile_page.dart';
 import 'package:mywatchlist/screens/open_screen.dart';
-import 'package:mywatchlist/screens/search/search_tab_page.dart';
+import 'package:mywatchlist/screens/search/general_search_screen.dart';
+import 'package:mywatchlist/screens/search/search_filters.dart' show SearchCategory;
 import 'package:http/http.dart' as http;
 import 'package:mywatchlist/services/api/MAL/mal_api.dart';
 import 'package:mywatchlist/services/updater/release_service.dart';
@@ -472,7 +473,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static Widget _createTab(int index) {
     return switch (index) {
-      HomeTab.search => const SearchTabPage(),
+      HomeTab.search => const GeneralSearchScreen(
+          category: SearchCategory.anime,
+          showBackButton: false,
+        ),
       HomeTab.userList => MalUserPage(),
       HomeTab.explore => MalExplorePage(),
       HomeTab.profile => const MalUserProfilePage(isSelf: true),
@@ -601,7 +605,7 @@ class _TrackerSwitchScreenState extends State<TrackerSwitchScreen> with SingleTi
             ),
             const SizedBox(height: 24),
             Text(
-              S.current.Skm_Opening(AppRoutes.trackerLabel(widget.tracker)),
+              S.current.Shell_Opening_Tracker(AppRoutes.trackerLabel(widget.tracker)),
               style: theme.textTheme.titleMedium,
             ),
           ],

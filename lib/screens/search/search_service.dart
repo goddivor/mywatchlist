@@ -195,7 +195,7 @@ class SearchService {
       }
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('Tenrai ${news ? 'news' : 'articles'} search failed, falling back to MAL HTML: $e');
+        if (kDebugMode) debugPrint('Tenrai ${news ? 'news' : 'articles'} search failed, falling back to MAL HTML: $e');
       }
     }
 
@@ -453,7 +453,7 @@ class SearchService {
         page.paged = result;
         answer = SourceAnswer(MediaSource.malApi, List.of(result.data), hasMore: result.hasNextPage);
       } catch (e) {
-        debugPrint('MAL API search failed, trying the search page: $e');
+        if (kDebugMode) debugPrint('MAL API search failed, trying the search page: $e');
         answer = await _malPageOf(page.category, query, filters, 1);
       }
     } else {

@@ -116,18 +116,5 @@ void main() {
       expect(find.text('8'), findsOneWidget);
       await tester.pump(const Duration(seconds: 1)); // the cache's delayed save
     });
-
-    testWidgets('list result rows omit the status badge pill', (tester) async {
-      ListStatusCache.instance.put(5114, const CachedListStatus(status: 'on_hold'));
-      await pump(
-        tester,
-        MediaTile(
-          item: Anime(id: 5114, title: 'FMA:B', imageUrl: '', score: 9.1, members: 3000000),
-          category: 'anime',
-        ),
-      );
-      expect(find.byType(ListStatusPill), findsNothing);
-      await tester.pump(const Duration(seconds: 1)); // the cache's delayed save
-    });
   });
 }

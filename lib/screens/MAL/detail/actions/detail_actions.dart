@@ -21,7 +21,6 @@ import 'package:mywatchlist/services/home_widgets/home_widgets.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/utils/url_formatter.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
-import 'package:mywatchlist/widgets/MAL/search/filtermodal.dart';
 import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
@@ -164,16 +163,6 @@ void searchByGenre(BuildContext context, DetailData data) {
   }
   gotoPage<void>(
     context: context,
-    newPage: GeneralSearchScreen(
-      category: data.category,
-      showBackButton: true,
-      filterOutputs: {
-        'genres': FilterOption(
-          type: FilterType.multiple,
-          fieldName: 'genres',
-          includedOptions: names,
-        ),
-      },
-    ),
+    newPage: GeneralSearchScreen.byGenre(names: names, category: data.category),
   );
 }
