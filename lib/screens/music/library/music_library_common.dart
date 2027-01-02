@@ -145,7 +145,7 @@ Future<bool> confirmMusicAction(BuildContext context, {required String title, re
 
 /// Renames playlist [p] after asking its new name.
 Future<void> renameMusicPlaylist(BuildContext context, MusicPlaylist p) async {
-  final name = await askLibraryPlaylistName(context, initial: p.name);
+  final name = await askMusicPlaylistName(context, initial: p.name);
   if (name == null || name == p.name) return;
   await MusicLibrary.instance.renamePlaylist(p.id, name);
 }
@@ -178,57 +178,4 @@ class MusicLibraryTrackList extends StatelessWidget {
           return MusicTrackTile(key: ValueKey(t.key), track: t, tracks: tracks);
         },
       );
-}
-
-/// Asks a playlist's name ([initial] to rename); null when cancelled or empty. Same dialog as
-/// [askMusicPlaylistName], but its text controller lives as long as the dialog (the
-/// foundation's one is disposed while the dialog still animates out).
-Future<String?> askLibraryPlaylistName(BuildContext context, {String? initial}) async {
-  final name = await showDialog<String>(
-    context: context,
-    builder: (_) => _PlaylistNameDialog(initial: initial),
-  );
-  final trimmed = name?.trim();
-  return trimmed == null || trimmed.isEmpty ? null : trimmed;
-}
-
-class _PlaylistNameDialog extends StatefulWidget {
-  const _PlaylistNameDialog({this.initial});
-  final String? initial;
-
-  @override
-  State<_PlaylistNameDialog> createState() => _PlaylistNameDialogState();
-}
-
-class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
-  late final TextEditingController _controller = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.current;
-    final creating = widget.initial == null;
-    return AlertDialog(
-      title: Text(creating ? s.Music_New_Playlist : s.Music_Playlist_Name),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(hintText: s.Music_Playlist_Name),
-        onSubmitted: (v) => Navigator.of(context).pop(v),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.Cancel)),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: Text(creating ? s.Music_Create : s.Save),
-        ),
-      ],
-    );
-  }
 }

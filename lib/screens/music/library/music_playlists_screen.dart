@@ -35,7 +35,7 @@ class _MusicPlaylistsScreenState extends State<MusicPlaylistsScreen> with MusicL
       );
 
   Future<void> _create() async {
-    final name = await askLibraryPlaylistName(context);
+    final name = await askMusicPlaylistName(context);
     if (name == null) return;
     await library.createPlaylist(name);
   }
