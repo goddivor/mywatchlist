@@ -449,12 +449,10 @@ MalNotificationFeed? parseRequestItems(String body) {
 /// like the site. Plain HTTP ([MalWebClient.postJson]) is only the fallback when there is no
 /// WebView on the platform.
 class MalNotificationsApi {
-  /// [httpClient] is no longer used (every request goes through [client]); kept so the
-  /// existing callers still compile. [webView] forces the WebView path on or off (default:
-  /// on where the platform has a WebView).
+  /// [webView] forces the WebView path on or off (default: on where the platform has a
+  /// WebView).
   MalNotificationsApi({
     MalWebClient? client,
-    http.Client Function()? httpClient,
     MalWebFormSubmitter? submitter,
     bool? webView,
   })  : _clientOverride = client,

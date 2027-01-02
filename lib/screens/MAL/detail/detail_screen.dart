@@ -274,9 +274,9 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     await _loadSupplement();
   }
 
-  /// Tenrai's detail supplement (`/full`, `/characters`, `/staff`); laid under the MAL page
-  /// [over] when there is one (its links and lists win where they have more).
-  Future<void> _loadSupplement({Map<String, dynamic>? over}) async {
+  /// Tenrai's detail supplement (`/full`, `/characters`, `/staff`), used when the MAL page
+  /// did not answer.
+  Future<void> _loadSupplement() async {
     Map<String, dynamic>? supplement;
     try {
       supplement = await TenraiDetailSupplement.fetch(category: widget.category, id: _id);
@@ -284,7 +284,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
       if (kDebugMode) debugPrint('Tenrai detail supplement for $_id failed: $e');
     }
     if (!mounted || supplement == null) return;
-    final merged = over == null ? Map<String, dynamic>.from(supplement) : mergeDetailHtml(supplement, over);
+    final merged = Map<String, dynamic>.from(supplement);
     final stacks = _data.html?['interestStacks'];
     if (stacks is List && stacks.isNotEmpty) merged['interestStacks'] = stacks;
     _data = _data.copyWith(html: merged);

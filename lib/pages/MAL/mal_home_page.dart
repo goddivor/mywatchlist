@@ -175,7 +175,6 @@ class _MalHomePageState extends State<MalHomePage> {
       title: const AppBarHome(
         transparent: true,
         backgroundColor: Colors.transparent,
-        showAvatar: false,
         showMusic: true,
         showMessages: true,
         showSettings: true,
