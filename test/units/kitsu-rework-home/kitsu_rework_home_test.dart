@@ -1,4 +1,3 @@
-// ignore_for_file: avoid_print
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -258,9 +257,6 @@ void main() {
       await _settle(tester);
       final back = api.log.length - cold - scrolled;
       expect(back, 0, reason: 'coming back reads the kept answers');
-      print('Kitsu home requests (signed in, default layout): cold open $cold '
-          '(${api.log.take(cold).join(', ')}) + 1 account read, scrolling to the bottom $scrolled '
-          '(${api.log.skip(cold).join(', ')}), coming back $back');
     });
 
     testWidgets('signed out: no personal section, nothing signed in is asked', (tester) async {
@@ -310,7 +306,6 @@ void main() {
       expect(api.log.length - sent, 0);
       expect(viewer.requests, 0);
       restarted.dispose();
-      print('Kitsu home requests: whole default layout $sent, restart within max age 0');
     });
   });
 
