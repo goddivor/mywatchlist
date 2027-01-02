@@ -14,8 +14,9 @@ class PostWidgetBuilder extends StatefulWidget {
   final List<ForumTopicPost>? postList;
   final AutoScrollController controller;
   final bool reverse;
+
+  /// The position in the topic of the first post of [postList].
   final int offset;
-  final int postLimit;
   final bool showOnlyPosts;
   final bool clearSelection;
   final Function(Set<ForumTopicPost>) onPostsSelected;
@@ -29,7 +30,6 @@ class PostWidgetBuilder extends StatefulWidget {
     required this.offset,
     this.showOnlyPosts = false,
     this.clearSelection = false,
-    required this.postLimit,
   });
 
   @override
@@ -87,7 +87,7 @@ class _PostWidgetBuilderState extends State<PostWidgetBuilder> {
             post: _postList[index],
             isShareStarted: selectedPosts.isNotEmpty,
             index: widget.reverse
-                ? (widget.offset + (widget.postLimit - 1) - index)
+                ? (widget.offset + _postList.length - 1 - index)
                 : (widget.offset + index),
             isSelected: selectedPosts.contains(_postList[index]),
             onQuoteTapped: (id) async {
