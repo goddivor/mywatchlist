@@ -13,6 +13,7 @@ import 'package:mywatchlist/screens/music/home/music_home_screen.dart';
 import 'package:mywatchlist/screens/music/home/music_home_sections.dart';
 import 'package:mywatchlist/screens/music/home/music_season_screen.dart';
 import 'package:mywatchlist/screens/music/home/music_seasons.dart';
+import 'package:mywatchlist/screens/music/pages/music_page_parts.dart' show musicFormatName;
 import 'package:mywatchlist/services/music/music_library.dart';
 import 'package:mywatchlist/services/music/music_models.dart';
 import 'package:mywatchlist/services/music/music_playback.dart';
@@ -133,8 +134,8 @@ void main() {
       final years = MusicSeasonId.years(DateTime(2027, 1, 2));
       expect(years.first, 2028);
       expect(years.last, 1963);
-      expect(musicFormatLabel('TV_SHORT'), 'TV Short');
-      expect(musicFormatLabel('MOVIE'), 'Movie');
+      expect(musicFormatName('TV_SHORT'), S.current.Mp_Format_Tv_Short);
+      expect(musicFormatName('MOVIE'), S.current.Mp_Format_Movie);
     });
 
     test('"From your list" takes the watching, then the completed anime, at most 50', () {
