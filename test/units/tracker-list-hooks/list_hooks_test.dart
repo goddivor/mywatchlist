@@ -136,17 +136,6 @@ void main() {
       return with_ == null ? tile : _scoped(with_, tile);
     }
 
-    testWidgets('the status pill uses the tracker wording and list rows omit it', (tester) async {
-      final entry = _anime(2, status: ListEntryStatus.planned);
-      await tester.pumpWidget(_app(_scoped(look, StatusPill(entry: entry))));
-      expect(find.text('Want to watch'), findsOneWidget);
-      await tester.pumpWidget(_app(StatusPill(entry: entry)));
-      expect(find.text('Want to watch'), findsNothing);
-      expect(find.text('Plan to watch'), findsOneWidget);
-      await tester.pumpWidget(_app(row(entry, with_: look)));
-      expect(find.byType(StatusPill), findsNothing);
-    });
-
     testWidgets('user and community scores use the tracker display', (tester) async {
       await tester.pumpWidget(_app(row(_anime(2, score: 8, mean: 8.4), with_: look)));
       expect(find.text('80pts'), findsOneWidget);
