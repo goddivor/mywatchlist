@@ -87,12 +87,12 @@ void main() {
   });
 
   testWidgets('each account page shows only its part', (tester) async {
-    await pumpPage(tester, AnilistSettingsPage(service: FakeService(), part: AnilistSettingsPart.notifications));
+    await pumpPage(tester, AnilistSettingsPage(service: FakeService(), part: AnilistSettingsPart.notifications, signedIn: () => true));
     expect(find.text('AniList notifications'), findsOneWidget);
     expect(find.text('Airing notifications'), findsOneWidget);
     expect(find.text('Score format'), findsNothing);
 
-    await pumpPage(tester, AnilistSettingsPage(service: FakeService(), part: AnilistSettingsPart.lists));
+    await pumpPage(tester, AnilistSettingsPage(service: FakeService(), part: AnilistSettingsPart.lists, signedIn: () => true));
     expect(find.text('Score format'), findsOneWidget);
     expect(find.text('Airing notifications'), findsNothing);
   });
