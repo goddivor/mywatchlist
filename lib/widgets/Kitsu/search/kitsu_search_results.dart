@@ -14,7 +14,7 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 String kitsuTypeLine(KitsuMedia m) {
   final s = S.current;
   final length = m.total > 0
-      ? (m.isAnime ? s.Srch_Episodes_Short(m.total) : s.Als_Chapters_Short(m.total))
+      ? (m.isAnime ? s.Srch_Episodes_Short(m.total) : s.Kit_Chapters_Short(m.total))
       : (!m.isAnime && m.totalVolumes > 0 ? s.Srch_Volumes_Short(m.totalVolumes) : null);
   final year = m.startDate != null && m.startDate!.length >= 4 ? m.startDate!.substring(0, 4) : null;
   return [

@@ -122,7 +122,7 @@ class _SignInPrompt extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: () => AppRoutes.signInAgain(context, AccountType.kitsu),
                     icon: const Icon(Icons.login_rounded),
-                    label: Text(expired ? S.current.UserList_Sign_In_Again : S.current.UserList_Sign_In),
+                    label: Text(expired ? S.current.Kit_Sign_In_Again : S.current.Kit_Sign_In),
                   ),
                 ],
               ),

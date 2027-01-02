@@ -19,10 +19,10 @@ String formatKitsuTime(DateTime? time, {DateTime? now}) {
   final at = time.toLocal();
   final current = (now ?? DateTime.now()).toLocal();
   final diff = current.difference(at);
-  if (diff.inMinutes < 1) return s.Als_Time_Now;
-  if (diff.inHours < 1) return s.Als_Time_Minutes(diff.inMinutes);
-  if (diff.inDays < 1) return s.Als_Time_Hours(diff.inHours);
-  if (diff.inDays < 7) return s.Als_Time_Days(diff.inDays);
+  if (diff.inMinutes < 1) return s.Kit_Time_Now;
+  if (diff.inHours < 1) return s.Kit_Time_Minutes(diff.inMinutes);
+  if (diff.inDays < 1) return s.Kit_Time_Hours(diff.inHours);
+  if (diff.inDays < 7) return s.Kit_Time_Days(diff.inDays);
   final locale = Intl.getCurrentLocale();
   return (at.year == current.year ? DateFormat.MMMd(locale) : DateFormat.yMMMd(locale)).format(at);
 }

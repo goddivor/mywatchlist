@@ -439,7 +439,7 @@ class _KitsuSectionEditDialogState extends State<KitsuSectionEditDialog> {
                 if (_type.categories.length > 1)
                   _field(
                     theme,
-                    s.Alh_Media_Type,
+                    s.Kit_Media_Type,
                     SegmentedButton<String>(
                       key: const ValueKey('kitsu-home-category'),
                       showSelectedIcon: false,
@@ -453,7 +453,7 @@ class _KitsuSectionEditDialogState extends State<KitsuSectionEditDialog> {
                       }),
                     ),
                   ),
-                if (_type.filtered) _field(theme, s.Alh_Format, _filterPicker(theme)),
+                if (_type.filtered) _field(theme, s.Kit_Format, _filterPicker(theme)),
                 _field(
                   theme,
                   s.Hw_Set_Custom_Title,

@@ -54,16 +54,16 @@ abstract final class KitsuDetailFormat {
     if (locale == null || locale.isEmpty) return '';
     final s = S.current;
     return switch (locale.toLowerCase().split(RegExp('[_-]')).first) {
-      'ja' => s.Alp_Lang_Japanese,
-      'en' => s.Alp_Lang_English,
-      'ko' => s.Alp_Lang_Korean,
-      'fr' => s.Alp_Lang_French,
-      'de' => s.Alp_Lang_German,
-      'it' => s.Alp_Lang_Italian,
-      'es' => s.Alp_Lang_Spanish,
-      'pt' => s.Alp_Lang_Portuguese,
-      'he' => s.Alp_Lang_Hebrew,
-      'hu' => s.Alp_Lang_Hungarian,
+      'ja' => s.Kpe_Lang_Japanese,
+      'en' => s.Kpe_Lang_English,
+      'ko' => s.Kpe_Lang_Korean,
+      'fr' => s.Kpe_Lang_French,
+      'de' => s.Kpe_Lang_German,
+      'it' => s.Kpe_Lang_Italian,
+      'es' => s.Kpe_Lang_Spanish,
+      'pt' => s.Kpe_Lang_Portuguese,
+      'he' => s.Kpe_Lang_Hebrew,
+      'hu' => s.Kpe_Lang_Hungarian,
       _ => locale,
     };
   }

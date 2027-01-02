@@ -107,7 +107,7 @@ String kitsuUnitLine(KitsuUnit u, DateTime now) {
   final at = u.releasedAt;
   if (at == null) return '';
   final countdown = at.isAfter(now) ? KitsuDetailFormat.countdown(at, now: now) : null;
-  return countdown != null ? S.current.Alt_Airs_In(countdown) : KitsuDetailFormat.day(at);
+  return countdown != null ? S.current.Kit_Airs_In(countdown) : KitsuDetailFormat.day(at);
 }
 
 /// One episode or chapter card: thumbnail with its number (and a tick once

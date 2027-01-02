@@ -140,7 +140,7 @@ class _KitsuExplorePageState extends State<KitsuExplorePage> {
       SliverToBoxAdapter(child: KitsuRankingsRow(isAnime: isAnime, now: widget.now)),
       SliverToBoxAdapter(child: KitsuSectionHeader(title: s.Kitsu_Categories)),
       SliverToBoxAdapter(child: KitsuCategoryGroupsRow(isAnime: isAnime, feed: widget.feed)),
-      SliverToBoxAdapter(child: KitsuSectionHeader(title: s.Sxp_Formats)),
+      SliverToBoxAdapter(child: KitsuSectionHeader(title: s.Kit_Formats)),
       SliverToBoxAdapter(child: KitsuFormatsRow(isAnime: isAnime)),
       if (isAnime) ...[
         SliverToBoxAdapter(child: KitsuSectionHeader(title: s.Seasonal)),
@@ -175,7 +175,7 @@ class _KitsuExplorePageState extends State<KitsuExplorePage> {
                 builder: (d) => KitsuExploreTitleStrip(items: d.following),
               ),
             ),
-          KitsuSectionHeader(title: s.Alx_Sec_Community),
+          KitsuSectionHeader(title: s.Kit_Sec_Community),
           const KitsuCommunityBlock(),
         ],
       ),

@@ -29,7 +29,7 @@ KitsuDetailSection? kitsuMediaSection(KitsuDetailData data, KitsuDetailHost host
               count: 1,
               itemBuilder: (context, _) => KitsuVideoCard(
                 thumbnail: KitsuTrailerCard.thumbnail(trailer),
-                title: S.current.Amp_Trailer,
+                title: S.current.Kmp_Trailer,
                 subtitle: 'YouTube',
                 url: 'https://www.youtube.com/watch?v=$trailer',
                 onTap: () => host.playTrailer(trailer),

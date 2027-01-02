@@ -202,7 +202,7 @@ class KitsuProfileHeaderBand extends StatelessWidget {
     final detailColor = onPicture ? tokens.onImageScrim : cs.onSurfaceVariant;
     final joined = DateTime.tryParse(profile.joined ?? '');
     final details = [
-      if (joined != null) s.Prof_Joined(DateFormat.yMMM().format(joined.toLocal())),
+      if (joined != null) s.Kit_Joined(DateFormat.yMMM().format(joined.toLocal())),
       if (profile.location != null) profile.location!,
     ].join(' · ');
     final badge = kitsuProBadge(profile, s);
@@ -348,8 +348,8 @@ class _Counts extends StatelessWidget {
     return Wrap(
       spacing: 16,
       children: [
-        count(social.followers, s.Alpp_Followers, KitsuSocialList.followers),
-        count(social.following, s.Alpp_Following, KitsuSocialList.following),
+        count(social.followers, s.Kitsu_Followers_Title, KitsuSocialList.followers),
+        count(social.following, s.Kf_Following_Button, KitsuSocialList.following),
       ],
     );
   }

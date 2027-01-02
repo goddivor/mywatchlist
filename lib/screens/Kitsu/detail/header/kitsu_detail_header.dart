@@ -529,7 +529,7 @@ class _Favourites extends StatelessWidget {
     return Semantics(
       button: onTap != null,
       label: [
-        s.Dsb_Favorites_Semantics(KitsuDetailFormat.number(data.favourites)),
+        s.Kit_Favorites_Semantics(KitsuDetailFormat.number(data.favourites)),
         if (onTap != null) fav ? s.Kr_Unfavourite : s.Kr_Favourite,
       ].join(', '),
       excludeSemantics: true,
@@ -580,7 +580,7 @@ List<(String, String)> kitsuHeaderFacts(KitsuDetailData data, DateTime now) {
   final e = data.entry;
   if (e != null) {
     final total = d.total;
-    out.add((s.Skd_Progress, total > 0 ? '${e.progress} / $total' : '${e.progress}'));
+    out.add((s.Kit_Progress, total > 0 ? '${e.progress} / $total' : '${e.progress}'));
   }
   final next = d.nextRelease;
   final when = next == null ? null : KitsuDetailFormat.countdown(next, now: now);

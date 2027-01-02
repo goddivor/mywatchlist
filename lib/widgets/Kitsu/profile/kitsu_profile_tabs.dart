@@ -23,15 +23,15 @@ List<KitsuProfileTab> kitsuProfileTabsFor({required bool isSelf}) => isSelf
 
 /// Label and icon of a tab.
 (String, IconData) kitsuProfileTabLook(KitsuProfileTab tab, S s) => switch (tab) {
-      KitsuProfileTab.lists => (s.Alpp_Lists, Icons.view_list_rounded),
-      KitsuProfileTab.stats => (s.Prof_Tab_Stats, Icons.stacked_bar_chart_rounded),
-      KitsuProfileTab.favourites => (s.Prof_Tab_Favorites, Icons.favorite_rounded),
-      KitsuProfileTab.history => (s.Prof_Tab_History, Icons.history_rounded),
+      KitsuProfileTab.lists => (s.Kit_Lists, Icons.view_list_rounded),
+      KitsuProfileTab.stats => (s.Kitsu_Tab_Stats, Icons.stacked_bar_chart_rounded),
+      KitsuProfileTab.favourites => (s.Kitsu_Tab_Favorites, Icons.favorite_rounded),
+      KitsuProfileTab.history => (s.Kit_Tab_History, Icons.history_rounded),
       KitsuProfileTab.reactions => (s.Kitsu_Tab_Reactions, Icons.chat_bubble_rounded),
       KitsuProfileTab.posts => (s.Kitsu_Tab_Posts, Icons.article_rounded),
       KitsuProfileTab.groups => (s.Kf_Tab_Groups, Icons.groups_rounded),
-      KitsuProfileTab.about => (s.Prof_Tab_About, Icons.info_rounded),
-      KitsuProfileTab.social => (s.Alpp_Tab_Social, Icons.people_alt_rounded),
+      KitsuProfileTab.about => (s.Kitsu_Tab_About, Icons.info_rounded),
+      KitsuProfileTab.social => (s.Kit_Tab_Social, Icons.people_alt_rounded),
     };
 
 /// The profile tab strip: one icon per tab, the selected one widened into a tonal pill with

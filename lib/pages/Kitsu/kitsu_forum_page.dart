@@ -62,8 +62,8 @@ class _KitsuForumPageState extends State<KitsuForumPage> with SingleTickerProvid
     final tabs = TabBar(
       controller: _tabs,
       tabs: [
-        if (_signedIn) Tab(text: s.Als_Following),
-        Tab(text: s.Als_Global),
+        if (_signedIn) Tab(text: s.Kf_Following_Button),
+        Tab(text: s.Kit_Global),
         Tab(text: s.Kc_Tab_News),
         Tab(text: s.Kc_Tab_Groups),
       ],

@@ -50,7 +50,7 @@ class _KitsuStatsSectionState extends State<KitsuStatsSection> with AutomaticKee
         ),
       if (stats.days.isNotEmpty)
         ChartCard(
-          title: s.Alpp_Activity_History,
+          title: s.Kitsu_Tab_Activity,
           subtitle: _anime
               ? s.Kpr_Heatmap_Episodes(stats.days.fold<int>(0, (a, d) => a + d.units))
               : s.Kpr_Heatmap_Chapters(stats.days.fold<int>(0, (a, d) => a + d.units)),
@@ -78,8 +78,8 @@ class _KitsuStatsSectionState extends State<KitsuStatsSection> with AutomaticKee
               child: CategoryToggle<bool>(
                 fontSize: 19,
                 items: [
-                  CategoryToggleItem(value: true, label: s.Prof_Anime),
-                  CategoryToggleItem(value: false, label: s.Prof_Manga),
+                  CategoryToggleItem(value: true, label: s.Kpe_Anime),
+                  CategoryToggleItem(value: false, label: s.Kmp_Type_Manga),
                 ],
                 selected: _anime,
                 onSelected: (value) => setState(() => _anime = value),
@@ -131,7 +131,7 @@ class _SummaryCard extends StatelessWidget {
     final tiles = <(String, String)>[
       (anime ? s.Kitsu_Stat_Time_Watched : s.Kitsu_Stat_Time_Read,
           stats.time == Duration.zero ? s.Pp_No_Value : formatKitsuTime(stats.time)),
-      (s.Prof_Entries_Label, kitsuNumber(stats.media)),
+      (s.Kit_Entries_Label, kitsuNumber(stats.media)),
       (anime ? s.Kitsu_Stat_Episodes : s.Kitsu_Stat_Chapters, kitsuNumber(stats.units)),
       (s.Kitsu_Stat_Completed, kitsuNumber(stats.completed)),
     ];
@@ -191,7 +191,7 @@ class _PercentileCard extends StatelessWidget {
     final rows = <(String, double)>[
       if (stats.timePercentile != null)
         (anime ? s.Kitsu_Stat_Time_Watched : s.Kitsu_Stat_Time_Read, stats.timePercentile!),
-      if (stats.mediaPercentile != null) (s.Prof_Entries_Label, stats.mediaPercentile!),
+      if (stats.mediaPercentile != null) (s.Kit_Entries_Label, stats.mediaPercentile!),
       if (stats.unitsPercentile != null)
         (anime ? s.Kitsu_Stat_Episodes : s.Kitsu_Stat_Chapters, stats.unitsPercentile!),
     ];

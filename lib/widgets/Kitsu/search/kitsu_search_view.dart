@@ -589,7 +589,7 @@ class _KitsuSearchViewState extends State<KitsuSearchView> {
       case KitsuSearchStage.error:
         return _message(
           icon: Icons.cloud_off_rounded,
-          title: S.current.Al_Load_Failed,
+          title: S.current.Kit_Load_Failed,
           action: FilledButton.tonalIcon(
             onPressed: () => _run(_text, record: false),
             icon: const Icon(Icons.refresh_rounded),

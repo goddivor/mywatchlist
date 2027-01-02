@@ -123,7 +123,7 @@ List<KitsuRanking> kitsuRankings(bool isAnime, {DateTime? now}) {
       bySubtype(KitsuRankingId.special, s.Top_Specials, 'special'),
       bySubtype(KitsuRankingId.tv, s.Top_TV_Shows, 'TV'),
       bySubtype(KitsuRankingId.ona, s.Top_ONA, 'ONA'),
-      bySubtype(KitsuRankingId.music, s.Alfx_Top_Music, 'music'),
+      bySubtype(KitsuRankingId.music, s.Kit_Top_Music, 'music'),
     ];
   }
   return [
@@ -137,8 +137,8 @@ List<KitsuRanking> kitsuRankings(bool isAnime, {DateTime? now}) {
     bySubtype(KitsuRankingId.oel, s.Kse_Top_Oel, 'oel'),
     r(KitsuRankingId.popular, s.Top_Manga_Bypopularity, Icons.local_fire_department_rounded, q('-userCount')),
     r(KitsuRankingId.trending, s.Kitsu_Trending_Manga, Icons.trending_up_rounded, q('-userCount'), trending: true),
-    r(KitsuRankingId.publishing, s.Al_Sec_Publishing, Icons.sensors_rounded, q('-userCount', status: 'current')),
-    r(KitsuRankingId.upcoming, s.Alx_Sec_Upcoming_Manga, Icons.event_available_rounded,
+    r(KitsuRankingId.publishing, s.Kitsu_Row_Publishing, Icons.sensors_rounded, q('-userCount', status: 'current')),
+    r(KitsuRankingId.upcoming, s.Kit_Sec_Upcoming_Manga, Icons.event_available_rounded,
         q('-userCount', status: 'upcoming')),
     r(KitsuRankingId.favourites, s.Top_Favorite_Manga, Icons.favorite_rounded, q('-favoritesCount')),
   ];
@@ -245,7 +245,7 @@ enum KitsuCategoryGroup {
     return switch (this) {
       elements => s.Kse_Group_Elements,
       themes => s.Explore_Genre_Themes,
-      setting => s.Alfx_Group_Setting,
+      setting => s.Kit_Group_Setting,
       demographics => s.Explore_Genre_Demographics,
       dynamic => s.Kse_Group_Dynamic,
     };

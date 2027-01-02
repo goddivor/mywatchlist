@@ -66,8 +66,8 @@ int kitsuLatestFirst(KitsuHomeEntry a, KitsuHomeEntry b) {
 ({String label, bool canMark}) kitsuUpNextBand(KitsuHomeEntry e, DateTime now, {String? locale}) {
   final next = e.progress + 1;
   final s = S.current;
-  if (!e.media.isAnime) return (label: s.Alh_Chapter_Short(next), canMark: true);
-  final episode = s.Al_Episode_Short(next);
+  if (!e.media.isAnime) return (label: s.Kit_Chapter_Short(next), canMark: true);
+  final episode = s.Kit_Episode_Short(next);
   final at = e.media.nextRelease;
   final aired = [
     for (final ep in e.media.latest)
@@ -183,7 +183,7 @@ class _Ctx {
 }
 
 Widget _empty(BuildContext context, {IconData icon = Icons.inbox_outlined, String? text}) =>
-    KitsuHomeMessage(icon: icon, text: text ?? S.of(context).Ahx_Row_Empty);
+    KitsuHomeMessage(icon: icon, text: text ?? S.of(context).Kc_Empty);
 
 /// Opens the user's Kitsu library as a page of its own.
 void _openLibrary(BuildContext context, String title) => AppRoutes.push<void>(
@@ -274,7 +274,7 @@ class _UpNext extends StatelessWidget {
         builder: (context, library) {
           final entries = kitsuUpNextOf(library, section.itemCount);
           return entries.isEmpty
-              ? _empty(context, icon: Icons.play_circle_outline_rounded, text: S.of(context).Alh_Up_Next_Empty)
+              ? _empty(context, icon: Icons.play_circle_outline_rounded, text: S.of(context).Kit_Up_Next_Empty)
               : KitsuUpNextRow(
                   entries: entries,
                   cardWidth: c.cardWidth,
@@ -440,7 +440,7 @@ class _KitsuUpNextRowState extends State<KitsuUpNextRow> {
                 )
               : band.canMark
                   ? IconButton.filled(
-                      tooltip: media.isAnime ? S.current.Alh_Mark_Episode(next) : S.current.Alh_Mark_Chapter(next),
+                      tooltip: media.isAnime ? S.current.Kit_Mark_Episode(next) : S.current.Kit_Mark_Chapter(next),
                       visualDensity: VisualDensity.compact,
                       onPressed: () => _mark(e),
                       icon: const Icon(Icons.check_rounded, size: 20),

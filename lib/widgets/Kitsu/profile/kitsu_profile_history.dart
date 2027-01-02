@@ -55,7 +55,7 @@ class _KitsuHistorySectionState extends State<KitsuHistorySection> with Automati
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(s.Alpp_Activity_History, style: theme.textTheme.titleSmall),
+                  Text(s.Kitsu_Tab_Activity, style: theme.textTheme.titleSmall),
                   const SizedBox(height: 10),
                   KitsuHeatmap(days: days, color: theme.colorScheme.primary),
                 ],
@@ -143,9 +143,9 @@ class _FeedListState extends State<_FeedList> {
         if (_feed.error != null) {
           body = kitsuTabFill(KitsuProfileMessage(
             icon: Icons.cloud_off_outlined,
-            title: s.Prof_Error_Title,
-            body: s.Prof_Error_Body,
-            actionLabel: s.Prof_Retry,
+            title: s.Kit_Error_Title,
+            body: s.Kpe_Error,
+            actionLabel: s.Kc_Retry,
             onAction: _feed.reload,
           ));
         } else if (_feed.length == 0 && !_feed.isLoaded) {

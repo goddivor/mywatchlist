@@ -144,10 +144,10 @@ class _KitsuProfileViewState extends State<KitsuProfileView> {
           children: [
             AppBar(
               automaticallyImplyLeading: widget.showBack,
-              title: Text(widget.userId == null ? s.Prof_Title_Own : ''),
+              title: Text(widget.userId == null ? s.Kit_Title_Own : ''),
               actions: widget.barActions,
             ),
-            Expanded(child: error == null ? KitsuProfileLoading(label: s.Prof_Loading) : _errorView(s, error)),
+            Expanded(child: error == null ? KitsuProfileLoading(label: s.Kit_Loading) : _errorView(s, error)),
           ],
         ),
       );
@@ -179,7 +179,7 @@ class _KitsuProfileViewState extends State<KitsuProfileView> {
         icon: Icons.lock_outline,
         title: s.Kitsu_Session_Expired,
         body: s.Kitsu_Session_Expired_Hint,
-        actionLabel: s.Prof_Sign_In,
+        actionLabel: s.Kit_Sign_In,
         onAction: () async {
           await AppRoutes.signInAgain(context, AccountType.kitsu);
           if (mounted) _retry();
@@ -189,9 +189,9 @@ class _KitsuProfileViewState extends State<KitsuProfileView> {
     final missing = error is KitsuHttpError && error.statusCode == 404;
     return KitsuProfileMessage(
       icon: missing ? Icons.person_off_outlined : Icons.cloud_off_outlined,
-      title: s.Prof_Error_Title,
-      body: missing ? s.Prof_Not_Found_Body : s.Prof_Error_Body,
-      actionLabel: s.Prof_Retry,
+      title: s.Kit_Error_Title,
+      body: missing ? s.Kit_Not_Found_Body : s.Kpe_Error,
+      actionLabel: s.Kc_Retry,
       onAction: _retry,
     );
   }
@@ -277,18 +277,18 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
     final p = widget.profile;
     final s = S.current;
     String line(String label, KitsuMediaStats stats) =>
-        '$label: ${s.Prof_Entry_Count(stats.media)}${stats.time > Duration.zero ? ' · ${formatKitsuTime(stats.time)}' : ''}';
+        '$label: ${s.Kit_Entry_Count(stats.media)}${stats.time > Duration.zero ? ' · ${formatKitsuTime(stats.time)}' : ''}';
     final summary = [
-      if (p.anime.media > 0) line(s.Prof_Anime, p.anime),
-      if (p.manga.media > 0) line(s.Prof_Manga, p.manga),
+      if (p.anime.media > 0) line(s.Kpe_Anime, p.anime),
+      if (p.manga.media > 0) line(s.Kmp_Type_Manga, p.manga),
     ].join('\n');
     showShareBuilder(
       context,
       subject: p.name,
       fields: [
-        ShareField(label: s.Prof_Share_Name, value: p.name, labelled: false),
-        ShareField(label: s.Prof_Share_Link, value: p.webUrl, labelled: false),
-        if (summary.isNotEmpty) ShareField(label: s.Prof_Share_Stats, value: summary, labelled: false),
+        ShareField(label: s.Kit_Share_Name, value: p.name, labelled: false),
+        ShareField(label: s.Kit_Share_Link, value: p.webUrl, labelled: false),
+        if (summary.isNotEmpty) ShareField(label: s.Kit_Share_Stats, value: summary, labelled: false),
       ],
     );
   }
@@ -355,12 +355,12 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
                 items: [
                   if (isSelf)
                     AppBarMenuItem(
-                      label: s.Prof_Edit_Profile,
+                      label: s.Kit_Edit_Profile,
                       icon: Icons.edit_outlined,
                       onTap: () => openInBrowser(context, '${KitsuFeed.siteUrl}/settings/profile'),
                     ),
                   AppBarMenuItem(
-                    label: s.Alpp_Find_User,
+                    label: s.Kit_Find_User,
                     icon: Icons.person_search_outlined,
                     onTap: () => Navigator.of(context)
                         .push(MaterialPageRoute<void>(builder: (_) => const KitsuUserSearchPage())),

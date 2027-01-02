@@ -107,9 +107,9 @@ enum KitsuCountdownUnit { minutes, hours, days }
 }
 
 String kitsuCountdownUnitLabel((int, KitsuCountdownUnit) c) => switch (c.$2) {
-      KitsuCountdownUnit.days => S.current.Skca_Unit_Days(c.$1),
-      KitsuCountdownUnit.hours => S.current.Skca_Unit_Hours(c.$1),
-      KitsuCountdownUnit.minutes => S.current.Skca_Unit_Min,
+      KitsuCountdownUnit.days => S.current.Kit_Unit_Days(c.$1),
+      KitsuCountdownUnit.hours => S.current.Kit_Unit_Hours(c.$1),
+      KitsuCountdownUnit.minutes => S.current.Kit_Unit_Min,
     };
 
 /// The first day of the week holding [day]; [firstWeekday] is 0 for Sunday, 1 for Monday…

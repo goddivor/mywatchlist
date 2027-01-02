@@ -399,7 +399,7 @@ void main() {
           zone: TimezonePref.utc,
         ),
       );
-      await tester.tap(find.widgetWithText(Tab, S.current.Skr_Calendar));
+      await tester.tap(find.widgetWithText(Tab, S.current.Kit_Calendar));
       await tester.pumpAndSettle();
       final row = find.widgetWithText(KitsuCalendarRow, 'Dated Show');
       expect(row, findsOneWidget);
@@ -514,7 +514,7 @@ void main() {
       final service = _service(fake, KitsuMemoryCache());
       await _pump(tester, KitsuForumPage(feed: KitsuFeed(service: service), showAppBar: false));
       await tester.pump(const Duration(milliseconds: 100));
-      for (final t in [S.current.Als_Following, S.current.Als_Global, S.current.Kc_Tab_News, S.current.Kc_Tab_Groups]) {
+      for (final t in [S.current.Kf_Following_Button, S.current.Kit_Global, S.current.Kc_Tab_News, S.current.Kc_Tab_Groups]) {
         expect(find.text(t), findsOneWidget);
       }
       expect(fake.requests.first.url.path, endsWith('/feeds/timeline/42'));
@@ -536,7 +536,7 @@ void main() {
         KitsuForumPage(feed: KitsuFeed(service: _service(fake, KitsuMemoryCache(), signedIn: false)), showAppBar: false),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text(S.current.Als_Following), findsNothing);
+      expect(find.text(S.current.Kf_Following_Button), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(fake.count('/post-likes'), 0);
     });

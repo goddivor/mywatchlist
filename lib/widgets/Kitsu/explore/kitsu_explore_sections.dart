@@ -393,7 +393,7 @@ Future<void> pickKitsuRandom(
   final navigator = Navigator.of(context, rootNavigator: true);
   final label = source.label(isAnime);
   final text =
-      source == KitsuRandomSource.anywhere ? S.current.Sxp_Picking_Random : S.current.Explore_Picking_From(label);
+      source == KitsuRandomSource.anywhere ? S.current.Kit_Picking_Random : S.current.Explore_Picking_From(label);
   showDialog<void>(
     context: context,
     barrierDismissible: false,

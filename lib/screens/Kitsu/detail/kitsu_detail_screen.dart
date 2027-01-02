@@ -473,7 +473,7 @@ class _KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProvid
     final d = _data.detail;
     if (d == null) return;
     unawaited(_push<void>(KitsuPagedListScreen<KitsuUnit>(
-      title: d.isAnime ? S.current.Ep_Tab_Episodes : S.current.Kmp_Chapters,
+      title: d.isAnime ? S.current.Kmp_Episodes : S.current.Kmp_Chapters,
       first: d.units,
       load: (page) => _service.units(d.kind, d.id, page),
       itemBuilder: (context, u) => KitsuUnitListRow(
@@ -912,7 +912,7 @@ class _KitsuDetailScreenState extends State<KitsuDetailScreen> with TickerProvid
           AppBarMenuItem(label: s.Kmp_Open_On_Kitsu, icon: Icons.open_in_browser, onTap: () => openUrl(_data.pageUrl)),
           if (d != null)
             AppBarMenuItem(
-              label: s.Amp_Copy_Title,
+              label: s.Kit_Copy_Title,
               icon: Icons.copy_rounded,
               onTap: () async {
                 await Clipboard.setData(ClipboardData(text: _title));

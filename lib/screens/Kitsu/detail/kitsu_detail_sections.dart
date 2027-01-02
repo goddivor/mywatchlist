@@ -49,7 +49,7 @@ String kitsuSectionLabel(KitsuSectionType type) {
     KitsuSectionType.synopsis => s.Dh_Tab_Synopsis,
     KitsuSectionType.media => s.Dh_Tab_Media,
     KitsuSectionType.related => s.Dh_Tab_Related,
-    KitsuSectionType.episodes => s.Ep_Tab_Episodes,
+    KitsuSectionType.episodes => s.Kmp_Episodes,
     KitsuSectionType.chapters => s.Kmp_Chapters,
     KitsuSectionType.volumes => s.Kmp_Volumes,
     KitsuSectionType.characters => s.Dh_Tab_Characters,

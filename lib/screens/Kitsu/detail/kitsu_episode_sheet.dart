@@ -180,9 +180,9 @@ class _KitsuEpisodeSheetState extends State<KitsuEpisodeSheet> {
                         shape: const StadiumBorder(),
                         clipBehavior: Clip.antiAlias,
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          arrow(Icons.chevron_left_rounded, canPrev, anime ? s.Alt_Previous_Episode : s.Kti_Previous_Chapter,
+                          arrow(Icons.chevron_left_rounded, canPrev, anime ? s.Kit_Previous_Episode : s.Kti_Previous_Chapter,
                               () => _step(-1)),
-                          arrow(Icons.chevron_right_rounded, canNext, anime ? s.Alt_Next_Episode : s.Kti_Next_Chapter,
+                          arrow(Icons.chevron_right_rounded, canNext, anime ? s.Kso_Next_Episode : s.Kti_Next_Chapter,
                               () => _step(1)),
                         ]),
                       ),
@@ -279,7 +279,7 @@ class _KitsuEpisodeSheetState extends State<KitsuEpisodeSheet> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (meta.isNotEmpty) Text(meta, style: metaStyle),
-              if (upcoming) _Tag(countdown == null ? s.Smp_Not_Aired : s.Alt_Airs_In(countdown), colors.warning),
+              if (upcoming) _Tag(countdown == null ? s.Kit_Not_Aired : s.Kit_Airs_In(countdown), colors.warning),
               if (watched) _Tag(anime ? s.Kr_Watched : s.Kti_Read, colors.success),
             ],
           ),

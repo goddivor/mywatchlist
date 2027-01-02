@@ -28,7 +28,7 @@ bool requireKitsuSignIn(BuildContext context, KitsuFeedService service) {
   messenger?.showSnackBar(SnackBar(
     content: Text(S.current.Kso_Sign_In_To_Act),
     action: SnackBarAction(
-      label: S.current.Prof_Sign_In,
+      label: S.current.Kit_Sign_In,
       onPressed: () => AppRoutes.signInAgain(context, AccountType.kitsu),
     ),
   ));
@@ -48,7 +48,7 @@ Future<T?> runKitsuWrite<T>(BuildContext context, KitsuFeedService service, Futu
       content: Text(kitsuErrorText(e)),
       action: e is KitsuSessionExpired && context.mounted
           ? SnackBarAction(
-              label: S.current.Al_Sign_In_Again,
+              label: S.current.Kit_Sign_In_Again,
               onPressed: () => AppRoutes.signInAgain(context, AccountType.kitsu),
             )
           : null,
@@ -91,7 +91,7 @@ class KitsuLikeButton extends StatelessWidget {
       children: [
         IconButton(
           visualDensity: VisualDensity.compact,
-          tooltip: isLiked ? s.Als_Unlike : s.Als_Like,
+          tooltip: isLiked ? s.Kit_Unlike : s.Kit_Like,
           isSelected: isLiked,
           onPressed: onToggle,
           icon: Icon(Icons.favorite_border, size: 20, color: color),
