@@ -282,7 +282,6 @@ void main() {
           asset: null,
           label: 'Urban Fantasy',
           icon: Icons.category_rounded,
-          hue: 10,
           onTap: () {},
         ),
       );
