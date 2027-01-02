@@ -7,7 +7,7 @@ import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_paged_tab.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_people.dart';
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_header.dart' show KitsuSocialList;
 
-/// Social tab (MAL's Friends): the followers and the people the user follows, page by page
+/// Social tab: the followers and the people the user follows, page by page
 /// (the first page kept like the profile), and "Find a user" over Kitsu's user search.
 class KitsuSocialSection extends StatefulWidget {
   final String userId;

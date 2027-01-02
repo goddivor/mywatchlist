@@ -10,7 +10,7 @@ import 'package:mywatchlist/widgets/Kitsu/search/kitsu_search_labels.dart';
 import 'package:mywatchlist/widgets/common/list_sort_filter.dart'
     show FilterSheetDragControls, FilterSheetIcon, FilterSheetPillChip, filterSheetActiveColor, showDraggableFilterModalSheet;
 
-/// Kitsu's filter sheet, on MyAnimeList's search sheet (the shared draggable sheet: top bar with
+/// Kitsu's filter sheet, on the shared draggable search sheet (top bar with
 /// close and reset, islands of rows that unfold their pills, sticky Apply pill): the order, the
 /// format, the status, the season and the years, Kitsu's categories, the streaming services,
 /// the age rating, the length ranges and the score. Answers the edited query, null when
@@ -617,7 +617,7 @@ class _RangeSlider extends StatelessWidget {
   }
 }
 
-/// Kitsu's categories by group (MyAnimeList's genre pills): a tap picks or unpicks one.
+/// Kitsu's categories by group, as pills: a tap picks or unpicks one.
 /// Answers the picked slugs.
 class _CategoriesSheet extends StatefulWidget {
   final Future<KitsuCategoryTree> Function() tree;

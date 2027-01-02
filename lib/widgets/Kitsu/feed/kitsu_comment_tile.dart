@@ -4,7 +4,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_feed_parts.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_social_ui.dart';
 
-/// One comment of a post in MyAnimeList's post look (the AniList app's forum comment): picture,
+/// One comment of a post: picture,
 /// name and time, like, the text under the name, then Reply and the fold toggle of its replies.
 /// Replies ([depth] 1: Kitsu threads are two levels deep) hang on a guide line. Own comments get
 /// Delete in the menu.

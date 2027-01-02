@@ -12,7 +12,7 @@ import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_stats.dart' show
 /// What the History tab lists.
 enum KitsuHistoryView { library, feed }
 
-/// History tab (MAL's History): the activity heatmap (Kitsu's activity history, read with the
+/// History tab: the activity heatmap (Kitsu's activity history, read with the
 /// profile) over either the library updates of the user or their feed (their posts and
 /// comments). Each list reads its first page when first shown, kept like the profile.
 class KitsuHistorySection extends StatefulWidget {

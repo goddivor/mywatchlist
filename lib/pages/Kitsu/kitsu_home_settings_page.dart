@@ -14,7 +14,7 @@ import 'package:mywatchlist/widgets/common/custombutton.dart';
 Future<void> openKitsuHomeSettings(BuildContext context) =>
     AppRoutes.push<void>(context, const KitsuHomeSettingsPage());
 
-/// The Kitsu home settings, built like MyAnimeList's home settings: the size of the cards,
+/// The Kitsu home settings: the size of the cards,
 /// then the sections (add, edit, switch on or off, drag to reorder). Each section has a kind, a
 /// media type (anime or manga, where Kitsu has both), a subtype for the charts, a custom title
 /// and a number of items. Every change is saved at once.

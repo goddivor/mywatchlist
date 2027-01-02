@@ -18,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// running, with results, with none, or failed.
 enum KitsuSearchStage { notStarted, started, loaded, empty, error }
 
-/// The search of the Kitsu app, MyAnimeList's search screen over Kitsu: the rounded field with
+/// The search of the Kitsu app: the rounded field with
 /// the layout toggle and the filter button, the Anime / Manga / Characters / People / Users
 /// pills and the active filter chips; before a search the autocomplete (a short pause after
 /// typing, nothing under two letters, an older answer never replaces a newer one), the recent

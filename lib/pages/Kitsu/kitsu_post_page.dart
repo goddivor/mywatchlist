@@ -32,7 +32,7 @@ Future<void> openKitsuPost(BuildContext context, String postId, {KitsuFeed? feed
       ),
     ));
 
-/// A Kitsu post in MyAnimeList's forum thread look (the AniList app's thread page): author, the
+/// A Kitsu post as a thread: author, the
 /// title it is about, the text, the counts and the like, then the comments oldest first, page by
 /// page, each with its replies on a guide line (the first five come with the page, the others on
 /// a tap). Signed in: like the post and the comments, comment, reply, delete one's own.

@@ -10,7 +10,7 @@ import 'package:mywatchlist/widgets/Kitsu/notifications/kitsu_notification_tile.
 Future<void> openKitsuNotifications(BuildContext context) =>
     AppRoutes.push<void>(context, const KitsuNotificationsPage());
 
-/// The Kitsu inbox in MyAnimeList's inbox look: group chips (All, Episodes, Activity, Follows),
+/// The Kitsu inbox: group chips (All, Episodes, Activity, Follows),
 /// one row per notification (tinted and bold while unread, a divider between rows) and a tap
 /// that marks it read and opens what it is about. "Mark all as read" marks every loaded row
 /// read on Kitsu. Opening the inbox marks the first page seen (the bell badge goes), as

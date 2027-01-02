@@ -8,7 +8,7 @@ import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_header.dart' sho
 import 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_states.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// About tab (MAL's): the user's Kitsu bio, their badge, their details (location, gender,
+/// About tab: the user's Kitsu bio, their badge, their details (location, gender,
 /// birthday, member since, waifu or husbando), what they wrote on Kitsu, their links and
 /// previous names. Everything comes with the profile: the tab sends nothing.
 class KitsuAboutSection extends StatelessWidget {

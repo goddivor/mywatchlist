@@ -14,7 +14,7 @@ String formatKitsuTime(Duration time) {
   return s.Kitsu_Time_Hours(time.inHours, time.inMinutes % 60);
 }
 
-/// The Stats tab, MAL's: the Anime / Manga switch, the key numbers (time, titles, episodes or
+/// The Stats tab: the Anime / Manga switch, the key numbers (time, titles, episodes or
 /// chapters, completed), where the user stands among Kitsu users, the category breakdown, the
 /// activity heatmap and the release years of the list. Everything comes from Kitsu's `stats`,
 /// read with the profile: the tab sends nothing.
@@ -116,7 +116,7 @@ class _KitsuStatsSectionState extends State<KitsuStatsSection> with AutomaticKee
   }
 }
 
-/// The key numbers on one flat card (MAL's): the value in large, its label under it.
+/// The key numbers on one flat card: the value in large, its label under it.
 class _SummaryCard extends StatelessWidget {
   final KitsuMediaStats stats;
   final bool anime;

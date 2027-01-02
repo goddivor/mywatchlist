@@ -8,7 +8,7 @@ import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_feed_parts.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_social_ui.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
 
-/// One post of a feed in MyAnimeList's forum post look (the AniList app's activity row): author
+/// One post of a feed: author
 /// and time, the text under the name (behind a tap when it is a spoiler or sensitive), the title
 /// and group it is in, then the comments and the like. The row opens the post; the menu copies
 /// its link, opens it on kitsu.app and deletes the user's own post.

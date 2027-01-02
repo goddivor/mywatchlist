@@ -37,7 +37,7 @@ void openKitsuFavourite(BuildContext context, KitsuProfileFavourite f) {
   }
 }
 
-/// Favourites tab, MAL's: one horizontal shelf per kind (anime, manga, characters, people), in
+/// Favourites tab: one horizontal shelf per kind (anime, manga, characters, people), in
 /// the user's order, all read with the profile (the tab sends nothing). "View all" shows the
 /// whole kind and, on the own profile, reorders it.
 class KitsuFavouritesSection extends StatefulWidget {
@@ -114,7 +114,7 @@ class _KitsuFavouritesSectionState extends State<KitsuFavouritesSection> with Au
   }
 }
 
-/// One kind of favourites: its title and a row of covers (MAL's shelf).
+/// One kind of favourites: its title and a row of covers.
 class _Shelf extends StatelessWidget {
   final String title;
   final List<KitsuProfileFavourite> items;

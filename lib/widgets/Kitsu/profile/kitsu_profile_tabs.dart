@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 
-/// The tabs of a Kitsu profile, MAL's where Kitsu has the same thing: the library (first on
-/// another user's profile, as on MAL), Stats, Favourites, History (library updates and the
-/// user's feed, with the activity heatmap), Kitsu's Reactions, Posts and Groups, About and Social
-/// (MAL's Friends: followers, following, find a user).
+/// The tabs of a Kitsu profile: the library (first on another user's profile), Stats,
+/// Favourites, History (library updates and the user's feed, with the activity heatmap), Kitsu's
+/// Reactions, Posts and Groups, About and Social (followers, following, find a user).
 enum KitsuProfileTab { lists, stats, favourites, history, reactions, posts, groups, about, social }
 
 /// The tabs of a profile in display order ([isSelf] = the signed-in user's).
@@ -22,7 +21,7 @@ List<KitsuProfileTab> kitsuProfileTabsFor({required bool isSelf}) => isSelf
       ]
     : KitsuProfileTab.values;
 
-/// Label and icon of a tab (MAL's icons where MAL has the tab).
+/// Label and icon of a tab.
 (String, IconData) kitsuProfileTabLook(KitsuProfileTab tab, S s) => switch (tab) {
       KitsuProfileTab.lists => (s.Alpp_Lists, Icons.view_list_rounded),
       KitsuProfileTab.stats => (s.Prof_Tab_Stats, Icons.stacked_bar_chart_rounded),
@@ -35,7 +34,7 @@ List<KitsuProfileTab> kitsuProfileTabsFor({required bool isSelf}) => isSelf
       KitsuProfileTab.social => (s.Alpp_Tab_Social, Icons.people_alt_rounded),
     };
 
-/// MAL's profile tab strip: one icon per tab, the selected one widened into a tonal pill with
+/// The profile tab strip: one icon per tab, the selected one widened into a tonal pill with
 /// its label. Driven by [TabController.animation], so a swipe widens and narrows the pills and
 /// scrolls the strip frame by frame.
 class KitsuProfileTabStrip extends StatefulWidget implements PreferredSizeWidget {

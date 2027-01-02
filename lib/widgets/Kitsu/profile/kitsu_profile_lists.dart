@@ -142,7 +142,7 @@ class KitsuReadOnlyListAdapter extends UserListAdapter {
   @override
   int get maxPageSize => 1000;
 
-  /// The shared sorts without the MAL-only ones (priority, number of scorers).
+  /// The shared sorts without the ones Kitsu has no data for (priority, number of scorers).
   @override
   List<ListSortOption> sortOptions(String category) => [
         for (final o in standardSortOptions(isAnime: category == 'anime'))
@@ -265,7 +265,7 @@ class KitsuCompareLook extends ListEntryLook {
   }
 }
 
-/// A Kitsu user's anime and manga library, read only, as MAL's List tab of a profile: the
+/// A Kitsu user's anime and manga library, read only, as the List tab of a profile: the
 /// Anime / Manga switch and the status chips over the same cards as My List, sort, filter and
 /// display from the shared sheet, and "Compare with my list" (your rating or "Not on your list"
 /// on every card, narrowing to the titles you share or only they have). A card opens the Kitsu

@@ -55,7 +55,7 @@ Future<void> openKitsuNotification(BuildContext context, KitsuNotification n) as
   }
 }
 
-/// One row of the inbox in MyAnimeList's inbox look: the person's picture (or the title's
+/// One row of the inbox: the person's picture (or the title's
 /// poster), the sentence (bold while unread), the text of the post and the time (accent while
 /// unread) on a tinted row until it is read. A tap opens its target.
 class KitsuNotificationTile extends StatelessWidget {

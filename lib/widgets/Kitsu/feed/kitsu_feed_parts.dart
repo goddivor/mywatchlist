@@ -9,9 +9,8 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
 import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 
-/// The building blocks of the Kitsu feed, post, group and discussion screens, in the look of
-/// MyAnimeList's forum (round avatars, flat rows, centred messages), for Kitsu users: an avatar
-/// opens the Kitsu profile.
+/// The building blocks of the Kitsu feed, post, group and discussion screens (round avatars,
+/// flat rows, centred messages), for Kitsu users: an avatar opens the Kitsu profile.
 
 /// "now", "5m", "3h", "2d", then the date in the app locale.
 String formatKitsuTime(DateTime? time, {DateTime? now}) {
@@ -82,7 +81,7 @@ class KitsuUserAvatar extends StatelessWidget {
   }
 }
 
-/// Avatar, name and time of a post (MyAnimeList's post header): the picture and the name open
+/// Avatar, name and time of a post: the picture and the name open
 /// the Kitsu profile when [userId] is known. [subtitle] goes under the name ("in Group").
 class KitsuByline extends StatelessWidget {
   final String name;

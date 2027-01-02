@@ -8,8 +8,8 @@ import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/draggable_reading_sheet.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 
-/// The episode (or chapter) sheet of a Kitsu title, native and in the look of the AniList and
-/// Simkl sheets: close button and prev/next switcher, the picture (Kitsu's thumbnail, else the
+/// The episode (or chapter) sheet of a Kitsu title: close button and prev/next switcher, the
+/// picture (Kitsu's thumbnail, else the
 /// cover), the number and title, `date · length`, the countdown of one still to come, Kitsu's
 /// synopsis, then the episode's discussion, "Watched up to here" (in the library only; it sets
 /// the progress, going back asks first) and the episode on kitsu.app. Everything comes from the

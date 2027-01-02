@@ -8,8 +8,8 @@ import 'package:mywatchlist/widgets/user/edit/edit_fields.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
 // The bulk edit of the Kitsu list: the sheet (status, rating and private of the picked
-// titles), and the progress dialog that names the titles that failed. Drawn like MyAnimeList's
-// and AniList's bulk edit, with Kitsu's statuses, words and rating system.
+// titles), and the progress dialog that names the titles that failed, with Kitsu's statuses,
+// words and rating system.
 
 /// What the bulk sheet changes on every picked title: [status] null keeps each one's status,
 /// [rating] null keeps each rating and 0 takes it off, [private] null keeps each setting.
