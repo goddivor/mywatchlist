@@ -31,34 +31,6 @@ Your **anime**, **manga**, **shows** and **movies**, on every tracker, in one fr
 - **Anime music**: openings and endings of your shows, playlists and a random radio.
 - **The community**: MyAnimeList forums, clubs, friends and private messages.
 
-## 📋 Requirements
-
-- Android 7.0 or newer.
-- An account on MyAnimeList, AniList, Kitsu or Simkl.
-
-## 📦 Installation
-
-Download the APK from the [latest release](https://github.com/goddivor/mywatchlist/releases/latest) and open it on your phone. The app tells you when a new version is out.
-
-### 🛠️ Build from source
-
-```bash
-git clone https://github.com/goddivor/mywatchlist.git
-cd mywatchlist
-flutter pub get
-tools/l10n/build.sh
-flutter run
-```
-
-The app reads its OAuth client ids from `assets/.env` (`MAL_CLIENT_ID`, `ANILIST_CLIENT_ID`, `SIMKL_CLIENT_ID` and their secrets). Register your own apps on each tracker to fill it.
-
-## ⚙️ Usage
-
-### 📚 Documentation
-
-- [MyAnimeList anime page](docs/anime-detail-data-sources.md): every request the page makes, its source and its fallbacks.
-- [Simkl](docs/simkl-data-sources.md), [AniList](docs/anilist-data-sources.md) and [Kitsu](docs/kitsu-data-sources.md): every request of each tracker, its cache and its limits.
-
 ## 🤝 Contributing
 
 Issues and pull requests are welcome. Please keep the existing Provider and BLoC setup rather than suggest another state management solution.
