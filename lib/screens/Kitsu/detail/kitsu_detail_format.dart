@@ -48,9 +48,6 @@ abstract final class KitsuDetailFormat {
   /// "1,234" in the app's language.
   static String number(int n) => NumberFormat.decimalPattern(Intl.getCurrentLocale()).format(n);
 
-  /// "12K".
-  static String compact(int n) => NumberFormat.compact(locale: Intl.getCurrentLocale()).format(n);
-
   /// A voice actor's language from Kitsu's locale (`ja_jp`, `en`, `pt_br`…), in the app's
   /// language when it knows it, else as Kitsu wrote it.
   static String language(String? locale) {
@@ -79,5 +76,5 @@ abstract final class KitsuDetailFormat {
 
   /// Kitsu's web page of episode or chapter [number] of the title [slug].
   static String unitUrl(KitsuMediaKind kind, String slug, int number) =>
-      'https://kitsu.app/${kind.path}/$slug/${kind == KitsuMediaKind.anime ? 'episodes' : 'chapters'}/$number';
+      '${KitsuMediaFormat.pageUrl(kind, slug)}/${kind == KitsuMediaKind.anime ? 'episodes' : 'chapters'}/$number';
 }

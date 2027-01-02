@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_feed_service.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart' show KitsuHttpError, KitsuRateLimited, KitsuSessionExpired;
 import 'package:mywatchlist/utils/app_routes.dart';
+import 'package:mywatchlist/widgets/Kitsu/media/kitsu_media_format.dart';
 
 /// The writes of the Kitsu community screens: the sign-in guard, error messages, likes, the
 /// reply bar and the composer.
@@ -101,7 +101,7 @@ class KitsuLikeButton extends StatelessWidget {
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 6),
             child: Text(
-              NumberFormat.compact(locale: Intl.getCurrentLocale()).format(count),
+              KitsuMediaFormat.compact(count),
               semanticsLabel: s.Kc_Like_Count(count),
               style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color),
             ),

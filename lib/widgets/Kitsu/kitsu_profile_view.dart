@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_profile.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_viewer.dart';
@@ -28,9 +29,9 @@ import 'package:mywatchlist/widgets/common/share_builder.dart';
 export 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_stats.dart' show formatKitsuTime;
 export 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_tabs.dart' show KitsuProfileTab;
 
-/// A Kitsu profile on MAL's profile UI: a pinned header (the user's Kitsu cover, avatar, name,
+/// A Kitsu profile: a pinned header (the user's Kitsu cover, avatar, name,
 /// Kitsu Pro or staff badge, join date and location, waifu or husbando, follower counts, Follow)
-/// over MAL's icon tab strip and lazily built tabs (Lists, Stats, Favourites, History,
+/// over an icon tab strip and lazily built tabs (Lists, Stats, Favourites, History,
 /// Reactions, Posts, Groups, About, Social). Every number comes from Kitsu.
 ///
 /// The header and the Stats, Favourites and About tabs come from ONE request
@@ -40,7 +41,7 @@ export 'package:mywatchlist/widgets/Kitsu/profile/kitsu_profile_tabs.dart' show 
 ///
 /// [userId] null = the signed-in user. Without a [Scaffold] of its own, so it sits in the
 /// home shell as well as in a pushed page ([showBack]). Another user's profile opens on their
-/// library (as on MAL), the own one on Stats, or on the tab left last.
+/// library, the own one on Stats, or on the tab left last.
 class KitsuProfileView extends StatefulWidget {
   final String? userId;
   final bool showBack;
@@ -249,7 +250,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
 
   double get _band => KitsuProfileHeader.bandHeight(widget.profile, canFollow: widget.canFollow);
 
-  /// "Details expanded" off = the header opens collapsed, as on MAL's profile.
+  /// "Details expanded" off = the header opens collapsed.
   late final ScrollController _scroll =
       ScrollController(initialScrollOffset: Preferences.general.detailsExpanded ? 0 : _band);
 
@@ -341,7 +342,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
             automaticallyImplyLeading: widget.showBack,
             forceElevated: innerBoxIsScrolled,
             expandedHeight: kToolbarHeight + _band + _tabBarHeight,
-            // Opaque and themed, as MAL's: the title, icons, tabs and status bar always sit on
+            // Opaque and themed: the title, icons, tabs and status bar always sit on
             // the surface they were made for.
             backgroundColor: cs.surface,
             foregroundColor: cs.onSurface,
@@ -356,7 +357,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
                     AppBarMenuItem(
                       label: s.Prof_Edit_Profile,
                       icon: Icons.edit_outlined,
-                      onTap: () => openInBrowser(context, 'https://kitsu.app/settings/profile'),
+                      onTap: () => openInBrowser(context, '${KitsuFeed.siteUrl}/settings/profile'),
                     ),
                   AppBarMenuItem(
                     label: s.Alpp_Find_User,
@@ -394,7 +395,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
 }
 
 /// The user name in the toolbar, shown once the header (which carries it in large) has
-/// scrolled away (MAL's collapsed title: a text colour alpha, no opacity layer).
+/// scrolled away (a text colour alpha, no opacity layer).
 class _CollapsedTitle extends StatelessWidget {
   final String name;
 

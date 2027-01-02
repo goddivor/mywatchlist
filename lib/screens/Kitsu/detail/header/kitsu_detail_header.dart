@@ -14,7 +14,7 @@ import 'package:mywatchlist/widgets/common/app_colors.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/image_preview.dart';
 
-/// The expanded app bar of the Kitsu title page (the MAL page's header): Kitsu's cover picture
+/// The expanded app bar of the Kitsu title page: Kitsu's cover picture
 /// faded into the page (the poster without one), the title in two lines (Kitsu has no logos),
 /// the poster card and the facts column.
 ///
@@ -109,7 +109,7 @@ class KitsuDetailHeader extends StatelessWidget {
   }
 }
 
-/// The picture behind the header, faded into the page colour (the MAL page's): a wide cover
+/// The picture behind the header, faded into the page colour: a wide cover
 /// gets a lighter veil than the poster. With the "detail background" preference off, or no
 /// picture, it is the page colour.
 class KitsuHeaderBackground extends StatelessWidget {
@@ -301,7 +301,7 @@ class _MoreInfoButton extends StatelessWidget {
   }
 }
 
-/// The MAL cover's segmented switch with the titles Kitsu has: English, romanized, Japanese and
+/// The segmented switch under the cover with the titles Kitsu has: English, romanized, Japanese and
 /// the canonical title when it is none of those. It opens on the account's title preference; a
 /// tap changes this page only.
 class KitsuTitleLangSwitch extends StatelessWidget {
@@ -382,7 +382,7 @@ class KitsuTitleLangSwitch extends StatelessWidget {
   }
 }
 
-/// The facts right of the poster (the MAL page's column): Kitsu's rating rank and the age
+/// The facts right of the poster: Kitsu's rating rank and the age
 /// rating, the score ring with Kitsu's approval, the type / season / status chips, then the
 /// user's progress, the next release's countdown, the start date and the studio, the
 /// popularity rank and the members with the favourites (a tap on the heart adds or removes the
@@ -542,7 +542,7 @@ class _Favourites extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(fav ? Icons.favorite : Icons.favorite_border, size: 14, color: AppColors.of(context).dropped.color),
             const SizedBox(width: 3),
-            Text(KitsuDetailFormat.compact(data.favourites), maxLines: 1, style: style),
+            Text(KitsuMediaFormat.compact(data.favourites), maxLines: 1, style: style),
           ]),
         ),
       ),

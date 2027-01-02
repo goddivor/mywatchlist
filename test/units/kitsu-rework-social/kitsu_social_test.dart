@@ -12,13 +12,13 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_calendar_source.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_http.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_logic.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_page.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_views.dart';
 import 'package:mywatchlist/widgets/Kitsu/feed/kitsu_post_tile.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 import 'package:shared_preferences/shared_preferences.dart';
 

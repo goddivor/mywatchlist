@@ -5,17 +5,16 @@ import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_calendar_source.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuMediaKind;
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/user/Kitsu/kitsu_list_statuses.dart';
 import 'package:mywatchlist/user/list_cache/list_status_cache.dart';
 import 'package:mywatchlist/user/preferences/preferences.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_logic.dart';
 import 'package:mywatchlist/widgets/Kitsu/calendar/kitsu_calendar_views.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
-/// Kitsu's release calendar on MyAnimeList's calendar layout (the one the AniList and Simkl
-/// apps use): an Upcoming tab (the coming episodes by day, each with its countdown, then the
+/// Kitsu's release calendar: an Upcoming tab (the coming episodes by day, each with its countdown, then the
 /// followed titles Kitsu gives no date for) and a Calendar tab (the month as dots or daily
 /// posters, or the week as a strip over poster columns, with the selected day's list below).
 /// Signed in, the "My titles" pill keeps the Watching and Plan to watch titles; search narrows by

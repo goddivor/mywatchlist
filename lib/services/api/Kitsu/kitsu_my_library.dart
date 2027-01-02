@@ -7,22 +7,9 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_media.dart' show KitsuDocum
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart' show ListEntryStatus;
 
 /// Kitsu's GraphQL word for a list status (`CURRENT`, `ON_HOLD`…).
-String kitsuGraphqlStatus(ListEntryStatus status) => switch (status) {
-      ListEntryStatus.current => 'CURRENT',
-      ListEntryStatus.planned => 'PLANNED',
-      ListEntryStatus.completed => 'COMPLETED',
-      ListEntryStatus.onHold => 'ON_HOLD',
-      ListEntryStatus.dropped => 'DROPPED',
-    };
+String kitsuGraphqlStatus(ListEntryStatus status) => kitsuStatusOf(status).toUpperCase();
 
-ListEntryStatus? listStatusOfGraphql(Object? value) => switch ('$value'.toUpperCase()) {
-      'CURRENT' => ListEntryStatus.current,
-      'PLANNED' => ListEntryStatus.planned,
-      'COMPLETED' => ListEntryStatus.completed,
-      'ON_HOLD' => ListEntryStatus.onHold,
-      'DROPPED' => ListEntryStatus.dropped,
-      _ => null,
-    };
+ListEntryStatus? listStatusOfGraphql(Object? value) => listStatusOfKitsu('$value'.toLowerCase());
 
 /// The signed-in user's library entry of one title, as the title page, the home's Quick update
 /// and the Kitsu edit sheet show it.
