@@ -85,4 +85,45 @@ void main() {
     expect(seenOrderBy, TenraiReviewOrderBy.creative);
     unfiltered.dispose();
   });
+
+  test('a failed later page waits for a retry instead of ending the list', () async {
+    var failPage2 = true;
+    ReviewsFeed.tenraiLoader = ({
+      required id,
+      required category,
+      required page,
+      required sort,
+      sentiments,
+      reactions,
+      orderBy,
+      preliminary,
+      spoilers,
+    }) async {
+      if (page == 2 && failPage2) throw Exception('offline');
+      return AnimeReviewsResponse(
+        pagination: Pagination(hasNextPage: page < 2),
+        data: [_r(page)],
+      );
+    };
+    // With a tag selected, no Jikan fallback (network) is tried.
+    JikanFallbacks.reviewsQuery = (id, category, page,
+            {sort, filterCheck, preliminary, spoiler}) async =>
+        throw Exception('offline');
+    final feed = ReviewsFeed(id: 7, initialTags: const {'Funny'});
+    await feed.start();
+    await feed.loadMore();
+    expect(feed.moreFailed, isTrue);
+    expect(feed.hasMore, isTrue);
+    expect(feed.failed, isFalse);
+
+    await feed.loadMore();
+    expect(feed.reviews.map((r) => r.malId), [1]);
+
+    failPage2 = false;
+    await feed.retryMore();
+    expect(feed.moreFailed, isFalse);
+    expect(feed.reviews.map((r) => r.malId), [1, 2]);
+    expect(feed.hasMore, isFalse);
+    feed.dispose();
+  });
 }
