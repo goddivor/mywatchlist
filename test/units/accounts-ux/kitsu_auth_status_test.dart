@@ -32,7 +32,7 @@ void main() {
     final ok = await auth((req) async {
       expect(user.status, AuthStatus.INPROGRESS);
       return http.Response('{"error":"invalid_grant"}', 400);
-    }).signInWithKitsu(null, 'neo', 'pw', onComplete: () => completed = true);
+    }).signInWithKitsu('neo', 'pw', onComplete: () => completed = true);
 
     expect(ok, isFalse);
     expect(user.status, AuthStatus.UNAUTHENTICATED);
@@ -43,7 +43,7 @@ void main() {
 
   test('a server error ends unauthenticated', () async {
     final ok = await auth((_) async => http.Response('oops', 500))
-        .signInWithKitsu(null, 'neo', 'pw');
+        .signInWithKitsu('neo', 'pw');
     expect(ok, isFalse);
     expect(user.status, AuthStatus.UNAUTHENTICATED);
   });
@@ -51,7 +51,7 @@ void main() {
   test('a network failure ends unauthenticated and still reaches the caller', () async {
     await expectLater(
       auth((_) async => throw const SocketException('offline'))
-          .signInWithKitsu(null, 'neo', 'pw'),
+          .signInWithKitsu('neo', 'pw'),
       throwsA(isA<SocketException>()),
     );
     expect(user.status, AuthStatus.UNAUTHENTICATED);
@@ -60,7 +60,7 @@ void main() {
 
   test('an unreadable success answer ends unauthenticated', () async {
     await expectLater(
-      auth((_) async => http.Response('<html>', 200)).signInWithKitsu(null, 'neo', 'pw'),
+      auth((_) async => http.Response('<html>', 200)).signInWithKitsu('neo', 'pw'),
       throwsA(anything),
     );
     expect(user.status, AuthStatus.UNAUTHENTICATED);

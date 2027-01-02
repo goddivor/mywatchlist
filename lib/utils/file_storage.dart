@@ -46,27 +46,6 @@ class FileStorage {
     return 'application/octet-stream';
   }
 
-  /// Legacy path helper kept for callers not yet migrated to MediaStore.
-  static Future<String> getExternalDocumentPath() async {
-    Directory directory;
-    if (isAndroid()) {
-      final sdkInt = await androidSdkInt();
-      if (sdkInt != null && sdkInt <= 28) {
-        final status = await Permission.storage.status;
-        if (!status.isGranted) {
-          await Permission.storage.request();
-        }
-      }
-      directory = Directory('/storage/emulated/0/Download');
-    } else {
-      directory = await documentsDir();
-    }
-
-    final exPath = directory.path;
-    await Directory(exPath).create(recursive: true);
-    return exPath;
-  }
-
   /// Writes raw [bytes] to Downloads (Android MediaStore on API 29+, legacy Downloads
   /// on API <= 28) or the application documents directory on other platforms.
   ///

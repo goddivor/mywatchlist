@@ -63,8 +63,8 @@ import 'package:mywatchlist/services/app_shortcuts/app_shortcuts.dart' show Shor
 
 export 'package:mywatchlist/pages/settings/settings_section.dart';
 
-/// Cross-unit navigation: every feature links to another feature through these helpers,
-/// so no unit has to import (or edit) another unit's screens.
+/// Navigation between features: every feature links to another one through these helpers,
+/// so no feature has to import another feature's screens.
 ///
 /// Each helper pushes a [MaterialPageRoute] on the nearest navigator (no forced text
 /// direction, so right-to-left languages keep working).
@@ -116,10 +116,6 @@ abstract final class AppRoutes {
         return const AboutSettingsPage();
     }
   }
-
-  /// Opens the About page (shortcut for `openSettingsPage(context, SettingsSection.about)`).
-  static Future<void> openAbout(BuildContext context) =>
-      openSettingsPage(context, SettingsSection.about);
 
   /// Opens the bookmarks screen (`lib/screens/bookmarks_screen.dart`).
   /// Closes the pages over the home shell and shows its tab [index] ([HomeTab]).
@@ -368,7 +364,7 @@ abstract final class AppRoutes {
   /// stays 700 ms), plus a margin; a page pushed earlier would close with the old app.
   static const Duration trackerSwitchWait = Duration(milliseconds: 1100);
 
-  /// Opens a tracker-tagged [payload] on its tracker. Owner rule: switching account is switching
+  /// Opens a tracker-tagged [payload] on its tracker. Switching account is switching
   /// app, so a notification of another connected tracker first makes it the active account (its
   /// app shows), then opens that tracker's own page. A tracker that is not signed in stays
   /// inactive and only its pages that need no account open.
@@ -448,7 +444,7 @@ enum NotificationRouteKind { content, calendar, bookmarks, malMessage, malMessag
 ///
 /// Format (plain string, what `flutter_local_notifications` carries): `anime:<malId>`,
 /// `manga:<malId>`, `calendar` or `bookmarks`; the app icon shortcuts add `mylist`, `search`
-/// and `messages`. The notifications unit writes these. A MAL hub
+/// and `messages`. The notification service writes these. A MAL hub
 /// payload pointing to `mymessages.php` (see [MalHubPayload.messageLink]) is a private
 /// message thread (`go=read&id=`) or a message box (inbox, `go=sent`).
 class NotificationRoute {
@@ -479,7 +475,7 @@ class NotificationRoute {
     if (value == 'bookmarks') {
       return const NotificationRoute._(NotificationRouteKind.bookmarks);
     }
-    // App icon shortcuts (#421, `lib/services/app_shortcuts/app_shortcuts.dart`).
+    // App icon shortcuts (`lib/services/app_shortcuts/app_shortcuts.dart`).
     if (value == ShortcutPayload.myList) {
       return const NotificationRoute._(NotificationRouteKind.myList);
     }
