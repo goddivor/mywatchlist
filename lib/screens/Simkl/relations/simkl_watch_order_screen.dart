@@ -60,6 +60,9 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
   /// The user's lists were read (the graph reads them itself until then).
   bool _listsLoaded = false;
 
+  /// Bumped by each list read, so an older read that answers late is dropped.
+  int _listsToken = 0;
+
   /// A forced walk is running over the franchise shown (the notice's Retry waits on it).
   bool _reloading = false;
 
@@ -104,8 +107,9 @@ class _SimklWatchOrderScreenState extends State<SimklWatchOrderScreen> {
   }
 
   Future<void> _loadLists(SimklFranchiseGraph graph) async {
+    final token = ++_listsToken;
     final lists = await widget.links.statuses(graph.kinds, unresolved: graph.nodes.values);
-    if (!mounted) return;
+    if (!mounted || token != _listsToken) return;
     setState(() {
       _lists = lists;
       _listsLoaded = true;
