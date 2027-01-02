@@ -94,8 +94,8 @@ Map<String, dynamic>? stackDetailFromTenrai(Map<String, dynamic> data) {
       final chapters = jikanInt(m['chapters']);
       final year = jikanInt(m['aired_from_year'] ?? m['published_from_year']);
       final extraParts = <String>[
-        if (eps != null && eps > 0) '$eps eps',
-        if (eps == null && chapters != null && chapters > 0) '$chapters ch',
+        if (eps != null && eps > 0) S.current.Mis_Episodes_Short(eps),
+        if (eps == null && chapters != null && chapters > 0) S.current.Mis_Chapters_Short(chapters),
         if (year != null && year > 0) '$year',
       ];
       items.add({
@@ -244,7 +244,7 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
     }
 
     setState(() {
-      _error = mwlError?.toString() ?? 'Failed to load stack';
+      _error = mwlError?.toString() ?? S.current.Mis_Load_Failed;
       _isLoading = false;
     });
   }

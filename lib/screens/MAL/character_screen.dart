@@ -1678,7 +1678,7 @@ class _AboutContentState extends State<_AboutContent> {
             alignment: AlignmentDirectional.centerStart,
             child: _SpoilerToggleButton(
               expanded: allOpen,
-              label: allOpen ? 'Hide all spoilers' : 'Show all spoilers',
+              label: allOpen ? S.current.Mch_Hide_All_Spoilers : S.current.Mch_Show_All_Spoilers,
               onTap: () => setState(() {
                 if (allOpen) {
                   _openSpoilers.clear();
@@ -2026,7 +2026,7 @@ class _VoiceRoleCardState extends State<_VoiceRoleCard> {
     final roleText = (entry.subtitle ?? '').trim();
     final isMain = roleText.toLowerCase() == 'main';
     final subLabel = multiSeries
-        ? '${series.length} Series'
+        ? S.current.Mch_Series_Count(series.length)
         : (series.isNotEmpty ? series.first.title : (entry.anime ?? ''));
     final favLabel = widget.favorites != null
         ? NumberFormat.compact().format(widget.favorites)
