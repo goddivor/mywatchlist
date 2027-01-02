@@ -507,7 +507,14 @@ class AnilistListService {
     }
     if (!force && mine) {
       // Kept but old: brought up to date (one small request when the saved copy allows it).
-      return _refresh(category, who).then((_) => _kept[category]?.entries ?? kept.entries);
+      // Offline, the kept list is still shown.
+      return _refresh(category, who).then(
+        (_) => _kept[category]?.entries ?? kept.entries,
+        onError: (Object e, StackTrace stack) {
+          if (e is AnilistSessionExpired) Error.throwWithStackTrace(e, stack);
+          return kept.entries;
+        },
+      );
     }
     final running = _inFlight[category];
     if (running != null) return running;

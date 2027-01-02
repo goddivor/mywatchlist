@@ -607,7 +607,7 @@ Future<void> pickAnilistRandom(
     if (status == null) {
       final m = await anilistRandomTitle(service ?? AnilistDiscoverService.instance, category, random: r);
       if (m == null) {
-        error = S.current.Couldnt_connect_network;
+        error = S.current.Alp_Nothing_Found;
       } else {
         picked = (id: m.id, title: m.title, cover: m.coverUrl);
       }

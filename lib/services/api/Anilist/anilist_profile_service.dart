@@ -468,6 +468,7 @@ class AnilistProfileService {
     _extras.clear();
     _history.clear();
     _favourites.clear();
+    _accountTitleLang = null;
     unawaited(_store.forgetPrefix('profile:'));
   }
 
@@ -804,7 +805,7 @@ class AnilistProfileService {
   /// anilist.co shows the next day at the latest (a restart read the settings each time).
   static const Duration titleLangKeptFor = Duration(days: 1);
 
-  /// Forgets the kept title language (the settings page changed it, or sign out).
+  /// Forgets the kept title language, in memory and on the device (the account changed it).
   static void forgetTitleLang() {
     _accountTitleLang = null;
     unawaited(AnilistDiskCache.instance.forgetPrefix('titlelang|'));

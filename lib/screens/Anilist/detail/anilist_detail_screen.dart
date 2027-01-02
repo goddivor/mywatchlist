@@ -137,7 +137,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
   AnilistActions get _favourites => widget.actions ?? AnilistActions.instance;
 
   @override
-  late final AnilistSocialService social = widget.social ?? AnilistSocialService(signedIn: _service.signedIn);
+  late final AnilistSocialService social = widget.social ?? AnilistSocialService.instance;
 
   /// What the page shows (tests).
   AnilistDetailData get data => _data;

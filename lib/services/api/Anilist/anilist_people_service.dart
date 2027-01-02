@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:html_unescape/html_unescape.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
@@ -329,16 +330,9 @@ class AnilistDescription {
   static final RegExp _tags = RegExp(r'<[^>]+>');
   static final RegExp _empty = RegExp(r'^(?:\s|<br\s*/?>|<p>\s*</p>)*$', caseSensitive: false);
 
-  static String _plain(String html) => html
-      .replaceAll(_tags, '')
-      .replaceAll('&amp;', '&')
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#039;', "'")
-      .replaceAll('&#39;', "'")
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&nbsp;', ' ')
-      .trim();
+  static final HtmlUnescape _unescape = HtmlUnescape();
+
+  static String _plain(String html) => _unescape.convert(html.replaceAll(_tags, '')).trim();
 
   static final RegExp _blocks = RegExp(r'<(?:br\s*/?|/p)>', caseSensitive: false);
 

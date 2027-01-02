@@ -455,6 +455,7 @@ class AnilistFeedsService {
   void clear() {
     _epoch++;
     _kept.clear();
+    _loading.clear();
     _parts.clear();
     _partsLoading.clear();
     _diskWaiters.clear();
@@ -656,7 +657,7 @@ class AnilistFeedsService {
       return Future.value(kept.feed);
     }
     final running = _loading[key];
-    if (running != null) return running;
+    if (running != null && !force) return running;
     final epoch = _epoch;
     final since = AnilistDiskCache.epoch;
     // The account, title language and adult switch too: a key given without them (a page
@@ -675,7 +676,8 @@ class AnilistFeedsService {
       return feed;
     }
 
-    final future = read().then((feed) {
+    late final Future<AnilistFeed> future;
+    future = read().then((feed) {
       if (epoch == _epoch) {
         _ensureRegistered();
         _kept.remove(key);
@@ -686,8 +688,7 @@ class AnilistFeedsService {
       }
       return feed;
     }).whenComplete(() {
-      // A block body: `remove` returns this very future, which whenComplete would await.
-      _loading.remove(key);
+      if (identical(_loading[key], future)) _loading.remove(key);
     });
     return _loading[key] = future;
   }

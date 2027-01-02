@@ -223,7 +223,7 @@ class _Ctx {
     required Widget Function(BuildContext context, T data) builder,
   }) {
     return AnilistHomeAsync<T>(
-      cacheKey: key,
+      cacheKey: cacheKey(key),
       refresh: refresh,
       peek: () {
         final kept = lists.keptEntries(category);

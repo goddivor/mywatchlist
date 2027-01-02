@@ -60,18 +60,27 @@ Future<T?> runAnilistWrite<T>(
   try {
     return await write();
   } catch (e) {
-    messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(SnackBar(
-      content: Text(anilistErrorText(e)),
-      action: e is AnilistSessionExpired && context.mounted
-          ? SnackBarAction(
-              label: S.current.Al_Sign_In_Again,
-              onPressed: () => AppRoutes.signInAgain(context, AccountType.anilist),
-            )
-          : null,
-    ));
+    _showError(context, messenger, e);
     return null;
   }
+}
+
+/// Shows [error] in a snackbar, with "Sign in again" for a dead session: for a failed
+/// refresh while the content stays on screen.
+void showAnilistError(BuildContext context, Object error) =>
+    _showError(context, ScaffoldMessenger.maybeOf(context), error);
+
+void _showError(BuildContext context, ScaffoldMessengerState? messenger, Object error) {
+  messenger?.hideCurrentSnackBar();
+  messenger?.showSnackBar(SnackBar(
+    content: Text(anilistErrorText(error)),
+    action: error is AnilistSessionExpired && context.mounted
+        ? SnackBarAction(
+            label: S.current.Al_Sign_In_Again,
+            onPressed: () => AppRoutes.signInAgain(context, AccountType.anilist),
+          )
+        : null,
+  ));
 }
 
 /// Asks before deleting; true when confirmed.
@@ -236,6 +245,7 @@ Future<void> toggleAnilistLike(
   if (!requireAnilistSignIn(context, service: svc)) return;
   apply(!isLiked, (count + (isLiked ? -1 : 1)).clamp(0, 1 << 31));
   final result = await runAnilistWrite(context, () => svc.toggleLike(type, id), service: svc);
+  if (!context.mounted) return;
   if (result == null) {
     apply(isLiked, count);
   } else {
