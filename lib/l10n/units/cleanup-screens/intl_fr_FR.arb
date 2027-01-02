@@ -9,5 +9,21 @@
   "Intro_Tagline": "Votre compagnon pour les animés",
   "Intro_Motto": "Suivez. Découvrez. Profitez.",
   "Intro_Get_Started": "Commencer",
-  "Intro_Back": "Retour"
+  "Intro_Back": "Retour",
+  "Home_Layout_Save_Failed": "Impossible de mettre à jour la disposition de l’accueil",
+  "Diag_Load_Failed": "Impossible de lire les diagnostics",
+  "Diag_Source_Ok": "OK",
+  "Diag_Source_Offline": "Hors ligne",
+  "Diag_Source_Cooldown": "En pause",
+  "Diag_Requests_Left": "{count} restantes",
+  "Music_Library_Failed": "Impossible de lire votre bibliothèque musicale",
+  "Search_Genres_In_Out": "{included} inclus, {excluded} exclus",
+  "Search_Genres_In": "{count} inclus",
+  "Search_Genres_Out": "{count} exclus",
+  "Search_Studios_Hint": "Titres d’au moins un des studios inclus et d’aucun des studios exclus.",
+  "Search_Magazines_Hint": "Titres d’au moins un des magazines inclus et d’aucun des magazines exclus.",
+  "Mal_Session_Title": "Session MyAnimeList",
+  "Mal_Session_Description": "Connectez votre session pour utiliser les messages, les notifications, les commentaires de profil, l’activité de vos amis et les votes aux sondages du forum.",
+  "Recommendation_By": "Recommandation de {username}",
+  "Shell_Opening_Tracker": "Ouverture de {tracker}"
 }

@@ -513,7 +513,7 @@ abstract final class BackupService {
       throw const FormatException('Missing backup format');
     }
     if (version > format) {
-      throw FormatException('Backup format $version is newer than this app');
+      throw BackupTooNewException(version);
     }
     final settings = <String, Object>{};
     final rawSettings = root['settings'];
@@ -747,6 +747,12 @@ abstract final class BackupService {
       mirrorRules: mirrorRules,
     );
   }
+}
+
+/// The backup file was written by a newer app, in a format this one cannot read.
+class BackupTooNewException extends FormatException {
+  final int version;
+  BackupTooNewException(this.version) : super('Backup format $version is newer than this app');
 }
 
 /// A section of a backup file (bookmarks, notes) is malformed or from a newer app; the
