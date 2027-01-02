@@ -276,11 +276,10 @@ class UserListTabController extends ChangeNotifier {
     } catch (e) {
       if (gen == _generation) _moreError = e;
     } finally {
-      if (gen == _generation) {
-        _loadingMore = false;
-        _recompute();
-        _notify();
-      }
+      // Cleared even when a refresh replaced the list meanwhile, or no page would load again.
+      _loadingMore = false;
+      if (gen == _generation) _recompute();
+      if (!_disposed) _notify();
     }
   }
 
