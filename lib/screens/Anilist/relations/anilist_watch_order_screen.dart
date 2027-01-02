@@ -33,7 +33,7 @@ String anilistWatchOrderText(AnilistWatchOrder order, {required String url}) {
   return lines.join('\n');
 }
 
-/// The watch order of an AniList franchise (MAL's `RelationsTimelineScreen` on AniList's data):
+/// The watch order of an AniList franchise:
 /// the main story in release order with its detours (side stories, spin-offs, recaps…) folded
 /// between the entries, the franchise's progress from the user's AniList list, a status button per
 /// title (the list editor), and tab pills when the franchise has several media types (anime,
@@ -2439,8 +2439,7 @@ class _DateDividerRow extends StatelessWidget {
   }
 }
 
-/// Clean header + live progress indicator displayed while MAL relations are
-/// walked in batches.
+/// Header and live progress indicator shown while the relations are walked in batches.
 class _TimelineLoadingView extends StatelessWidget {
   final String title;
   final String? subtitle;

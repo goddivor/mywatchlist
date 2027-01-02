@@ -14,7 +14,7 @@ List<AnilistPersonRef> _refs(Object? v) => v is List
     : const [];
 
 /// The voice actors of [v], every language AniList has (asked without `language`): the
-/// Japanese ones first, then the others in AniList's order (`RELEVANCE, ID`), like MAL.
+/// Japanese ones first, then the others in AniList's order (`RELEVANCE, ID`).
 List<AnilistPersonRef> _voices(Object? v) => anilistJapaneseFirst(_refs(v), (p) => p.language);
 
 /// [items] with the Japanese ones ([language] `Japanese`) first, the order kept otherwise.

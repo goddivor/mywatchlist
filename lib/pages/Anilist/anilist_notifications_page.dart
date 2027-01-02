@@ -25,7 +25,7 @@ class _GroupState {
   int generation = 0;
 }
 
-/// The AniList inbox in MyAnimeList's inbox look: group chips (All, Airing, Activity, Forum,
+/// The AniList inbox: group chips (All, Airing, Activity, Forum,
 /// Follows, Media), one row per notification (tinted and bold while unread, a divider between
 /// rows) and a tap that opens what it is about. "Mark all as read" in the app bar marks the
 /// inbox read on AniList (AniList marks the whole inbox at once, not one row).

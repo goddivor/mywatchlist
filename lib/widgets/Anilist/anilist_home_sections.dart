@@ -116,7 +116,7 @@ Future<void> openAnilistActivityFeed(BuildContext context, String title) => AppR
       Scaffold(appBar: AppBar(title: Text(title)), body: const AnilistActivityFeed()),
     );
 
-/// One section of the AniList home, MyAnimeList's layout: the header (opening the whole list
+/// One section of the AniList home: the header (opening the whole list
 /// when there is one) over a row of compact cards, a week strip or a few tiles. AniList reads
 /// go through [service] (batched with the sections built at the same time), the user's list
 /// through [lists] (the list the List tab keeps).
@@ -245,7 +245,7 @@ Future<List<ListEntryView>> anilistHomeList(AnilistListService lists, String cat
   return entries;
 }
 
-/// Header over a body, with MyAnimeList's vertical spacing.
+/// Header over a body, with the home's vertical spacing.
 class _Block extends StatelessWidget {
   final Widget header;
   final Widget body;

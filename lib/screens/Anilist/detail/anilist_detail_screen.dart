@@ -49,7 +49,7 @@ import 'package:mywatchlist/widgets/common/tracker_youtube_player.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// The AniList title page (anime and manga) on the MAL page's layout: collapsing header with
+/// The AniList title page (anime and manga): collapsing header with
 /// the banner, logo and cover card, a tab bar synced with the scroll position, the user's
 /// ordered sections and the list button.
 ///
@@ -539,7 +539,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
         outside: () => openLink(context, trailer.url),
       ));
 
-  // ---- Sections and tab sync (the MAL page's) ----------------------------
+  // ---- Sections and tab sync ---------------------------------------------
 
   void _refreshSections() {
     if (!mounted) return;
@@ -728,8 +728,6 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
     });
     return false;
   }
-
-  // ---- Build -------------------------------------------------------------
 
   String get _title => _data.titleIn(_titleLang);
 

@@ -105,7 +105,7 @@ Future<bool> confirmAnilistDelete(BuildContext context, String title) async {
   return ok == true;
 }
 
-/// Avatar, name and time of a post (MyAnimeList's post header); the name and the picture
+/// Avatar, name and time of a post; the name and the picture
 /// open the AniList profile. [subtitle] ("to Someone" with the time) goes under the name.
 class AnilistAuthorLine extends StatelessWidget {
   const AnilistAuthorLine({
@@ -132,7 +132,7 @@ class AnilistAuthorLine extends StatelessWidget {
     final name = user?.name ?? '';
     final when = formatAnilistTime(time);
     final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
-    // MyAnimeList's post header: picture, the name in bold and the time beside it.
+    // Picture, the name in bold and the time beside it.
     final nameRow = Row(
       children: [
         Flexible(

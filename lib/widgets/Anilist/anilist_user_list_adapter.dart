@@ -37,7 +37,7 @@ abstract final class AnilistFacetKeys {
   static const customList = 'al_custom_list';
 }
 
-/// The signed-in user's AniList lists for MyAnimeList's list widgets (`UserListView`: status
+/// The signed-in user's AniList lists for the shared list widgets (`UserListView`: status
 /// tabs with counts, search, sort / filter sheet, list and grid cards, quick +1, selection).
 ///
 /// AniList answers a whole category at once, so the list is loaded whole
@@ -75,9 +75,8 @@ class AnilistUserListAdapter extends UserListAdapter {
         _anilistEditor = anilistEditor,
         _opener = opener;
 
-  /// Opens a row's title (tests replace it). Owner rule: an AniList row opens the native
-  /// AniList title page ([openAnilistTitle]), never the MyAnimeList page, even when AniList
-  /// knows its MAL id.
+  /// Opens a row's title; null opens AniList's own title page ([openAnilistTitle]), even
+  /// when AniList knows its MyAnimeList id.
   final Future<void> Function(BuildContext context, {required String category, required int id})?
       _opener;
 

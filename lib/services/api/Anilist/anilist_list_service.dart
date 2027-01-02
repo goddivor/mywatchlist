@@ -43,7 +43,7 @@ ReleaseState _release(String? status) => switch (status) {
       _ => ReleaseState.unknown,
     };
 
-/// The raw `format` as the list filters know it (MAL's media type words).
+/// The raw `format` as the list filters know it (the shared media type words).
 String? anilistMediaType(String? format) => switch (format) {
       'TV' || 'TV_SHORT' => 'tv',
       'MOVIE' => 'movie',

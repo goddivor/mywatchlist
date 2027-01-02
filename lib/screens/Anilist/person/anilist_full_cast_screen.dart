@@ -13,11 +13,10 @@ import 'package:mywatchlist/widgets/Anilist/people/anilist_people_ui.dart';
 import 'package:mywatchlist/widgets/Anilist/people/anilist_person_widgets.dart';
 import 'package:mywatchlist/widgets/common/app_image.dart';
 
-/// The full cast and staff of an AniList title, laid out like MAL's "Characters & staff"
-/// page: Characters / Staff chips, each character's portrait, name, role and favourites on the
+/// The full cast and staff of an AniList title: Characters / Staff chips, each character's portrait, name, role and favourites on the
 /// left and its voice actor with the language on the right; several (every language AniList
-/// has, Japanese first): a tap opens them, each with its language. No language filter, like
-/// MAL. The staff as portrait, name and every role. Pages load near the end of the list.
+/// has, Japanese first): a tap opens them, each with its language. No language filter. The
+/// staff as portrait, name and every role. Pages load near the end of the list.
 ///
 /// The title page hands over the rows it already read ([firstCast], [firstStaff]): the page
 /// only asks for the next ones, each starting where the last one ended
@@ -211,7 +210,7 @@ class _AnilistFullCastScreenState extends State<AnilistFullCastScreen> {
   }
 }
 
-/// The 60 x 80 rounded portrait of the MAL cast page.
+/// The 60 x 80 rounded portrait of a cast row.
 class _Portrait extends StatelessWidget {
   const _Portrait({required this.url, required this.label, required this.onTap, this.width = 60, this.height = 80});
 

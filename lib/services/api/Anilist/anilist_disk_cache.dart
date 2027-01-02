@@ -10,7 +10,7 @@ import 'package:mywatchlist/data/db/app_database.dart';
 typedef AnilistDiskHit = ({Object? json, DateTime at});
 
 /// The disk layer of the AniList app: AniList's raw JSON answers (never Dart objects) in the
-/// app's SQLite `query_cache` table, as MyAnimeList's `CacheManager` keeps its answers. Each
+/// app's SQLite `query_cache` table. Each
 /// service keeps its parsed answers in memory as before and asks here on a memory miss, with
 /// the same max age as its memory copy: a restart within that age sends no request.
 ///

@@ -46,7 +46,7 @@ String anilistWriteError(Object error) => switch (error) {
 /// [detail] null = the media is not on the list yet (the editor creates it). Pops what was
 /// done, or null when nothing was saved.
 ///
-/// Drawn in MyAnimeList's Quick Edit sheet (draggable, Cancel / Save header, status circles,
+/// Drawn as a Quick Edit sheet (draggable, Cancel / Save header, status circles,
 /// progress pills, score, Started / Finished / Rewatches, then the rest when pulled up). The
 /// edits stay on the device until Save sends them in one `SaveMediaListEntry`.
 Future<AnilistEditResult?> showAnilistEntryEditor(
