@@ -9,6 +9,7 @@ import 'package:mywatchlist/services/api/Kitsu/kitsu_catalog.dart' show KitsuMed
 import 'package:mywatchlist/services/api/Kitsu/kitsu_feed.dart';
 import 'package:mywatchlist/services/api/Kitsu/kitsu_graphql.dart' show KitsuFeedPost, KitsuMediaKind, KitsuReaction;
 import 'package:mywatchlist/services/api/Kitsu/kitsu_home_service.dart';
+import 'package:mywatchlist/services/api/Kitsu/kitsu_my_library.dart';
 import 'package:mywatchlist/user/Kitsu/kitsu_home_preferences.dart';
 import 'package:mywatchlist/user/Kitsu/kitsu_list_statuses.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
@@ -21,7 +22,6 @@ import 'package:mywatchlist/widgets/Kitsu/home/kitsu_home_week.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_open.dart';
 import 'package:mywatchlist/widgets/Kitsu/kitsu_rows.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_entry_sheet.dart';
-import 'package:mywatchlist/widgets/Kitsu/media/kitsu_my_library.dart';
 import 'package:mywatchlist/widgets/Kitsu/media/kitsu_rating.dart';
 import 'package:mywatchlist/widgets/user/list/list_entry_view.dart';
 
@@ -81,9 +81,10 @@ int kitsuLatestFirst(KitsuHomeEntry a, KitsuHomeEntry b) {
   return (label: episode, canMark: true);
 }
 
-/// The one read a section of the home makes ([now] places the seasons and the day): the
-/// sections below ask exactly this. "Continue watching" (anime) and "Airing this week" share
-/// the same library answer.
+/// The one read a section of the home makes ([now] places the seasons and the day), for the
+/// tests that count what the home costs: the sections below make the same reads. "Continue
+/// watching" (anime) and "Airing this week" share the same library answer.
+@visibleForTesting
 KitsuHomeRead<Object> kitsuHomeReadOf(KitsuHomeSection section, KitsuHomeService service, DateTime now) {
   final kind = section.isManga ? KitsuMediaKind.manga : KitsuMediaKind.anime;
   final count = section.itemCount;
@@ -107,7 +108,7 @@ KitsuHomeRead<Object> kitsuHomeReadOf(KitsuHomeSection section, KitsuHomeService
   };
 }
 
-/// One section of the Kitsu home, MyAnimeList's layout: the header (opening the whole list
+/// One section of the Kitsu home: the header (opening the whole list
 /// when there is one) over a row of title cards, a week strip or a few posts. Every read goes
 /// through [service] (GraphQL parts batched with the sections built at the same time).
 class KitsuHomeSectionView extends StatelessWidget {
