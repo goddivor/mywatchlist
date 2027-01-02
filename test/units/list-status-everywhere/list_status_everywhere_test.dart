@@ -59,7 +59,7 @@ void main() {
 
     setUp(() {
       asked = [];
-      owner = 'goddivor';
+      owner = 'sample_user';
       now = DateTime(2026, 11, 20, 8);
     });
 

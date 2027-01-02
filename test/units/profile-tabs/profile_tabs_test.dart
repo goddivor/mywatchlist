@@ -124,7 +124,7 @@ void main() {
       expect(page.friends, hasLength(28));
       expect(page.friends.map((f) => f.username).toSet(), hasLength(28));
       final first = page.friends.first;
-      expect(first.username, 'Buddy2604');
+      expect(first.username, 'Member5');
       expect(first.imageUrl, startsWith('https://cdn.myanimelist.net/s/common/userimages/'));
       expect(first.lastOnline, '37 minutes ago');
       expect(first.friendsSince, 'Jan 31, 2025 5:45 AM');
@@ -138,18 +138,18 @@ void main() {
       final page = parseFriendsPage(_fixture('friends_page_vue_2026-10.html'));
       expect(page.friends, hasLength(28));
       final names = page.friends.map((f) => f.username).toList();
-      expect(names.first, 'Orilo');
-      expect(names, containsAll(['RED-clover12', 'Mornex_ousagi', 'Esther31', 'LolitaToka']));
-      expect(names.last, 'LolitaToka');
+      expect(names.first, 'Member23');
+      expect(names, containsAll(['Member26', 'Member20', 'Member8', 'Member16']));
+      expect(names.last, 'Member16');
 
-      final orilo = page.friends.first;
-      expect(orilo.imageUrl, startsWith('https://cdn.myanimelist.net/s/common/userimages/'));
-      expect(orilo.friendsSince, 'Apr 6, 2026 3:52 PM');
-      expect(orilo.friendsSinceAt, DateTime.fromMillisecondsSinceEpoch(1775515921 * 1000));
-      expect(orilo.lastSeenAt, DateTime.fromMillisecondsSinceEpoch(1793148915 * 1000));
+      final member23 = page.friends.first;
+      expect(member23.imageUrl, startsWith('https://cdn.myanimelist.net/s/common/userimages/'));
+      expect(member23.friendsSince, 'Apr 6, 2026 3:52 PM');
+      expect(member23.friendsSinceAt, DateTime.fromMillisecondsSinceEpoch(1775515921 * 1000));
+      expect(member23.lastSeenAt, DateTime.fromMillisecondsSinceEpoch(1793148915 * 1000));
 
       // No picture: MAL's kaomoji placeholder is dropped, the tile shows its default avatar.
-      final noPic = page.friends.firstWhere((f) => f.username == 'Mornex_ousagi');
+      final noPic = page.friends.firstWhere((f) => f.username == 'Member20');
       expect(noPic.imageUrl, isNull);
       expect(page.friends.where((f) => f.imageUrl == null), hasLength(2));
       expect(page.friends.every((f) => !(f.imageUrl ?? '').contains('kaomoji')), isTrue);
@@ -205,7 +205,7 @@ void main() {
         return '{"items":[{"id":9,"name":"Next","has_pic":true,"pic_url":"https://x/n.jpg",'
             '"time_added":1,"last_activity":2}],"has_more":false}';
       };
-      final page = await ProfileTabsSource.friends('goddivor',
+      final page = await ProfileTabsSource.friends('sample_user',
           page: 2,
           after: const FriendsCursor(userId: 14110547, lastFriendId: 17102042, lastTimeAdded: 1692443785));
       expect(asked!.path, '/friends/api/list/14110547.json');
@@ -292,17 +292,17 @@ void main() {
     testWidgets('Friends from the Vue page: localized dates, default avatar', (tester) async {
       ProfileTabsSource.fetchPage =
           (url, timeout) async => _fixture('friends_page_vue_2026-10.html');
-      await tester.pumpWidget(_host(const FriendsSection(username: 'goddivor')));
+      await tester.pumpWidget(_host(const FriendsSection(username: 'sample_user')));
       await _pumpFor(tester, const Duration(seconds: 1));
       expect(find.text('28 friends'), findsOneWidget);
-      expect(find.text('Orilo'), findsOneWidget);
+      expect(find.text('Member23'), findsOneWidget);
       expect(find.textContaining('Friends since'), findsNothing);
       expect(find.textContaining('Last seen '), findsWidgets);
       expect(find.text('Load more'), findsNothing);
     });
 
     testWidgets('Load more goes through every classic page (456 friends)', (tester) async {
-      // MAL's classic page: 100 friends a page, then `?p=2`… (KyoyaTempest: 4 × 100 + 56).
+      // MAL's classic page: 100 friends a page, then `?p=2`… (Member15: 4 × 100 + 56).
       String page(int p) {
         final count = p < 5 ? 100 : (p == 5 ? 56 : 0);
         final rows = [
@@ -317,7 +317,7 @@ void main() {
 
       ProfileTabsSource.fetchPage = (url, timeout) async =>
           page(int.tryParse(url.queryParameters['p'] ?? '') ?? 1);
-      await tester.pumpWidget(_host(const FriendsSection(username: 'KyoyaTempest')));
+      await tester.pumpWidget(_host(const FriendsSection(username: 'Member15')));
       await _pumpFor(tester, const Duration(seconds: 1));
       expect(find.text('100 friends'), findsOneWidget);
       for (var i = 0; i < 4; i++) {
