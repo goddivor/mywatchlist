@@ -141,7 +141,7 @@ void main() {
 
     expect(find.text('Re:Zero kara Hajimeru Isekai Seikatsu'), findsOneWidget);
     expect(find.text('TV'), findsOneWidget);
-    expect(find.text('Light Novel'), findsOneWidget);
+    expect(find.text(S.current.UserList_Media_Light_Novel), findsOneWidget);
     expect(find.byType(SearchThumb), findsNWidgets(2));
     // Score and member count must not appear on suggestions.
     expect(find.byIcon(Icons.star_rounded), findsNothing);

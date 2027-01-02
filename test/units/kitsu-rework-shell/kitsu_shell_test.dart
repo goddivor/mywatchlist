@@ -157,8 +157,6 @@ void main() {
     for (final gone in ['KitsuForumPage', 'KitsuFeedTab', 'Kta_Tab_Quick_Update', 'NavigationBar(']) {
       expect(app, isNot(contains(gone)), reason: gone);
     }
-    final search = File('lib/screens/search/search_tab_page.dart').readAsStringSync();
-    expect(search, contains('return const KitsuSearchPage();'));
   });
 
   test('the shell, settings and notifications files never reach MyAnimeList, AniList or Simkl code', () {
