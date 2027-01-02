@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
 import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
-import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_detail_page.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_filter_bar.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';

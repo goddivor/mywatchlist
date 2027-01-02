@@ -3,15 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/screens/MAL/detail/sections/section_states.dart';
-import 'package:mywatchlist/services/api/Jikan/jikan_anime_review.dart';
 import 'package:mywatchlist/services/api/MAL/web/review_write_api.dart';
 import 'package:mywatchlist/user/accounts/account_bloc.dart';
 import 'package:mywatchlist/utils/web_launcher.dart';
 import 'package:mywatchlist/widgets/MAL/content/show_reviews.dart';
-import 'package:mywatchlist/widgets/MAL/review/blocked_reviewers.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_filter_bar.dart';
 import 'package:mywatchlist/widgets/MAL/review/review_item.dart';
-import 'package:mywatchlist/widgets/MAL/review/review_logic.dart';
 import 'package:mywatchlist/widgets/MAL/review/reviews_feed.dart';
 import 'package:mywatchlist/widgets/MAL/review/reviews_feed_host.dart';
 
