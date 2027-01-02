@@ -93,10 +93,6 @@ class KitsuUserListAdapter extends UserListAdapter {
   @override
   String? apiSort(String category, String sortKey, SortDirection direction) => null;
 
-  /// Kitsu gives each anime's episode length (`episodeLength`): the list shows its time line.
-  @override
-  bool get fillsEpisodeLength => true;
-
   @override
   Future<ListPage> fetch({
     required String category,
