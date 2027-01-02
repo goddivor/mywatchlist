@@ -126,6 +126,19 @@ void main() {
       expect(again.toThemeTrack().id, track.toThemeTrack().id);
     });
 
+    test('with adult content off, adult versions are left out and a song with none is hidden', () {
+      addTearDown(() => musicAdultAllowed = () => true);
+      final data = jsonDecode(fixture('animeBySlug'))['data']['anime'] as Map<String, dynamic>;
+      final theme = (data['themes'] as List).first as Map<String, dynamic>;
+      for (final e in theme['entries'] as List) {
+        (e as Map<String, dynamic>)['nsfw'] = true;
+      }
+      expect(MusicTrack.fromTheme(theme, anime: MusicAnime.fromJson(data)), isNotNull);
+      musicAdultAllowed = () => false;
+      expect(MusicTrack.fromTheme(theme, anime: MusicAnime.fromJson(data)), isNull);
+      expect(MusicTrack.ofAnime(data).map((t) => t.theme.slug), isNot(contains('OP1')));
+    });
+
     test('search, artist, series, popular, shuffle and season answers parse', () {
       final search = MusicSearchResult.fromJson(jsonDecode(fixture('search'))['data']['search']);
       expect(search.tracks.map((t) => t.title), contains('Gurenge'));

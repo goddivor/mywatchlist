@@ -67,6 +67,19 @@ void main() {
     expect(player.current?.id, first.first.toThemeTrack().id);
   });
 
+  test('shuffle mixes what comes next in the queue and off restores it', () async {
+    await playback.play(tracks, index: 1);
+    await settle();
+    final order = [for (final t in player.queue) t.id];
+    await player.toggleShuffle();
+    expect(player.current?.id, order[1], reason: 'the song playing goes on');
+    expect(player.queue.sublist(0, 2).map((t) => t.id), order.sublist(0, 2));
+    expect({for (final t in player.queue) t.id}, order.toSet());
+    await player.toggleShuffle();
+    expect([for (final t in player.queue) t.id], order);
+    expect(player.current?.id, order[1]);
+  });
+
   test('radio adds random songs before the queue runs out', () async {
     await playback.playRadio();
     await settle();

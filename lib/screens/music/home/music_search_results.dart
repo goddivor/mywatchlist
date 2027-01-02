@@ -37,9 +37,21 @@ class MusicSearchResults extends StatelessWidget {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.only(bottom: 96),
       children: [
-        if (r.tracks.isNotEmpty) ...[
-          MusicSectionTitle(title: s.Mh_Songs),
-          for (final t in r.tracks) MusicTrackTile(track: t, tracks: r.tracks),
+        if (r.artists.isNotEmpty) ...[
+          MusicSectionTitle(title: s.Mh_Artists),
+          MusicCardRow(
+            height: musicCardSize + 36,
+            children: [
+              for (final a in r.artists)
+                MusicCard(
+                  title: a.name,
+                  cover: a.image,
+                  icon: Icons.person_rounded,
+                  round: true,
+                  onTap: () => unawaited(MusicRoutes.artist(context, a.slug, name: a.name)),
+                ),
+            ],
+          ),
         ],
         if (r.anime.isNotEmpty) ...[
           MusicSectionTitle(title: s.Mh_Anime),
@@ -57,21 +69,11 @@ class MusicSearchResults extends StatelessWidget {
               ),
           ]),
         ],
-        if (r.artists.isNotEmpty) ...[
-          MusicSectionTitle(title: s.Mh_Artists),
-          MusicCardRow(
-            height: musicCardSize + 36,
-            children: [
-              for (final a in r.artists)
-                MusicCard(
-                  title: a.name,
-                  cover: a.image,
-                  icon: Icons.person_rounded,
-                  round: true,
-                  onTap: () => unawaited(MusicRoutes.artist(context, a.slug, name: a.name)),
-                ),
-            ],
-          ),
+        // Songs after the compact rows: an artist or an anime searched by name is then on
+        // screen at once, above a long song list.
+        if (r.tracks.isNotEmpty) ...[
+          MusicSectionTitle(title: s.Mh_Songs),
+          for (final t in r.tracks) MusicTrackTile(track: t, tracks: r.tracks),
         ],
         if (r.series.isNotEmpty) ...[
           MusicSectionTitle(title: s.Mh_Franchises),

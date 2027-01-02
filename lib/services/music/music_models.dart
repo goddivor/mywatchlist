@@ -257,12 +257,19 @@ List<Map<String, dynamic>> _performers(Map<String, dynamic> theme) {
   return singing.isNotEmpty ? singing : staff;
 }
 
+/// Whether adult versions play (Settings > Adult content). AnimeThemes marks some videos
+/// `nsfw`; while this says no, those versions are left out, and a song with no other version is
+/// not listed. Set once at startup (`main.dart`); tests keep the default.
+bool Function() musicAdultAllowed = () => true;
+
 /// An AnimeThemes theme in the metadata server's `/themes` shape, read by [MetaTheme.fromJson]
 /// (the same rules as the server: the creditless, no-overlap, sharpest video of each version).
 @visibleForTesting
 Map<String, dynamic> themeToMetaJson(Map<String, dynamic> t) {
   final versions = <Map<String, dynamic>>[];
+  final adult = musicAdultAllowed();
   for (final e in _list(t['entries'])) {
+    if (!adult && e['nsfw'] == true) continue;
     final videos = _list(e['videos']).where((v) => _str(v['link']) != null).toList();
     if (videos.isEmpty) continue;
     int score(Map<String, dynamic> v) =>

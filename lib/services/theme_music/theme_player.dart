@@ -256,10 +256,21 @@ class ThemePlayer extends ChangeNotifier {
       if (samePlaylist) {
         await engine.seek(Duration.zero, index: index);
       } else {
-        _queue = List.unmodifiable(playlist);
+        var list = playlist;
+        var start = index;
+        if (_shuffle) {
+          // Shuffle on: the song tapped first, the others mixed after it.
+          _unshuffled = [for (final t in playlist) t.id];
+          list = [target, ...([...playlist]..removeAt(index))..shuffle()];
+          start = 0;
+          _index = 0;
+        } else {
+          _unshuffled = null;
+        }
+        _queue = List.unmodifiable(list);
         notifyListeners();
-        await engine.setQueue(_queue, index);
-        await engine.setShuffle(_shuffle);
+        await engine.setQueue(_queue, start);
+        await engine.setShuffle(false);
         await engine.setRepeat(_repeat);
       }
       await engine.play();
@@ -306,10 +317,39 @@ class ThemePlayer extends ChangeNotifier {
     await _backend?.seek(to);
   }
 
+  /// The queue's order before shuffle (ids), restored when shuffle is turned off.
+  List<String>? _unshuffled;
+
+  /// Shuffle mixes the songs after the one playing in the queue itself (so the queue shows what
+  /// really plays next); turning it off puts the queue back in its order, the song playing
+  /// going on.
   Future<void> toggleShuffle() async {
     _shuffle = !_shuffle;
     notifyListeners();
-    await _backend?.setShuffle(_shuffle);
+    final i = _index;
+    if (i == null || _queue.length < 2) {
+      if (!_shuffle) _unshuffled = null;
+      return;
+    }
+    if (_shuffle) {
+      _unshuffled = [for (final t in _queue) t.id];
+      final rest = _queue.sublist(i + 1).map((t) => t.id).toList()..shuffle();
+      await _reorderTo([for (final t in _queue.take(i + 1)) t.id, ...rest]);
+    } else {
+      final before = _unshuffled ?? const <String>[];
+      _unshuffled = null;
+      final have = {for (final t in _queue) t.id};
+      final order = [for (final id in before) if (have.remove(id)) id, ...have];
+      await _reorderTo(order);
+    }
+  }
+
+  /// Moves songs until the queue is in [ids]' order (ids of the queue).
+  Future<void> _reorderTo(List<String> ids) async {
+    for (var to = 0; to < ids.length; to++) {
+      final from = _queue.indexWhere((t) => t.id == ids[to]);
+      if (from > to) await move(from, to);
+    }
   }
 
   /// Off, the whole playlist, this song.
