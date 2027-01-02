@@ -438,7 +438,6 @@ class _PostWidgetState extends State<PostWidget>
           child: SingleChildScrollView(
             child: BbcodeWidget(
               body: "<div> $content </div>",
-              shrinkWrap: false,
               alignCenter: true,
             ),
           ),
@@ -510,6 +509,7 @@ class _PostWidgetState extends State<PostWidget>
             child: InkWell(
               onTap: () async {
                 final result = await widget.onQuoteTapped(quotedPost.id!);
+                if (!mounted) return;
                 if (result != null) {
                   _showBbCodePopup(quoteBody);
                 }
