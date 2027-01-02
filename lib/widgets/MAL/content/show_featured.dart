@@ -93,7 +93,7 @@ class _ShowAnimeFeaturedState extends State<ShowAnimeFeatured>
       );
     }
 
-    // Nothing to show: no block at all, as in DailyAL (no "no articles" message).
+    // Nothing to show: no block at all, not even a "no articles" message.
     if (featuredArticles == null ||
         featuredArticles!.featuredArticles.isEmpty) {
       return const SizedBox.shrink();

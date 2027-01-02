@@ -26,7 +26,7 @@ import 'package:mywatchlist/widgets/bookmarks/bookmark_button.dart';
 import 'package:mywatchlist/widgets/common/app_bar_menu.dart';
 import 'package:mywatchlist/widgets/common/share_builder.dart';
 
-/// Most genres put in the "search by genre" filter (as DailyAL).
+/// Most genres put in the "search by genre" filter.
 const int maxGenreFilters = 5;
 
 List<Widget> buildDetailActions(BuildContext context, DetailData data) {
@@ -39,7 +39,7 @@ List<Widget> buildDetailActions(BuildContext context, DetailData data) {
   ];
 }
 
-/// Opens the general search (as DAL), through the shared routes.
+/// Opens the general search, through the shared routes.
 Widget searchAction(BuildContext context, DetailData data) {
   return IconButton(
     tooltip: S.current.Search,
@@ -54,7 +54,7 @@ String detailPageUrl(DetailData data) {
   return 'https://myanimelist.net/${data.category}/${data.id}${slug.isEmpty ? '' : '/$slug'}';
 }
 
-/// Bookmark toggle (bookmarks unit). The detail screen is a MyAnimeList
+/// Bookmark toggle. The detail screen is a MyAnimeList
 /// screen, so the bookmark is keyed by the MAL id whatever tracker is active.
 Widget? bookmarkAction(BuildContext context, DetailData data) {
   final title = data.title;
@@ -99,7 +99,7 @@ Widget? overflowMenuAction(BuildContext context, DetailData data) {
           icon: Icons.manage_search,
           onTap: () => searchByGenre(context, data),
         ),
-      // Home screen (#501): an anime widget in the style picked (card, cover, round; a badge
+      // Home screen: an anime widget in the style picked (card, cover, round; a badge
       // for new episodes), else a shortcut.
       if (data.isAnime && data.title.isNotEmpty && HomeWidgets.instance.platform.isSupported)
         AppBarMenuItem(

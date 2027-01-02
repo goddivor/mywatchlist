@@ -66,7 +66,7 @@ class JikanFallbacks {
   /// answered by then (at once when Jikan failed or is known to be down).
   static Duration headStart = const Duration(seconds: 3);
 
-  /// Longest wait of a whole [race] (owner's target: about 12 s).
+  /// Longest wait of a whole [race].
   static Duration budget = const Duration(seconds: 12);
 
   /// Jikan against a fallback source. The [jikan] leg goes through
@@ -79,7 +79,7 @@ class JikanFallbacks {
   /// EMPTY fallback answer ([isEmpty]; by default null, an empty list or map)
   /// is held while the Jikan leg is still running: it is returned only when
   /// that leg fails or the [budget] ends, so a fallback with nothing to say
-  /// never hides Jikan's data (#361). The other way round too: an empty
+  /// never hides Jikan's data. The other way round too: an empty
   /// Jikan-leg answer starts the fallback at once and is returned only when
   /// the fallback fails or is empty too (Tenrai answers an empty review list
   /// for every title). When both fail, or nothing answered
@@ -264,7 +264,7 @@ class JikanFallbacks {
 
   static Future<List<AnimeReview>> _mwlReviews(
       int id, String category, int page) async {
-    // No answer from the backend fails (#361): an empty list would win the race.
+    // No answer from the backend fails: an empty list would win the race.
     final list = await MwlApi.i
         .requireReviewList(id: id, category: category, page: page)
         .timeout(timeout);
@@ -349,7 +349,7 @@ class JikanFallbacks {
       int id, String category) async {
     final page =
         await MwlApi.i.getContentCharacters(id, category: category).timeout(timeout);
-    // No answer from the backend fails (#361) instead of answering "nothing".
+    // No answer from the backend fails instead of answering "nothing".
     if (page == null) throw StateError('mwl-api characters page unavailable');
     return page;
   }

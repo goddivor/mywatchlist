@@ -844,7 +844,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
     ];
   }
 
-  /// DailyAL's About / Details switch under the header.
+  /// The About / Details switch under the header.
   Widget _tabSwitch() => SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -1913,7 +1913,7 @@ class _LinkifiedAboutTextState extends State<_LinkifiedAboutText> {
 
 
 // =============================================================================
-// Redesigned Person (VA / Staff) widgets
+// Person (voice actor / staff) widgets
 // =============================================================================
 
 /// Collapsible Biography block (collapsed by default to 4 lines with

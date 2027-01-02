@@ -29,7 +29,7 @@ import 'package:mywatchlist/widgets/loading/shimmercolor.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_cards.dart';
 import 'package:mywatchlist/widgets/user/list/cards/entry_parts.dart';
 
-/// Size of an entry cover, DailyAL's 100 x 150; the loading skeleton uses the same.
+/// Size of an entry cover; the loading skeleton uses the same.
 const double stackCoverWidth = 100;
 const double stackCoverHeight = 150;
 

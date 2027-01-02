@@ -2,7 +2,7 @@
 ///
 /// One [DetailSectionBuilder] per [TabType]; each lives in its own file under
 /// `sections/`. [DetailSections.build] walks the user's order (the
-/// `ContentPreferences.animeTabs` / `mangaTabs` contract, hidden tabs dropped)
+/// `ContentPreferences.animeTabs` / `mangaTabs`, hidden tabs dropped)
 /// and keeps the sections that have data.
 ///
 /// A new section is a new `TabType`, a builder file in `sections/` and one

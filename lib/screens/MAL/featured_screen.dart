@@ -417,7 +417,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
 
   /// The search key of a tag shown on the page (matched ignoring case), or
   /// null when it cannot be searched: spoiler markers, and for featured
-  /// articles tags outside the featured list (as DailyAL).
+  /// articles tags outside the featured list.
   String? _searchKey(String tag) {
     final lower = tag.trim().toLowerCase();
     if (lower.isEmpty || lower == 'spoiler') return null;
@@ -438,7 +438,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
   String get _pageUrl => 'https://myanimelist.net/'
       '${widget.category == 'news' ? 'news' : 'featured'}/${widget.id}';
 
-  /// News and featured articles are two bookmark kinds, as in DailyAL.
+  /// News and featured articles are two bookmark kinds.
   Widget _bookmark(FeaturedArticle article) {
     final title = article.title ?? widget.featureTitle ?? '';
     if (title.isEmpty) return const SizedBox.shrink();
