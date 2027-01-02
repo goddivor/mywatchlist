@@ -157,7 +157,7 @@ class AnilistCommunityBlock extends StatelessWidget {
       (
         Icons.forum_outlined,
         s.Hw_Tab_Forum,
-        () => AppRoutes.push<void>(context, const AnilistForumPage(standalone: true)),
+        () => AppRoutes.push<void>(context, const AnilistForumPage()),
         'alx-community-forum'
       ),
       (Icons.rate_review_outlined, s.Reviews, () => openAnilistReviews(context), 'alx-community-reviews'),

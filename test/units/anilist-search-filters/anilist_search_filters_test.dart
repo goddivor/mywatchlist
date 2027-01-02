@@ -444,15 +444,6 @@ void main() {
       expect(chips.last.remove().onList, isNull);
       expect(chips.last.remove().filterCount, q.filterCount - 1);
     });
-
-    test('saved editor entry becomes the row entry', () {
-      final e = anilistEntryOf(
-        const SyncEntry(status: 'on_hold', score: 7.5, progress: 4, entryId: '12', startDate: '2024-01-02'),
-      )!;
-      expect(e.status, 'PAUSED');
-      expect(e.id, 12);
-      expect(e.json['startedAt'], {'year': 2024, 'month': 1, 'day': 2});
-    });
   });
 
   group('AnilistBrowseScreen', () {

@@ -24,9 +24,7 @@ typedef AnilistDiskHit = ({Object? json, DateTime at});
 class AnilistDiskCache {
   AnilistDiskCache({QueryCache? cache, DateTime Function()? clock})
       : _cache = cache,
-        _clock = clock ?? DateTime.now {
-    ensureRegistered();
-  }
+        _clock = clock ?? DateTime.now;
 
   static AnilistDiskCache instance = AnilistDiskCache();
 
@@ -48,7 +46,7 @@ class AnilistDiskCache {
   /// nothing. An injected cache is taken as having one.
   bool get available => _cache != null || (AppDatabase.instanceOrNull?.isOpen ?? false);
 
-  /// Bumped by [wipe]: a write of a read started before it is dropped.
+  /// Bumped by [wipeAll]: a write of a read started before it is dropped.
   static int _epoch = 0;
   static int get epoch => _epoch;
 
@@ -61,10 +59,6 @@ class AnilistDiskCache {
     _epoch++;
     unawaited(QueryCache.instance.invalidateTracker(AccountType.anilist));
   }
-
-  /// Kept for the constructors' calls: the wipe is no longer tied to the session caches (an
-  /// active-tracker switch clears those), only to the sign-out ([wipeAll]).
-  static void ensureRegistered() {}
 
   /// A short digest of [ids] that is the same in every run (FNV-1a over the sorted ids, in
   /// hex), for a key built from a set of titles. Never `hashCode` or `Object.hashAll` in a
@@ -211,12 +205,6 @@ class AnilistDiskCache {
   Future<void> forget(String key) => _qc.invalidateKey(_key(key));
 
   Future<void> forgetPrefix(String keyPrefix) => _qc.invalidatePrefix(_key(keyPrefix));
-
-  /// Deletes every AniList row (sign out).
-  Future<void> wipe() {
-    _epoch++;
-    return _qc.invalidateTracker(AccountType.anilist);
-  }
 
   /// Waits for the writes started so far (tests, a screen that must read back its write).
   static Future<void> flush() async {

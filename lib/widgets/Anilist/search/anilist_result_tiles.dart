@@ -145,24 +145,6 @@ Future<AnilistSearchMedia?> editAnilistSearchEntry(
   }
 }
 
-/// [saved] as the entry a result row keeps (and the editor reads next time).
-AnilistListEntry? anilistEntryOf(SyncEntry saved, {int fallbackId = 0}) {
-  final status = saved.status == null ? null : StatusMaps.toTracker(saved.status!, AccountType.anilist);
-  if (status == null) return null;
-  final id = int.tryParse(saved.entryId ?? '') ?? fallbackId;
-  return AnilistListEntry(id: id, status: status, json: {
-    'id': id,
-    'status': status,
-    'score': saved.score,
-    'progress': saved.progress,
-    'progressVolumes': saved.volumes,
-    'repeat': saved.repeat,
-    'notes': saved.notes,
-    'startedAt': SyncDates.toFuzzy(saved.startDate),
-    'completedAt': SyncDates.toFuzzy(saved.finishDate),
-  });
-}
-
 NumberFormat _compact() => NumberFormat.compact(locale: Intl.getCurrentLocale());
 
 /// A character, staff member, studio or user of the search. Fixed height.

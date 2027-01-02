@@ -428,8 +428,7 @@ class AnilistUserListAdapter extends UserListAdapter {
     var progress = entry.progress + delta;
     if (progress < 0) progress = 0;
     if (entry.total > 0 && progress > entry.total) progress = entry.total;
-    final completes =
-        complete && !askBeforeComplete && entry.total > 0 && progress >= entry.total && delta > 0;
+    final completes = complete && !askBeforeComplete && completesOnStep(entry, delta);
     return _saveProgress(entry, progress, completes: completes);
   }
 
@@ -447,10 +446,8 @@ class AnilistUserListAdapter extends UserListAdapter {
     required ListEntryView before,
   }) async {
     if (!askBeforeComplete ||
-        saved.total <= 0 ||
-        saved.progress < saved.total ||
-        before.progress >= saved.total ||
-        saved.status == ListEntryStatus.completed) {
+        saved.status == ListEntryStatus.completed ||
+        !completesOnStep(before, saved.progress - before.progress)) {
       return null;
     }
     final ask = _askComplete ?? _defaultAskComplete;

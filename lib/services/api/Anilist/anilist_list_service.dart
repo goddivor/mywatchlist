@@ -1051,7 +1051,6 @@ class AnilistListService {
 
   static void _ensureRegistered() {
     SessionScopedCaches.register(AccountType.anilist, _clearSingleton);
-    AnilistDiskCache.ensureRegistered();
   }
 
   /// Entries per status of [entries].

@@ -496,7 +496,7 @@ class AnilistDetailScreenState extends State<AnilistDetailScreen>
   void openAllReviews() => unawaited(openAnilistReviews(context, mediaId: widget.id, title: _title));
 
   @override
-  void openAllThreads() => unawaited(_push<void>(AnilistForumPage(mediaId: widget.id, standalone: true)));
+  void openAllThreads() => unawaited(_push<void>(AnilistForumPage(mediaId: widget.id)));
 
   @override
   void openActivity() => unawaited(_push<void>(Scaffold(

@@ -24,12 +24,8 @@ class AnilistForumPage extends StatefulWidget {
     this.service,
     this.initialTab = 0,
     this.mediaId,
-    this.standalone = true,
     this.embedded = false,
   });
-
-  /// Kept for older callers: every non-embedded forum is a pushed page with its own app bar.
-  final bool standalone;
 
   /// The AniList app's "Forum" tab: the forum alone (the activity feed is on its home), under
   /// the AniList app bar.

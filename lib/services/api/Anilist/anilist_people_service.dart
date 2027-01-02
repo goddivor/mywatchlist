@@ -686,14 +686,6 @@ class AnilistPeopleService {
   String _pageKey(int id) =>
       '$id|${signedIn ? 'u:${(UserAnilistV2.instance.username ?? '').toLowerCase()}' : 'anon'}';
 
-  /// Forgets every kept page (account change, tests).
-  void clearPages() {
-    _characters.clear();
-    _staff.clear();
-    _studios.clear();
-    unawaited(_store.forgetPrefix('people:'));
-  }
-
   Future<Map<String, dynamic>> _read(String query, Map<String, dynamic> variables) {
     requests++;
     return _gql.query(query, variables: variables, auth: signedIn);

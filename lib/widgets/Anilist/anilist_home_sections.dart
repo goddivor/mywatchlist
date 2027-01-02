@@ -108,7 +108,7 @@ String anilistWeekPartKey(DateTime start, List<int> ids) =>
 /// Opens the AniList forum tab ([initialTab] 0 = Forum, 1 = Activity) as a page of its own,
 /// with an app bar and a back button.
 Future<void> openAnilistForumTab(BuildContext context, String title, {int initialTab = 0}) =>
-    AppRoutes.push<void>(context, AnilistForumPage(initialTab: initialTab, standalone: true));
+    AppRoutes.push<void>(context, AnilistForumPage(initialTab: initialTab));
 
 /// Opens the activity feed of the people the user follows (Following / Global) as a page.
 Future<void> openAnilistActivityFeed(BuildContext context, String title) => AppRoutes.push<void>(
