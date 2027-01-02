@@ -31,7 +31,7 @@ A free and open-source Android client for **MyAnimeList**, **AniList**, **Kitsu*
 - **Anime music**: openings and endings of your shows, playlists and a random radio.
 - **The community**: MyAnimeList forums, clubs, friends and private messages.
 
-## 🤝 Credits and contributions
+## 🤝 Contribution
 
 Issues and pull requests are welcome. Please keep the existing Provider and BLoC setup rather than suggest another state management solution.
 
