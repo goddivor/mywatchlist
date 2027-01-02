@@ -258,8 +258,8 @@ class MalWebClient {
     bool ajax = true,
     String? csrfOverride,
   }) {
+    final targetUri = _uri(path);
     return _postWithCsrf(
-      path,
       (token) {
         final headers = _headers(withSession: true, referer: referer ?? '$base/', ajax: ajax);
         if (!ajax) {
@@ -267,7 +267,7 @@ class MalWebClient {
           headers['Accept'] =
               'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
         }
-        return http.Request('POST', _uri(path))
+        return http.Request('POST', targetUri)
           ..followRedirects = false
           ..headers.addAll(headers)
           ..headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8'
@@ -287,9 +287,9 @@ class MalWebClient {
     Map<String, Object?> body, {
     String? referer,
   }) {
+    final targetUri = _uri(path);
     return _postWithCsrf(
-      path,
-      (token) => http.Request('POST', _uri(path))
+      (token) => http.Request('POST', targetUri)
         ..followRedirects = false
         ..headers.addAll(_headers(withSession: true, referer: referer ?? '$base/', ajax: true))
         ..headers['Accept'] = 'application/json, text/javascript, */*; q=0.01'
@@ -301,7 +301,6 @@ class MalWebClient {
   /// Sends the request [build] makes with the `csrf_token` ([csrfOverride] when given),
   /// with the rules of [postForm].
   Future<http.Response> _postWithCsrf(
-    String path,
     http.Request Function(String token) build, {
     String? csrfOverride,
   }) async {
