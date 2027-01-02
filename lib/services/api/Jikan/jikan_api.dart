@@ -484,7 +484,7 @@ class JikanApi {
       final jsonData = jsonDecode(response.body);
       return AnimeVideos.fromJson(jsonData['data']);
     } else {
-      debugPrint('Jikan API error: ${response.statusCode} for $url');
+      if (kDebugMode) debugPrint('Jikan API error: ${response.statusCode} for $url');
       throw Exception('Failed to load anime videos (${response.statusCode})');
     }
   }

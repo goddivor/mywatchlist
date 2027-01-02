@@ -545,7 +545,7 @@ class MalNotificationsApi {
 
   /// The platform has no WebView after all: plain HTTP from now on.
   void _unavailable(Object error) {
-    debugPrint('MAL notifications: no WebView ($error), plain HTTP instead');
+    if (kDebugMode) debugPrint('MAL notifications: no WebView ($error), plain HTTP instead');
     _webView = false;
   }
 
@@ -596,7 +596,7 @@ class MalNotificationsApi {
 
   static void _logRefusal(String path, int status, String body) {
     final text = body.trim();
-    debugPrint('MAL notifications: $path refused ($status) '
+    if (kDebugMode) debugPrint('MAL notifications: $path refused ($status) '
         '${text.length > 200 ? text.substring(0, 200) : text}');
   }
 
@@ -925,7 +925,7 @@ class FriendsActivityApi {
           }
           onProgress?.call(sorted());
         } catch (e) {
-          debugPrint('Friends activity: ${friend.username} $category ($e)');
+          if (kDebugMode) debugPrint('Friends activity: $category ($e)');
         }
       }
     }

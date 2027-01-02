@@ -68,7 +68,7 @@ class _ShowAnimeFeaturedState extends State<ShowAnimeFeatured>
         isLoading = false;
         hasError = true;
       });
-      debugPrint('Error fetching featured articles: $e');
+      if (kDebugMode) debugPrint('Error fetching featured articles: $e');
     }
   }
 

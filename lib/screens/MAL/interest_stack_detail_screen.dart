@@ -197,7 +197,7 @@ class _InterestStackDetailScreenState extends State<InterestStackDetailScreen> {
     });
 
     final tenraiFuture = _loadTenrai(stackId).catchError((Object e) {
-      debugPrint('Tenrai stack $stackId failed: $e');
+      if (kDebugMode) debugPrint('Tenrai stack $stackId failed: $e');
       return null;
     });
 

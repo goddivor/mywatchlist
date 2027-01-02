@@ -171,7 +171,7 @@ class ReviewsFeed extends ChangeNotifier {
       _page++;
       _distribution = reviewScoreDistribution(_reviews);
     } catch (e) {
-      debugPrint('Reviews of $category $id, page $_page failed: $e');
+      if (kDebugMode) debugPrint('Reviews of $category $id, page $_page failed: $e');
       if (_disposed || gen != _generation) return;
       if (_reviews.isEmpty) {
         _failed = true;

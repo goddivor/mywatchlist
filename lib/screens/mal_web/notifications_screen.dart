@@ -302,7 +302,7 @@ class MalMessagesFeed extends ChangeNotifier {
       api.prefetchPictures(page.messages);
       notifyListeners();
     } catch (e) {
-      debugPrint('MAL messages feed: $e');
+      if (kDebugMode) debugPrint('MAL messages feed: $e');
     }
   }
 

@@ -108,7 +108,7 @@ class _CharactersStaffScreenState extends State<CharactersStaffScreen> {
         _isLoading = false;
       });
     } catch (e) {
-      debugPrint('Characters and staff failed: $e');
+      if (kDebugMode) debugPrint('Characters and staff failed: $e');
       if (!mounted) return;
       setState(() {
         _failed = true;

@@ -55,7 +55,7 @@ class _ShowAnimeForumState extends State<ShowAnimeForum>
       );
       return response.data;
     } catch (e) {
-      debugPrint('Jikan forum failed, trying MyAnimeList: $e');
+      if (kDebugMode) debugPrint('Jikan forum failed, trying MyAnimeList: $e');
       return JikanFallbacks.forum(widget.animeId, widget.category);
     }
   }
@@ -78,7 +78,7 @@ class _ShowAnimeForumState extends State<ShowAnimeForum>
         isLoading = false;
         hasError = true;
       });
-      debugPrint('Error fetching forum topics: $e');
+      if (kDebugMode) debugPrint('Error fetching forum topics: $e');
     }
   }
 

@@ -141,7 +141,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
         final parsed = featuredArticleFromTenrai(widget.id, res.entry);
         if (parsed != null) return parsed;
       } catch (e) {
-        debugPrint('Tenrai article ${widget.id} failed, falling back to MAL HTML: $e');
+        if (kDebugMode) debugPrint('Tenrai article ${widget.id} failed, falling back to MAL HTML: $e');
       }
     } else if (widget.category == 'news') {
       try {
@@ -149,7 +149,7 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
         final parsed = newsArticleFromTenrai(widget.id, res.entry);
         if (parsed != null) return parsed;
       } catch (e) {
-        debugPrint('Tenrai news ${widget.id} failed, falling back to MAL HTML: $e');
+        if (kDebugMode) debugPrint('Tenrai news ${widget.id} failed, falling back to MAL HTML: $e');
       }
     }
     final result = await MalScraper().getFeaturedArticle(

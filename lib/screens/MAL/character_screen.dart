@@ -583,7 +583,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
       });
       unawaited(_loadPictures(profile.image));
     } catch (e) {
-      debugPrint('Character page failed: $e');
+      if (kDebugMode) debugPrint('Character page failed: $e');
       if (mounted) setState(() => _failed = true);
     }
   }

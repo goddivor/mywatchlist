@@ -1430,7 +1430,7 @@ Future<bool> quickAddToDefaultList(
     );
     return true;
   } catch (e) {
-    debugPrint('quickAddToDefaultList(${node.id}): $e');
+    if (kDebugMode) debugPrint('quickAddToDefaultList(${node.id}): $e');
     if (previousCached != null) {
       statusCache.put(node.id, previousCached, category: cacheCategory);
     } else {
