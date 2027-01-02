@@ -283,7 +283,7 @@ class MalUserListAdapter extends UserListAdapter {
             return _adjustCountsForRewatching(category, countsOf(stats));
           }
         } catch (e) {
-          debugPrint('MalUserListAdapter.statusCounts (profile): $e');
+          if (kDebugMode) debugPrint('MalUserListAdapter.statusCounts (profile): $e');
         }
       }
       final response = await _jikanGet(Uri.parse(
@@ -300,7 +300,7 @@ class MalUserListAdapter extends UserListAdapter {
         ListEntryStatus.planned: at('plan_to_read'),
       });
     } catch (e) {
-      debugPrint('MalUserListAdapter.statusCounts: $e');
+      if (kDebugMode) debugPrint('MalUserListAdapter.statusCounts: $e');
       return null;
     }
   }
