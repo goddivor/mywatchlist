@@ -59,6 +59,15 @@ abstract class ThemeAudioBackend {
   Stream<Duration?> get durationStream;
   bool get hasNext;
   bool get hasPrevious;
+
+  /// Puts [tracks] in the queue before [index] (the queue's end when [index] is its length).
+  Future<void> insert(int index, List<ThemeTrack> tracks) async {}
+
+  /// Takes the song at [index] out of the queue.
+  Future<void> removeAt(int index) async {}
+
+  /// Moves the song at [from] to [to].
+  Future<void> move(int from, int to) async {}
 }
 
 /// just_audio with just_audio_background: the queue plays on with the screen off or the app
@@ -128,6 +137,13 @@ class JustAudioBackend implements ThemeAudioBackend {
   bool get hasNext => _player.hasNext;
   @override
   bool get hasPrevious => _player.hasPrevious;
+  @override
+  Future<void> insert(int index, List<ThemeTrack> tracks) =>
+      _player.insertAudioSources(index, tracks.map(_source).toList());
+  @override
+  Future<void> removeAt(int index) => _player.removeAudioSourceAt(index);
+  @override
+  Future<void> move(int from, int to) => _player.moveAudioSource(from, to);
 }
 
 /// The app's music player of openings and endings (#500): one for the whole app, so the music
@@ -301,6 +317,64 @@ class ThemePlayer extends ChangeNotifier {
     _repeat = ThemeRepeat.values[(_repeat.index + 1) % ThemeRepeat.values.length];
     notifyListeners();
     await _backend?.setRepeat(_repeat);
+  }
+
+  /// Plays [tracks] right after the song playing (starts them when nothing plays). Songs
+  /// already in the queue are left where they are.
+  Future<void> playNext(List<ThemeTrack> tracks) async {
+    final i = _index;
+    if (i == null || _queue.isEmpty) return playFrom(tracks, 0);
+    await _insertAt(i + 1, tracks);
+  }
+
+  /// Adds [tracks] at the end of the queue (starts them when nothing plays).
+  Future<void> addToQueue(List<ThemeTrack> tracks) async {
+    if (_index == null || _queue.isEmpty) return playFrom(tracks, 0);
+    await _insertAt(_queue.length, tracks);
+  }
+
+  Future<void> _insertAt(int at, List<ThemeTrack> tracks) async {
+    final have = {for (final t in _queue) t.id};
+    final fresh = [for (final t in tracks) if (have.add(t.id)) t];
+    if (fresh.isEmpty) return;
+    _queue = List.unmodifiable([..._queue.sublist(0, at), ...fresh, ..._queue.sublist(at)]);
+    notifyListeners();
+    await _backend?.insert(at, fresh);
+  }
+
+  /// Takes the song at [index] out of the queue; the song playing stops the player.
+  Future<void> removeAt(int index) async {
+    if (index < 0 || index >= _queue.length) return;
+    if (index == _index) {
+      if (_queue.length == 1) return stop();
+      await next();
+    }
+    final list = [..._queue]..removeAt(index);
+    _queue = List.unmodifiable(list);
+    final i = _index;
+    if (i != null && index < i) _index = i - 1;
+    notifyListeners();
+    await _backend?.removeAt(index);
+  }
+
+  /// Moves the song at [from] to [to] in the queue (the song playing keeps playing).
+  Future<void> move(int from, int to) async {
+    if (from == to || from < 0 || from >= _queue.length) return;
+    final target = to.clamp(0, _queue.length - 1);
+    final playing = current?.id;
+    final list = [..._queue];
+    list.insert(target, list.removeAt(from));
+    _queue = List.unmodifiable(list);
+    if (playing != null) _index = list.indexWhere((t) => t.id == playing);
+    notifyListeners();
+    await _backend?.move(from, target);
+  }
+
+  /// Plays the song at [index] of the queue.
+  Future<void> jumpTo(int index) async {
+    if (index < 0 || index >= _queue.length) return;
+    if (index == _index) return toggle();
+    await playFrom(_queue, index);
   }
 
   /// Empties the playlist and hides the floating player (its close button, or another account).

@@ -42,6 +42,13 @@ class FakeAudio implements ThemeAudioBackend {
   @override
   Future<void> play() async => calls.add('play');
   @override
+  Future<void> insert(int index, List<ThemeTrack> tracks) async =>
+      calls.add('insert @$index ${tracks.map((t) => t.id).join(',')}');
+  @override
+  Future<void> removeAt(int index) async => calls.add('remove @$index');
+  @override
+  Future<void> move(int from, int to) async => calls.add('move $from>$to');
+  @override
   Future<void> pause() async => calls.add('pause');
   @override
   Future<void> seek(Duration position, {int? index}) async {
