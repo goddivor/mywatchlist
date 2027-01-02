@@ -13,7 +13,7 @@
 [![Downloads](https://img.shields.io/github/downloads/goddivor/mywatchlist/total?logo=github&logoColor=fff&label=Downloads&labelColor=333&color=3FB950&style=flat)](https://github.com/goddivor/mywatchlist/releases)
 [![Stars](https://img.shields.io/github/stars/goddivor/mywatchlist?logo=github&logoColor=fff&label=Stars&labelColor=333&color=E3B341&style=flat)](https://github.com/goddivor/mywatchlist/stargazers)
 
-A free and open-source Android client for **MyAnimeList**, **AniList**, **Kitsu** and **Simkl**: your anime, manga, shows and movies in one app.
+A free and open-source Android client for **MyAnimeList**, **AniList**, **Kitsu** and **Simkl**: your anime, manga, shows and movies in one app. Inspired by [DailyAL](https://github.com/JICA98/DailyAL).
 
 <img src="docs/readme/hero.webp" alt="MyWatchList: the AniList home, the MyAnimeList home, an anime page, the music player and the Kitsu home" width="100%"/>
 
@@ -31,7 +31,7 @@ A free and open-source Android client for **MyAnimeList**, **AniList**, **Kitsu*
 - **Anime music**: openings and endings of your shows, playlists and a random radio.
 - **The community**: MyAnimeList forums, clubs, friends and private messages.
 
-## 🤝 Contributing
+## 🤝 Credits and contributions
 
 Issues and pull requests are welcome. Please keep the existing Provider and BLoC setup rather than suggest another state management solution.
 
@@ -41,8 +41,6 @@ Issues and pull requests are welcome. Please keep the existing Provider and BLoC
   <a href="https://github.com/goddivor" title="goddivor"><img src="https://images.weserv.nl/?url=github.com/goddivor.png&w=96&h=96&fit=cover&mask=circle&output=png" width="64" alt="goddivor"/></a>
   <a href="https://github.com/dmytrobaiev" title="Dmytro Baiev"><img src="https://images.weserv.nl/?url=github.com/dmytrobaiev.png&w=96&h=96&fit=cover&mask=circle&output=png" width="64" alt="Dmytro Baiev"/></a>
 </p>
-
-Inspired by [DailyAL](https://github.com/JICA98/DailyAL).
 
 ## ⭐ Star history
 
