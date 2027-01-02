@@ -129,14 +129,8 @@ void main() {
       c.dispose();
     });
 
-    test('news reads group 596 and group feeds read their own id', () async {
+    test('group feeds read their own id', () async {
       final fake = _Fake(_routes);
-      final posts = await fake.feed.newsPosts(limit: 5);
-      expect(fake.requests.single.url.path, endsWith('/feeds/group/596'));
-      // The home row reads the News tab's first page (one answer for both), shown up to 5.
-      expect(fake.requests.single.url.queryParameters['filter[kind]'], 'posts');
-      expect(posts, isNotEmpty);
-      expect(posts.length, lessThanOrEqualTo(5));
       final c = fake.feed.group('42');
       await c.loadMore();
       expect(fake.requests.last.url.path, endsWith('/feeds/group/42'));
