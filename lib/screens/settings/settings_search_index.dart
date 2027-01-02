@@ -1,5 +1,5 @@
-// Generated from the settings pages (title / subtitle keys of their tiles); regenerate when a
-// page gains or loses an option.
+// The searchable options of the settings pages (the title and subtitle keys of their tiles),
+// kept by hand: update it when a page gains or loses an option.
 import 'package:mywatchlist/constants/constants.dart' show Constants;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';

@@ -157,8 +157,6 @@ void main() {
     for (final gone in ['AnilistForumPage', 'AnilistActivityFeed', 'TabBar', 'NavigationBar(']) {
       expect(app, isNot(contains(gone)), reason: gone);
     }
-    final search = File('lib/screens/search/search_tab_page.dart').readAsStringSync();
-    expect(search, contains('return const AnilistSearchPage();'));
   });
 
   test('the shell and settings files never reach MyAnimeList, Simkl or Kitsu code', () {

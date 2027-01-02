@@ -279,15 +279,11 @@ void main() {
 
     testWidgets('Back gesture closes Search Filters without calling goHome', (tester) async {
       SharedPreferences.setMockInitialValues({});
-      final sidebarOpen = ValueNotifier<bool>(false);
-      addTearDown(sidebarOpen.dispose);
       var goHomeCalls = 0;
 
       await tester.pumpWidget(
         MaterialApp(
           home: ShellBackScope(
-            sidebarOpen: sidebarOpen,
-            closeSidebar: () {},
             onHomeTab: false,
             goHome: () => goHomeCalls++,
             child: const GeneralSearchScreen(

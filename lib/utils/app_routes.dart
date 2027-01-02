@@ -284,15 +284,6 @@ abstract final class AppRoutes {
   static Future<void> openManageAccounts(BuildContext context) =>
       push<void>(context, const ManageAccountsPage());
 
-  /// Opens the shell's sidebar if available, otherwise opens settings.
-  static void openSidebar(BuildContext context) {
-    final shell = HomeShell.maybeOf(context);
-    if (shell != null) {
-      shell.openSidebar();
-      return;
-    }
-    openSettings(context);
-  }
 
   /// Shows the user's list: the home shell's My List tab; outside the shell, the list as a page.
   static void openUserList(BuildContext context, Widget page) {

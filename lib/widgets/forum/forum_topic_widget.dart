@@ -163,7 +163,7 @@ class ForumTopicWidget extends StatelessWidget {
           } else {
             gotoPage(
               context: context,
-              newPage: ForumPostsScreen(topic: topic, onUiChange: onUiChange),
+              newPage: ForumPostsScreen(topic: topic),
             );
           }
         },

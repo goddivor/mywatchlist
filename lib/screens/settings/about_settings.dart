@@ -9,7 +9,7 @@ import 'package:mywatchlist/constants/constants.dart' show Constants;
 import 'package:mywatchlist/generated/l10n.dart';
 import 'package:mywatchlist/pages/settings/settings_section.dart';
 import 'package:mywatchlist/screens/explore/explore_images.dart';
-import 'package:mywatchlist/screens/settings/storage_settings.dart';
+import 'package:mywatchlist/screens/settings/prefs/pref_widgets.dart';
 import 'package:mywatchlist/services/updater/release_service.dart';
 import 'package:mywatchlist/services/updater/update_controller.dart';
 import 'package:mywatchlist/services/updater/update_dialog.dart';
@@ -85,7 +85,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
       final info = await PackageInfo.fromPlatform();
       if (mounted) setState(() => _info = info);
     } catch (e) {
-      debugPrint('Package info failed: $e');
+      if (kDebugMode) debugPrint('Package info failed: $e');
     }
   }
 
@@ -148,7 +148,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
         _Hero(
           version: info == null ? null : S.current.Abt_Version_Value(info.version, info.buildNumber),
         ),
-        // One plain list, then the links as logo buttons (DailyAL's About).
+        // One plain list, then the links as logo buttons.
         SettingsActionTile(
           icon: Icons.new_releases_outlined,
           title: S.current.ChangeLog,
@@ -202,8 +202,8 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
           title: S.current.Licenses,
           subtitle: S.current.Abt_Licenses_Desc,
           onTap: () {
-            // DailyAL's licence is listed even when Explore was never opened
-            // (main.dart is outside this unit; registering twice is a no-op).
+            // The Explore pictures' licence is listed even when Explore was never
+            // opened; registering twice is a no-op.
             ExploreImages.registerLicense();
             _registerCredits();
             showLicensePage(
@@ -256,7 +256,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
   }
 }
 
-/// A raised round button with a logo (DailyAL's `ShadowButton` social links).
+/// A raised round button with a logo, for the social links.
 class _LinkButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;

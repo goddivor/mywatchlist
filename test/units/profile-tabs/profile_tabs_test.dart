@@ -11,6 +11,7 @@ import 'package:mywatchlist/screens/user_profile/sections/friends_section.dart';
 import 'package:mywatchlist/screens/user_profile/sections/history_section.dart';
 import 'package:mywatchlist/screens/user_profile/sections/profile_tabs_source.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/user_friends.dart';
+import 'package:mywatchlist/services/api/MAL/scrapper/user_history.dart';
 
 import '../../helpers/no_network.dart';
 
@@ -247,6 +248,22 @@ void main() {
       await expectLater(ProfileTabsSource.clubs('Xinil'), throwsA(isA<Exception>()));
       await expectLater(ProfileTabsSource.historyAll('Xinil'), throwsA(isA<Exception>()));
       expect(clock.elapsed, lessThan(const Duration(milliseconds: 5000)));
+    });
+
+    test('history is sorted newest first across anime and manga', () {
+      final now = DateTime(2026, 3, 10, 12);
+      ProfileHistoryEntry row(int id, String time, String category) =>
+          ProfileHistoryEntry(id: id, title: 't$id', progress: '', category: category, time: time);
+      final sorted = ProfileTabsSource.sortHistoryNewestFirst([
+        row(1, 'Mar 2, 8:00 PM', 'anime'),
+        row(2, 'Today, 9:12 AM', 'anime'),
+        row(3, 'Yesterday, 11:03 PM', 'manga'),
+        row(4, 'Today, 10:00 AM', 'manga'),
+        row(5, 'Dec 30, 1:00 AM', 'manga'),
+        row(6, 'sometime', 'manga'),
+      ], now);
+      expect([for (final r in sorted) r.id], [4, 2, 3, 1, 5, 6]);
+      expect(ProfileTabsSource.historyTime('Dec 30, 1:00 AM', now), DateTime(2025, 12, 30, 1));
     });
 
     test('history keeps the anime rows when the manga page fails', () async {

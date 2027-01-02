@@ -600,7 +600,7 @@ class Mal {
 }
 
 class ForumConstants {
-  static Map<int, String> boards = {
+  static Map<int, String> get boards => {
     1: S.current.Anime_Discussion,
     2: S.current.Manga_Discussion,
     3: S.current.Support,
@@ -621,7 +621,7 @@ class ForumConstants {
     19: S.current.Series_Discussion
   };
 
-  static Map<int, String> subBoards = {
+  static Map<int, String> get subBoards => {
     1: S.current.Anime_Series,
     2: S.current.Anime_DB,
     3: S.current.Character_People_DB,
@@ -629,7 +629,7 @@ class ForumConstants {
     5: S.current.Manga_DB
   };
 
-  static Map<String, String> tags = {
+  static Map<String, String> get tags => {
     "All": S.current.All,
     "Interview": S.current.Interview,
     "Live Action": S.current.Live_Action,
