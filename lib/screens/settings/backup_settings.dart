@@ -18,7 +18,7 @@ import 'package:mywatchlist/services/list_export/mal_xml_import.dart';
 import 'package:mywatchlist/user/accounts/provider/account_manager_singleton.dart';
 import 'package:mywatchlist/user/user_mal_v2.dart';
 import 'package:mywatchlist/utils/app_restart.dart';
-import 'package:mywatchlist/utils/file_service.dart';
+import 'package:mywatchlist/utils/file_storage.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';

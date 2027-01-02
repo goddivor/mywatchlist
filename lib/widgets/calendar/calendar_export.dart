@@ -4,7 +4,7 @@ import 'package:add_2_calendar/add_2_calendar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:mywatchlist/generated/l10n.dart';
-import 'package:mywatchlist/utils/file_service.dart';
+import 'package:mywatchlist/utils/file_storage.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_ics.dart';
 import 'package:mywatchlist/widgets/calendar/calendar_models.dart';
 import 'package:path_provider/path_provider.dart';
