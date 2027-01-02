@@ -6,6 +6,7 @@ import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/SimKl/simkl_client.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_models.dart' show SimklEpisode;
 import 'package:mywatchlist/services/api/SimKl/simkl_detail_service.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_kind.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_models.dart';
 import 'package:mywatchlist/services/api/SimKl/simkl_store.dart';
@@ -56,17 +57,17 @@ class SimklPlayback {
           : (raw['anime'] is Map ? raw['anime'] as Map : (raw['movie'] is Map ? raw['movie'] as Map : null));
       if (show == null) continue;
       final ids = show['ids'] is Map ? show['ids'] as Map : const {};
-      final id = _int(ids['simkl'] ?? ids['simkl_id']);
+      final id = simklInt(ids['simkl'] ?? ids['simkl_id']);
       final title = show['title'];
       if (id == null || title is! String || title.isEmpty) continue;
       final episode = raw['episode'];
       final poster = show['poster'];
       out.add(SimklPlayback(
         simklId: id,
-        malId: _int(ids['mal']),
+        malId: simklInt(ids['mal']),
         title: title,
         posterUrl: poster is String && poster.isNotEmpty ? SimklImages.poster(poster) : null,
-        episode: episode is Map ? _int(episode['episode'] ?? episode['number']) : _int(episode),
+        episode: episode is Map ? simklInt(episode['episode'] ?? episode['number']) : simklInt(episode),
         progress: ((raw['progress'] as num?)?.toDouble() ?? 0).clamp(0, 100).toDouble(),
         pausedAt: DateTime.tryParse(raw['paused_at'] as String? ?? '')?.toUtc(),
       ));
@@ -80,7 +81,6 @@ class SimklPlayback {
     return out;
   }
 
-  static int? _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v');
 }
 
 /// What Simkl says the viewer should watch next (`next_to_watch_info` of a `watching` item,
@@ -103,7 +103,7 @@ class SimklNextToWatch {
       if (raw is! Map) continue;
       final show = raw['show'];
       final ids = show is Map && show['ids'] is Map ? show['ids'] as Map : const {};
-      final id = SimklPlayback._int(ids['simkl'] ?? ids['simkl_id']);
+      final id = simklInt(ids['simkl'] ?? ids['simkl_id']);
       final raw0 = raw['next_to_watch_info'];
       final info = raw0 is Map ? raw0 : const {};
       // Shows: `next_to_watch` names the episode inside its season ("S02E09").
@@ -111,7 +111,7 @@ class SimklNextToWatch {
           ? RegExp(r'S(\d+)E(\d+)', caseSensitive: false).firstMatch(raw['next_to_watch'] as String)
           : null;
       if (id == null || (raw0 is! Map && code == null)) continue;
-      final episode = code != null ? int.parse(code.group(2)!) : SimklPlayback._int(info['episode']);
+      final episode = code != null ? int.parse(code.group(2)!) : simklInt(info['episode']);
       if (episode == null) continue;
       final title = info['title'];
       out[id] = SimklNextToWatch(
@@ -898,8 +898,8 @@ class SimklListService {
       for (final raw in list) {
         final ids = raw is Map && raw['ids'] is Map ? raw['ids'] as Map : null;
         if (ids == null) continue;
-        final s = SimklPlayback._int(ids['simkl']);
-        final m = SimklPlayback._int(ids['mal']);
+        final s = simklInt(ids['simkl']);
+        final m = simklInt(ids['mal']);
         if (s != null) simkl.add(s);
         if (m != null) mal.add(m);
       }
@@ -1119,7 +1119,7 @@ typedef _SavedList = ({List<ListEntryView> items, Map<int, SimklNextToWatch> nex
 /// Parses the saved items of [kind] (off the UI isolate for a large list); null when the copy is
 /// not one of ours.
 Future<_SavedList?> _decodeSaved(String text, SimklKind kind) =>
-    text.length > 32 * 1024 ? compute(_parseSaved, (text: text, kind: kind)) : Future.value(_parseSaved((text: text, kind: kind)));
+    text.length > simklIsolateDecodeLength ? compute(_parseSaved, (text: text, kind: kind)) : Future.value(_parseSaved((text: text, kind: kind)));
 
 _SavedList? _parseSaved(({String text, SimklKind kind}) input) {
   final data = jsonDecode(input.text);
@@ -1140,7 +1140,7 @@ _SavedList? _parseSaved(({String text, SimklKind kind}) input) {
 /// copy is unreadable.
 Future<String?> _mergeSaved(String saved, String changed, SimklKind kind) {
   final input = (saved: saved, changed: changed, kind: kind);
-  return saved.length > 32 * 1024 ? compute(_mergeRaw, input) : Future.value(_mergeRaw(input));
+  return saved.length > simklIsolateDecodeLength ? compute(_mergeRaw, input) : Future.value(_mergeRaw(input));
 }
 
 String? _mergeRaw(({String saved, String changed, SimklKind kind}) input) {

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/data/cache/query_cache.dart';
 import 'package:mywatchlist/data/db/app_database.dart';
+import 'package:mywatchlist/services/api/SimKl/simkl_json.dart';
 
 /// The Simkl app's copy of its answers in the app's SQLite database (the `query_cache` table):
 /// raw text (JSON, or a simkl.com page without its scripts), never Dart objects, under the
@@ -99,7 +100,7 @@ abstract final class SimklStore {
 
   /// JSON text to value, off the UI isolate past 32 kB.
   static Future<Object?> decode(String text) async =>
-      text.length > 32 * 1024 ? compute(_decode, text) : _decode(text);
+      text.length > simklIsolateDecodeLength ? compute(_decode, text) : _decode(text);
 
   /// Value to JSON text, off the UI isolate for a large list or map.
   static Future<String> encode(Object? json) async {
