@@ -13,7 +13,7 @@
 [![Downloads](https://img.shields.io/github/downloads/goddivor/mywatchlist/total?logo=github&logoColor=fff&label=Downloads&labelColor=333&color=3FB950&style=flat)](https://github.com/goddivor/mywatchlist/releases)
 [![Stars](https://img.shields.io/github/stars/goddivor/mywatchlist?logo=github&logoColor=fff&label=Stars&labelColor=333&color=E3B341&style=flat)](https://github.com/goddivor/mywatchlist/stargazers)
 
-Your **anime**, **manga**, **shows** and **movies**, on every tracker, in one free and open-source Android app.
+A free and open-source Android client for **MyAnimeList**, **AniList**, **Kitsu** and **Simkl**: your anime, manga, shows and movies in one app.
 
 <img src="docs/readme/hero.webp" alt="MyWatchList: the AniList home, the MyAnimeList home, an anime page, the music player and the Kitsu home" width="100%"/>
 
@@ -35,20 +35,23 @@ Your **anime**, **manga**, **shows** and **movies**, on every tracker, in one fr
 
 Issues and pull requests are welcome. Please keep the existing Provider and BLoC setup rather than suggest another state management solution.
 
-### 🌟 Special thanks
+### 🌟 Contributors
 
-<table>
-  <tr>
-    <td align="center" width="160">
-      <a href="https://github.com/dmytrobaiev"><img src="https://github.com/dmytrobaiev.png?size=200" width="100" alt="Dmytro Baiev"/><br/><b>Dmytro Baiev</b></a>
-    </td>
-    <td>
-      Rebuilt the MyAnimeList experience in <a href="https://github.com/goddivor/mywatchlist/pull/557">#557</a>: the new interface, the Watch order timeline and offline sync. Its design became the model for the other trackers.
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <a href="https://github.com/goddivor" title="goddivor"><img src="https://images.weserv.nl/?url=github.com/goddivor.png&w=96&h=96&fit=cover&mask=circle&output=png" width="64" alt="goddivor"/></a>
+  <a href="https://github.com/dmytrobaiev" title="Dmytro Baiev"><img src="https://images.weserv.nl/?url=github.com/dmytrobaiev.png&w=96&h=96&fit=cover&mask=circle&output=png" width="64" alt="Dmytro Baiev"/></a>
+</p>
 
 Inspired by [DailyAL](https://github.com/JICA98/DailyAL).
+
+## ⭐ Star history
+
+<a href="https://star-history.com/#goddivor/mywatchlist&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=goddivor/mywatchlist&type=Date&theme=dark"/>
+    <img src="https://api.star-history.com/svg?repos=goddivor/mywatchlist&type=Date" alt="Star history of goddivor/mywatchlist" width="100%"/>
+  </picture>
+</a>
 
 ## 📜 License
 
