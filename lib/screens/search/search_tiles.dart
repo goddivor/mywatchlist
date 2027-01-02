@@ -15,12 +15,9 @@ import 'package:mywatchlist/services/api/MAL/models/mal_user_search.dart';
 import 'package:mywatchlist/services/api/MAL/scrapper/anime_news_featured.dart';
 import 'package:mywatchlist/utils/app_routes.dart';
 import 'package:mywatchlist/widgets/MAL/content/intereststackwidget.dart' show InterestStackCard;
-import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart'
-    show malNodeTitle, userCountFormat, ratingFormat, showContentEditSheet;
-import 'package:mywatchlist/widgets/common/app_colors.dart';
+import 'package:mywatchlist/widgets/MAL/home/animegridcard.dart' show userCountFormat;
 import 'package:mywatchlist/widgets/common/app_image.dart';
 import 'package:mywatchlist/widgets/common/avatar_widget.dart';
-import 'package:mywatchlist/widgets/common/dub_icon.dart';
 
 /// Opens the detail screen of an anime or manga result.
 void openMedia(BuildContext context, Anime item, String category) {

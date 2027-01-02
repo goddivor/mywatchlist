@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui show ImageByteFormat;
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:mywatchlist/widgets/common/app_popup_menu.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle, Uint8List;

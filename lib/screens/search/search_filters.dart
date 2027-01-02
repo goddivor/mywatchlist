@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:mywatchlist/enums.dart';
-import 'package:mywatchlist/screens/search/search_catalog.dart';
 
 /// The categories the search screen can look into, as the strings the rest of the app
 /// already passes (`GeneralSearchScreen(category: 'manga')`).
