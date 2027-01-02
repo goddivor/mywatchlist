@@ -52,7 +52,3 @@ Inspired by [DailyAL](https://github.com/JICA98/DailyAL).
     <img src="https://api.star-history.com/svg?repos=goddivor/mywatchlist&type=Date" alt="Star history of goddivor/mywatchlist" width="100%"/>
   </picture>
 </a>
-
-## 📜 License
-
-[MIT](LICENSE).
