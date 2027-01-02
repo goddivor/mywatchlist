@@ -54,7 +54,7 @@ abstract class _BaseClient implements TrackerEntryClient {
   }
 
   Never fail(http.Response r) =>
-      throw SyncRequestFailed(tracker, r.statusCode, r.body);
+      throw SyncRequestFailed(tracker, r.statusCode);
 }
 
 // ---------------------------------------------------------------------------
@@ -64,7 +64,7 @@ abstract class _BaseClient implements TrackerEntryClient {
 class AnilistEntryClient implements TrackerEntryClient {
   /// Every call goes through [AnilistGraphql] (shared rate limiter, error mapping): reads with
   /// `query`, writes with `mutate` (sent once, never replayed after a network failure).
-  /// [graphql] defaults to [AnilistGraphql.instance]; [auth] (tests, older callers) builds a
+  /// [graphql] defaults to [AnilistGraphql.instance]; [auth] (tests) builds a
   /// client over that sender instead, without a limiter.
   AnilistEntryClient({AuthSender? auth, AnilistGraphql? graphql})
       : _graphql = graphql ?? (auth == null ? null : _overSender(auth));
@@ -118,7 +118,7 @@ class AnilistEntryClient implements TrackerEntryClient {
     } on AnilistSessionExpired {
       throw SyncAuthRequired(tracker);
     } on AnilistError catch (e) {
-      throw SyncRequestFailed(tracker, e.statusCode, e.message ?? '');
+      throw SyncRequestFailed(tracker, e.statusCode);
     }
   }
 
@@ -168,7 +168,7 @@ class AnilistEntryClient implements TrackerEntryClient {
     ''', vars, write: true);
     final saved = body['data']?['SaveMediaListEntry'];
     if (saved is! Map<String, dynamic>) {
-      throw SyncRequestFailed(tracker, 200, 'no entry in the answer');
+      throw SyncRequestFailed(tracker, 200);
     }
     return parseEntry(saved, isAnime);
   }

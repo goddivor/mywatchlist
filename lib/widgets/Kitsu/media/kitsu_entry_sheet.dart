@@ -799,7 +799,6 @@ class KitsuEntrySheetState extends State<KitsuEntrySheet> {
               EditNoteCard(
                 key: const ValueKey('kitsu-edit-notes'),
                 emptyTitle: S.current.Qer_Add_Note,
-                emptySubtitle: S.current.Qer_Add_Note_Subtitle,
                 populatedCaption: S.current.Kr_Notes,
                 text: _notes,
                 enabled: !_busy,

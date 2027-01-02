@@ -663,7 +663,6 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         builder: (sheetContext, scrollController, controls) => DetailEditPanel(
           data: _data,
           showCrossTracker: _crossTrackerEnabled && _hasOtherTrackers,
-          live: _liveStatus,
           deletedOptimistically: _deletedOptimistically,
           scrollController: scrollController,
           sheetControls: controls,

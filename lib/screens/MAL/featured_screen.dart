@@ -248,7 +248,6 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
         child: Stack(
           children: [
             Background(
-              context: context,
               url: widget.imgUrl,
               forceBg: true,
             ),
@@ -295,7 +294,6 @@ class _FeaturedScreenState extends State<FeaturedScreen> {
         child: Stack(
           children: [
             Background(
-              context: context,
               url: widget.imgUrl,
               forceBg: true,
             ),

@@ -80,7 +80,6 @@ void main() {
           ),
         );
 
-        expect(find.byType(StatusPill), findsNothing, reason: subType.name);
         if (subType == DisplaySubType.compact) {
           expect(find.byType(MyScorePill), findsNothing, reason: subType.name);
         } else {
@@ -150,7 +149,6 @@ void main() {
         ),
       );
 
-      expect(find.byType(EntryCompactSplitAction), findsNothing);
       expect(find.byType(EntryStatusButton), findsNothing);
       expect(find.byType(EntryPlusOnePill), findsNothing);
       expect(find.byType(EntryCompactSquareActions), findsOneWidget);

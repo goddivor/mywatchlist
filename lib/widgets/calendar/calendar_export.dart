@@ -73,7 +73,7 @@ class CalendarExporter {
       );
       return await Add2Calendar.addEvent2Cal(event);
     } catch (e) {
-      debugPrint('Calendar: add to device failed ($e)');
+      if (kDebugMode) debugPrint('Calendar: add to device failed ($e)');
       return false;
     }
   }
@@ -87,7 +87,7 @@ class CalendarExporter {
       await FileStorage.writeFile(_ics(entry, recurringCount), icsFileName(entry.title));
       return true;
     } catch (e) {
-      debugPrint('Calendar: saving the .ics failed ($e)');
+      if (kDebugMode) debugPrint('Calendar: saving the .ics failed ($e)');
       return false;
     }
   }
@@ -101,7 +101,7 @@ class CalendarExporter {
       await Share.shareXFiles([XFile(file.path, mimeType: 'text/calendar')]);
       return true;
     } catch (e) {
-      debugPrint('Calendar: sharing the .ics failed ($e)');
+      if (kDebugMode) debugPrint('Calendar: sharing the .ics failed ($e)');
       return false;
     }
   }

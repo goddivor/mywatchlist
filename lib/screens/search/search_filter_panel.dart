@@ -985,8 +985,6 @@ class _SearchFilterPanelState extends State<SearchFilterPanel> {
           max: 9,
           divisions: 9,
           activeValue: score?.toDouble(),
-          minLabel: '0',
-          maxLabel: '9+',
           presets: const [
             FilterSliderPreset('6+', 6),
             FilterSliderPreset('7+', 7),

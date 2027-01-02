@@ -141,10 +141,6 @@ class AnilistUserListAdapter extends UserListAdapter {
   @override
   String? apiSort(String category, String sortKey, SortDirection direction) => null;
 
-  /// AniList gives each anime's episode length (`duration`): the list shows its time line.
-  @override
-  bool get fillsEpisodeLength => true;
-
   /// The account's score format of [category] (AniList's default, POINT_10, until loaded).
   AnilistScoreFormat scoreFormatOf(String category) =>
       lists.optionsOf(category)?.scoreFormat ?? AnilistScoreFormat.point10;
