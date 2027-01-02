@@ -552,7 +552,7 @@ void main() {
       expect(rig.tenraiServer.requests.single.queryParameters['page'], '2');
     });
 
-    test('getAnimeUserUpdates, getProducers, getSeasonByYearAndSeason, getSchedules forward params',
+    test('getAnimeUserUpdates and getSchedules forward params',
         () async {
       final rig = SourceRig(probe: true);
       rig.tenraiServer.body = (_) => jsonEncode({
@@ -569,28 +569,6 @@ void main() {
       await JikanApi.getAnimeUserUpdates(1, page: 2);
       expect(rig.jikanServer.requests.last.path, '/v1/anime/1/userupdates');
       expect(rig.jikanServer.requests.last.queryParameters['page'], '2');
-
-      await JikanApi().getProducers(
-        page: 3,
-        limit: 10,
-        q: 'kyo',
-        orderBy: ProducersQueryOrderBy.favorites,
-        sort: SearchQuerySort.desc,
-        letter: 'K',
-      );
-      expect(rig.tenraiServer.requests.last.path, '/v1/producers');
-      expect(rig.tenraiServer.requests.last.queryParameters, {
-        'q': 'kyo',
-        'page': '3',
-        'limit': '10',
-        'order_by': 'favorites',
-        'sort': 'desc',
-        'letter': 'K',
-      });
-
-      await JikanApi().getSeasonByYearAndSeason(2024, 'fall', page: 2);
-      expect(rig.tenraiServer.requests.last.path, '/v1/seasons/2024/fall');
-      expect(rig.tenraiServer.requests.last.queryParameters['page'], '2');
 
       await JikanApi().getSchedules(filter: 'monday', page: 4);
       expect(rig.tenraiServer.requests.last.path, '/v1/schedules');

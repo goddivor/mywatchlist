@@ -211,7 +211,6 @@ void main() {
           });
       return MalNotificationsApi(
         client: MalWebClient(session: session, minGap: Duration.zero, clientFactory: mock),
-        httpClient: mock,
       );
     }
 

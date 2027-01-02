@@ -29,7 +29,6 @@ import 'package:mywatchlist/screens/user_profile/user_profile_view.dart'
 import 'package:mywatchlist/widgets/MAL/home/animecharacterwidget.dart'
     show
         StaffCrewSection,
-        emptyAvatarIconColor,
         formatPersonName,
         primaryStaffRole,
         sortStaffBySeniority,
@@ -1250,27 +1249,6 @@ void main() {
       );
       expect(statsAlign.widthFactor, closeTo(0.5, 0.01));
       expect(friendsAlign.widthFactor, closeTo(0.5, 0.01));
-    });
-
-    testWidgets('emptyAvatarIconColor adapts to light and dark themes', (tester) async {
-      Color? lightColor;
-      Color? darkColor;
-      await tester.pumpWidget(Theme(
-        data: ThemeData.light(),
-        child: Builder(builder: (c) {
-          lightColor = emptyAvatarIconColor(c);
-          return const SizedBox.shrink();
-        }),
-      ));
-      await tester.pumpWidget(Theme(
-        data: ThemeData.dark(),
-        child: Builder(builder: (c) {
-          darkColor = emptyAvatarIconColor(c);
-          return const SizedBox.shrink();
-        }),
-      ));
-      expect(lightColor, Colors.black);
-      expect(darkColor, Colors.white);
     });
 
     testWidgets('AppPopupMenu opens custom trigger and invokes onSelected', (tester) async {

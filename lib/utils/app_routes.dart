@@ -263,9 +263,9 @@ abstract final class AppRoutes {
     return true;
   }
 
-  /// Opens the MyAnimeList private messages on the inbox, or on the sent box with [sent].
-  static Future<void> openMalMessages(BuildContext context, {bool sent = false}) =>
-      push<void>(context, MalMessagesScreen(initialTab: sent ? 1 : 0));
+  /// Opens the MyAnimeList private messages (inbox and sent box in one list).
+  static Future<void> openMalMessages(BuildContext context) =>
+      push<void>(context, const MalMessagesScreen());
 
   /// Opens the chat that holds MyAnimeList message [id] (a message of the sent box with
   /// [sent]). Only the id is known (a notification, a link): the person comes from MAL.
@@ -343,7 +343,7 @@ abstract final class AppRoutes {
       case NotificationRouteKind.malMessage:
         await openMalMessage(context, id: route.id!, sent: route.sent, threadId: route.threadId);
       case NotificationRouteKind.malMessages:
-        await openMalMessages(context, sent: route.sent);
+        await openMalMessages(context);
       case NotificationRouteKind.myList:
         openHomeTab(context, HomeTab.userList);
       case NotificationRouteKind.search:
@@ -401,7 +401,7 @@ abstract final class AppRoutes {
         if (link != null && link.id != null) {
           await openMalMessage(ctx, id: link.id!, sent: link.sent, threadId: link.threadId);
         } else if (link != null) {
-          await openMalMessages(ctx, sent: link.sent);
+          await openMalMessages(ctx);
         } else {
           await MalNotificationsScreen.open(ctx);
         }
