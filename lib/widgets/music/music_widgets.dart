@@ -292,31 +292,55 @@ Future<void> showAddToPlaylistSheet(BuildContext context, List<MusicTrack> track
 
 /// Asks for a playlist's name ([initial] to rename); null when cancelled or empty.
 Future<String?> askMusicPlaylistName(BuildContext context, {String? initial}) async {
-  final s = S.current;
-  final controller = TextEditingController(text: initial);
   final name = await showDialog<String>(
     context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text(initial == null ? s.Music_New_Playlist : s.Music_Playlist_Name),
+    builder: (_) => _PlaylistNameDialog(initial: initial),
+  );
+  final trimmed = name?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}
+
+/// The name dialog owns its text controller: it is disposed with the dialog, after its closing
+/// animation (disposing it when [showDialog] returns breaks the field while it fades out).
+class _PlaylistNameDialog extends StatefulWidget {
+  const _PlaylistNameDialog({this.initial});
+  final String? initial;
+
+  @override
+  State<_PlaylistNameDialog> createState() => _PlaylistNameDialogState();
+}
+
+class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
+  late final TextEditingController _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.current;
+    final rename = widget.initial != null;
+    return AlertDialog(
+      title: Text(rename ? s.Music_Playlist_Name : s.Music_New_Playlist),
       content: TextField(
-        controller: controller,
+        controller: _controller,
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(hintText: s.Music_Playlist_Name),
-        onSubmitted: (v) => Navigator.of(dialog).pop(v),
+        onSubmitted: (v) => Navigator.of(context).pop(v),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(dialog).pop(), child: Text(s.Cancel)),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.Cancel)),
         FilledButton(
-          onPressed: () => Navigator.of(dialog).pop(controller.text),
-          child: Text(initial == null ? s.Music_Create : s.Save),
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: Text(rename ? s.Save : s.Music_Create),
         ),
       ],
-    ),
-  );
-  controller.dispose();
-  final trimmed = name?.trim();
-  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+    );
+  }
 }
 
 /// "Play" and "Shuffle" for a list of songs (a page's header).
