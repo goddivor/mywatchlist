@@ -174,14 +174,18 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
   /// empty screen the user cannot leave.
   SeasonGroup get _effectiveGroup => _continuing.isEmpty ? SeasonGroup.all : _group;
 
-  void _recompute() {
+  /// The season's entries in the New / Continuing group picked.
+  List<ListEntryView> _grouped() {
     final entries = _entries ?? const [];
-    final grouped = switch (_effectiveGroup) {
+    return switch (_effectiveGroup) {
       SeasonGroup.all => entries,
       SeasonGroup.fresh => [for (final e in entries) if (!_continuing.contains(e.id)) e],
       SeasonGroup.continuing => [for (final e in entries) if (_continuing.contains(e.id)) e],
     };
-    final filtered = filterEntries(grouped, _settings.filter);
+  }
+
+  void _recompute() {
+    final filtered = filterEntries(_grouped(), _settings.filter);
     _visible = sortEntries(filtered, _settings.sortKey, _settings.direction);
   }
 
@@ -199,7 +203,7 @@ class _SeasonalScreenState extends State<SeasonalScreen> with SingleTickerProvid
         facets: SeasonalData.facets(_entries ?? const []),
         matchCount: _entries == null
             ? null
-            : (f) => filterEntries(_entries!, f).length,
+            : (f) => filterEntries(_grouped(), f).length,
       ),
     );
     if (result == null || !mounted || result == _settings) return;
