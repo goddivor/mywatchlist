@@ -5,6 +5,7 @@ import 'package:html_unescape/html_unescape.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_actions.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_json.dart';
 import 'package:mywatchlist/services/cache/session_memo.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/user_anilist_v2.dart';
@@ -24,12 +25,8 @@ List<T> anilistJapaneseFirst<T>(List<T> items, String? Function(T) language) {
   return [...items.where(japanese), ...items.where((t) => !japanese(t))];
 }
 
-int _int(Object? v) => v is num ? v.toInt() : 0;
-
-String? _strOrNull(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
-
 List<String> _strings(Object? v) =>
-    v is List ? [for (final e in v) if (_strOrNull(e) != null) e as String] : const [];
+    v is List ? [for (final e in v) if (anilistText(e) != null) e as String] : const [];
 
 /// A date AniList may know only in part (`year`, `month`, `day` each nullable).
 @immutable
@@ -87,11 +84,11 @@ class AnilistPersonNames {
 
   factory AnilistPersonNames.fromJson(Object? json) {
     if (json is! Map) return const AnilistPersonNames(display: '');
-    final full = _strOrNull(json['full']);
+    final full = anilistText(json['full']);
     return AnilistPersonNames(
-      display: _strOrNull(json['userPreferred']) ?? full ?? _strOrNull(json['native']) ?? '',
+      display: anilistText(json['userPreferred']) ?? full ?? anilistText(json['native']) ?? '',
       full: full,
-      native: _strOrNull(json['native']),
+      native: anilistText(json['native']),
       alternative: _strings(json['alternative']),
       spoiler: _strings(json['alternativeSpoiler']),
     );
@@ -133,14 +130,14 @@ class AnilistPersonRef {
 
   static AnilistPersonRef? fromJson(Object? json) {
     if (json is! Map) return null;
-    final id = _int(json['id']);
+    final id = anilistInt(json['id']);
     if (id == 0) return null;
     final image = json['image'];
     return AnilistPersonRef(
       id: id,
       name: AnilistPersonNames.fromJson(json['name']).display,
       imageUrl: image is Map ? image['medium'] as String? ?? image['large'] as String? : null,
-      language: _strOrNull(json['languageV2']),
+      language: anilistText(json['languageV2']),
       favourites: (json['favourites'] as num?)?.toInt(),
     );
   }
@@ -186,7 +183,7 @@ class AnilistPeopleMedia {
 
   static AnilistPeopleMedia? fromJson(Object? json) {
     if (json is! Map) return null;
-    final id = _int(json['id']);
+    final id = anilistInt(json['id']);
     if (id == 0) return null;
     final title = json['title'];
     final cover = json['coverImage'];
@@ -197,11 +194,11 @@ class AnilistPeopleMedia {
       category: json['type'] == 'MANGA' ? 'manga' : 'anime',
       title: title is Map ? (title['userPreferred'] as String? ?? '') : '',
       coverUrl: cover is Map ? cover['large'] as String? : null,
-      format: _strOrNull(json['format']),
+      format: anilistText(json['format']),
       year: (json['seasonYear'] as num?)?.toInt() ??
           (start is Map ? (start['year'] as num?)?.toInt() : null),
-      status: _strOrNull(json['status']),
-      listStatus: entry is Map ? _strOrNull(entry['status']) : null,
+      status: anilistText(json['status']),
+      listStatus: entry is Map ? anilistText(entry['status']) : null,
       score: switch (json['weightedScore'] ?? json['averageScore']) {
         final num v when v > 0 => v.round(),
         _ => null,
@@ -492,18 +489,18 @@ class AnilistCharacterDetail {
   static AnilistCharacterDetail? fromJson(Object? json) {
     if (json is! Map) return null;
     final image = json['image'];
-    final html = _strOrNull(json['description']);
+    final html = anilistText(json['description']);
     return AnilistCharacterDetail(
-      id: _int(json['id']),
+      id: anilistInt(json['id']),
       names: AnilistPersonNames.fromJson(json['name']),
       imageUrl: image is Map ? image['large'] as String? : null,
       descriptionHtml: html,
       description: AnilistDescription.parse(html),
-      gender: _strOrNull(json['gender']),
-      age: _strOrNull(json['age']),
-      bloodType: _strOrNull(json['bloodType']),
+      gender: anilistText(json['gender']),
+      age: anilistText(json['age']),
+      bloodType: anilistText(json['bloodType']),
       birthday: AnilistFuzzyDate.fromJson(json['dateOfBirth']),
-      favourites: _int(json['favourites']),
+      favourites: anilistInt(json['favourites']),
       isFavourite: json['isFavourite'] == true,
     );
   }
@@ -574,23 +571,23 @@ class AnilistStaffDetail {
     if (json is! Map) return null;
     final image = json['image'];
     final years = json['yearsActive'];
-    final html = _strOrNull(json['description']);
+    final html = anilistText(json['description']);
     return AnilistStaffDetail(
-      id: _int(json['id']),
+      id: anilistInt(json['id']),
       names: AnilistPersonNames.fromJson(json['name']),
       imageUrl: image is Map ? image['large'] as String? : null,
       descriptionHtml: html,
       description: AnilistDescription.parse(html),
-      language: _strOrNull(json['languageV2']),
+      language: anilistText(json['languageV2']),
       occupations: _strings(json['primaryOccupations']),
-      gender: _strOrNull(json['gender']),
+      gender: anilistText(json['gender']),
       age: (json['age'] as num?)?.toInt(),
-      bloodType: _strOrNull(json['bloodType']),
+      bloodType: anilistText(json['bloodType']),
       birthday: AnilistFuzzyDate.fromJson(json['dateOfBirth']),
       death: AnilistFuzzyDate.fromJson(json['dateOfDeath']),
       yearsActive: years is List ? [for (final y in years) if (y is num) y.toInt()] : const [],
-      homeTown: _strOrNull(json['homeTown']),
-      favourites: _int(json['favourites']),
+      homeTown: anilistText(json['homeTown']),
+      favourites: anilistInt(json['favourites']),
       isFavourite: json['isFavourite'] == true,
     );
   }
@@ -623,10 +620,10 @@ class AnilistStudioDetail {
   static AnilistStudioDetail? fromJson(Object? json) {
     if (json is! Map) return null;
     return AnilistStudioDetail(
-      id: _int(json['id']),
+      id: anilistInt(json['id']),
       name: json['name'] as String? ?? '',
       isAnimationStudio: json['isAnimationStudio'] != false,
-      favourites: _int(json['favourites']),
+      favourites: anilistInt(json['favourites']),
       isFavourite: json['isFavourite'] == true,
     );
   }
@@ -713,12 +710,6 @@ class AnilistPeopleService {
     return json is Map<String, dynamic> ? json : const {};
   }
 
-  static bool _hasNext(Object? page) {
-    if (page is! Map) return false;
-    final info = page['pageInfo'];
-    return info is Map && info['hasNextPage'] == true;
-  }
-
   static List<Map> _edges(Object? connection) {
     if (connection is! Map) return const [];
     final edges = connection['edges'];
@@ -754,11 +745,11 @@ class AnilistPeopleService {
       if (node == null) continue;
       items.add(AnilistAppearance(
         media: node,
-        role: _strOrNull(edge['characterRole']),
+        role: anilistText(edge['characterRole']),
         voiceActors: _voices(edge['voiceActors']),
       ));
     }
-    return AnilistPeoplePage(items, hasNext: _hasNext(media));
+    return AnilistPeoplePage(items, hasNext: anilistHasNextPage(media));
   }
 
   Future<AnilistCharacterDetail> character(int id) async {
@@ -861,11 +852,11 @@ class AnilistPeopleService {
       if (node == null) continue;
       items.add(AnilistVoiceRole(
         media: node,
-        role: _strOrNull(edge['characterRole']),
+        role: anilistText(edge['characterRole']),
         characters: _refs(edge['characters']),
       ));
     }
-    return AnilistPeoplePage(items, hasNext: _hasNext(media));
+    return AnilistPeoplePage(items, hasNext: anilistHasNextPage(media));
   }
 
   static AnilistPeoplePage<AnilistStaffRole> _staffRoles(Object? media) {
@@ -873,9 +864,9 @@ class AnilistPeopleService {
     for (final edge in _edges(media)) {
       final node = AnilistPeopleMedia.fromJson(edge['node']);
       if (node == null) continue;
-      items.add(AnilistStaffRole(media: node, role: _strOrNull(edge['staffRole'])));
+      items.add(AnilistStaffRole(media: node, role: anilistText(edge['staffRole'])));
     }
-    return AnilistPeoplePage(items, hasNext: _hasNext(media));
+    return AnilistPeoplePage(items, hasNext: anilistHasNextPage(media));
   }
 
   Future<AnilistStaffDetail> staff(int id) async {
@@ -991,7 +982,7 @@ class AnilistPeopleService {
     }
     return AnilistPeoplePage(
       sort.byDate ? _undatedLast(items, (w) => w.media) : items,
-      hasNext: _hasNext(media),
+      hasNext: anilistHasNextPage(media),
     );
   }
 
@@ -1083,11 +1074,11 @@ class AnilistPeopleService {
       if (character == null) continue;
       items.add(AnilistCastMember(
         character: character,
-        role: _strOrNull(edge['role']),
+        role: anilistText(edge['role']),
         voiceActors: _voices(edge['voiceActors']),
       ));
     }
-    return AnilistPeoplePage(items, hasNext: _hasNext(connection));
+    return AnilistPeoplePage(items, hasNext: anilistHasNextPage(connection));
   }
 
   /// A page of the staff of title [mediaId]; a person with several roles on the page is one
@@ -1108,10 +1099,10 @@ class AnilistPeopleService {
     for (final edge in _edges(connection)) {
       final person = AnilistPersonRef.fromJson(edge['node']);
       if (person == null) continue;
-      final role = _strOrNull(edge['role']);
+      final role = anilistText(edge['role']);
       rows.add(AnilistCrewMember(person: person, roles: [if (role != null) role]));
     }
-    return AnilistPeoplePage(mergeCrew(const [], rows), hasNext: _hasNext(connection));
+    return AnilistPeoplePage(mergeCrew(const [], rows), hasNext: anilistHasNextPage(connection));
   }
 
   /// [existing] followed by [more], one row per person (their roles joined, in order).
@@ -1172,7 +1163,7 @@ class AnilistPeopleService {
     final rows = result is Map ? result[field] : null;
     return AnilistPeoplePage(
       _refs(rows),
-      hasNext: _hasNext(result),
+      hasNext: anilistHasNextPage(result),
     );
   }
 

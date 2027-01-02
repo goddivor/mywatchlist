@@ -90,13 +90,14 @@ class AnilistViewer {
   /// How old the unread count may be (the bell asks at most once a minute).
   static const Duration unreadMaxAge = Duration(minutes: 1);
 
-  static const String _listFields =
+  /// The fields of each list (`animeList`, `mangaList`) of `mediaListOptions`.
+  static const String listFields =
       'advancedScoring advancedScoringEnabled customLists sectionOrder splitCompletedSectionByFormat';
 
   /// The `Viewer` fields read, once, for every caller.
   static const String selection = 'id name avatar { large medium } unreadNotificationCount '
       'options { titleLanguage staffNameLanguage displayAdultContent airingNotifications timezone } '
-      'mediaListOptions { scoreFormat rowOrder animeList { $_listFields } mangaList { $_listFields } }';
+      'mediaListOptions { scoreFormat rowOrder animeList { $listFields } mangaList { $listFields } }';
 
   final AnilistGraphql? _client;
   final DateTime Function() _clock;

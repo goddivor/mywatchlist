@@ -229,8 +229,8 @@ options {
 }
 mediaListOptions {
   scoreFormat rowOrder
-  animeList { sectionOrder splitCompletedSectionByFormat customLists advancedScoring advancedScoringEnabled }
-  mangaList { sectionOrder splitCompletedSectionByFormat customLists advancedScoring advancedScoringEnabled }
+  animeList { ${AnilistViewer.listFields} }
+  mangaList { ${AnilistViewer.listFields} }
 }''';
 
   /// The full settings, for the settings page only: everything else reads the account's

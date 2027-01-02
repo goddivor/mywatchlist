@@ -6,6 +6,7 @@ import 'package:mywatchlist/constants/constants.dart' show AccountType;
 import 'package:mywatchlist/services/api/Anilist/anilist_discover_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_disk_cache.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_graphql.dart';
+import 'package:mywatchlist/services/api/Anilist/anilist_json.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_media.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_people_service.dart';
 import 'package:mywatchlist/services/api/Anilist/anilist_social_service.dart';
@@ -215,10 +216,7 @@ class AnilistFeed {
   }
 
   /// `Page.pageInfo.hasNextPage` of [alias].
-  bool hasNext(String alias) {
-    final info = batch[alias]?['pageInfo'];
-    return info is Map && info['hasNextPage'] == true;
-  }
+  bool hasNext(String alias) => anilistHasNextPage(batch[alias]);
 }
 
 /// One media row of the home: what to ask and how many.
