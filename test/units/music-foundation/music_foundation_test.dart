@@ -165,6 +165,17 @@ void main() {
       expect(api.client.sent, 1, reason: 'read from the disk');
     });
 
+    test('a failed read fails once, leaves no stray error and is asked again next time', () async {
+      final db = await AppDatabase.inMemoryForTest(databaseFactoryFfi);
+      addTearDown(db.close);
+      final api = FixtureAnimeThemes(failing: {'artist'});
+      final service = MusicService(client: api.client, cache: QueryCache(database: db));
+      await expectLater(service.artist('lisa'), throwsA(isA<MusicApiError>()));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await expectLater(service.artist('lisa'), throwsA(isA<MusicApiError>()));
+      expect(api.names.where((n) => n == 'artist').length, greaterThanOrEqualTo(2));
+    });
+
     test('a season is read page by page and sorted by title', () async {
       final db = await AppDatabase.inMemoryForTest(databaseFactoryFfi);
       addTearDown(db.close);

@@ -197,7 +197,10 @@ class MusicService {
             .catchError((_) {}));
         return data;
       } finally {
-        unawaited(Future(() => _inFlight.remove(key)));
+        // A block body: `remove` returns the failed future, which must not become this one's.
+        unawaited(Future(() {
+          _inFlight.remove(key);
+        }));
       }
     }();
   }
