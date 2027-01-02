@@ -675,7 +675,6 @@ class AnilistEntryEditorState extends State<AnilistEntryEditor> {
               EditNoteCard(
                 key: const ValueKey('al-edit-notes'),
                 emptyTitle: S.current.Qer_Add_Note,
-                emptySubtitle: S.current.Qer_Add_Note_Subtitle,
                 populatedCaption: S.current.Alf_Notes,
                 text: _notes,
                 enabled: !_busy,

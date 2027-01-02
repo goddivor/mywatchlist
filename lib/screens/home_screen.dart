@@ -536,7 +536,6 @@ class _HomeBackground extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           curve: const Cubic(0.23, 1, 0.32, 1),
           child: Background(
-            context: context,
             height: MediaQuery.sizeOf(context).height / 2,
             showLocalFile: path != null && path.startsWith('/'),
             isNetworkImage: false,
