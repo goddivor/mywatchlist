@@ -11,7 +11,7 @@ String fixture(String name) =>
 
 void main() {
   group('parseMalProfilePage', () {
-    test('reads the owner\'s profile (modern about-me, birthday without a year)', () {
+    test('reads a profile page (modern about-me, birthday without a year)', () {
       final page = parseMalProfilePage(fixture('profile_goddivor_2026-10.html'))!;
       expect(page['mal_id'], 14110547);
       expect(page['username'], 'goddivor');

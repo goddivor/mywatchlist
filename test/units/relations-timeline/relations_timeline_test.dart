@@ -602,7 +602,7 @@ void main() {
           findsNothing,
         );
 
-        // Flashy inline card clutter, filter pills, pull-to-refresh, and jump button are gone.
+        // No inline status cards, filter pills, pull-to-refresh or jump button.
         expect(find.text('Viewing'), findsNothing);
         expect(find.text('Completed'), findsNothing);
         expect(find.text('Caught up'), findsNothing);

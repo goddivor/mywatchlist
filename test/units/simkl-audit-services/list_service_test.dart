@@ -16,7 +16,7 @@ Map<String, dynamic> _activities(String all) => {
     };
 
 void main() {
-  group('S1 a write during a refresh', () {
+  group('a write during a refresh', () {
     test('the next read pulls the change instead of serving the pre-write list', () async {
       var watched = 3;
       var hold = Completer<void>();
@@ -72,7 +72,7 @@ void main() {
     });
   });
 
-  group('S3 shared activities', () {
+  group('shared activities', () {
     test('the three kind lists read together send one activities request', () async {
       final server = FakeSimklServer((r) {
         if (r.path == '/sync/activities') return _activities('t1');
@@ -103,7 +103,7 @@ void main() {
     });
   });
 
-  group('S10 S11 check-in', () {
+  group('check-in', () {
     test('a check-in is sent once, not marked replayable, with a deadline', () async {
       final server = FakeSimklServer((r) => {'ok': true});
       final service = SimklListService(client: server.client, owner: () => 'me');
@@ -144,7 +144,7 @@ void main() {
     });
   });
 
-  group('S15 show progress', () {
+  group('show progress', () {
     test('an episode list shorter than the target sends nothing', () async {
       final server = FakeSimklServer((r) => {'ok': true});
       final service = SimklListService(
@@ -161,7 +161,7 @@ void main() {
     });
   });
 
-  group('S9 list parsed off the UI isolate', () {
+  group('list parsed off the UI isolate', () {
     test('a large list answer is decoded and parsed in one step', () async {
       final items = [for (var i = 1; i <= 400; i++) listItem(i, i.isEven ? 'watching' : 'plantowatch', watched: 1)];
       final server = FakeSimklServer((r) {

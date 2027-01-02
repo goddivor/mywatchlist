@@ -7,7 +7,7 @@ import 'package:mywatchlist/services/auth/kitsu_auth.dart';
 import 'package:mywatchlist/user/base_user.dart';
 import 'package:mywatchlist/user/user_kitsu_v2.dart';
 
-/// #88 item 2: a Kitsu sign in that fails leaves "in progress" at the source, so no caller
+/// A Kitsu sign in that fails leaves "in progress" at the source, so no caller
 /// has to free the status itself. Fake HTTP only, never the real Kitsu.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

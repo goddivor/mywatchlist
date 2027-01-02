@@ -212,7 +212,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('UserListView no longer renders the time line in the header', (tester) async {
+    testWidgets('UserListView shows no time line in the header', (tester) async {
       await pumpList(
           tester,
           _OtherTracker([
